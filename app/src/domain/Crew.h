@@ -57,6 +57,10 @@ public:
     [[nodiscard]] const std::set<std::string>& doneChecklists() const { return doneChecklists_; }
     [[nodiscard]] std::optional<std::string> runningCheckId() const;
     [[nodiscard]] bool briefingDone(BriefingKind kind) const { return isBriefingDone(kind); }
+    /** The briefing is expected now and not performed yet */
+    [[nodiscard]] bool briefingAvailable(BriefingKind kind) const {
+        return !isBriefingDone(kind) && sop_->briefingAvailable(kind, phase_);
+    }
     [[nodiscard]] TimeMs preflightRemainingMs() const { return preflightRemainingMs_; }
     [[nodiscard]] TimeMs preflightDurationMs() const { return sop_->preflightDurationMs(); }
     [[nodiscard]] bool preflightAccelerated() const { return preflightAccelerated_; }

@@ -4,18 +4,22 @@ namespace vc::infra {
 
 namespace {
 
-// Each literal stays below the 16 KB limit of MSVC string literals
-constexpr const char* kHead = R"HTML(<!DOCTYPE html>
+// Each literal stays below the 16 KB limit of MSVC string literals. ES5 and old flexbox: Coherent GT is an old WebKit.
+constexpr const char* kStyle = R"HTML(<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>Virtual Crew</title>
 <style>
 html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-family:Arial,Helvetica,sans-serif;font-size:14px}
-#app{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%;padding:8px;box-sizing:border-box}
+.view{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%;padding:8px;box-sizing:border-box}
+.hidden{display:none !important}
 .row{display:-webkit-flex;display:flex;-webkit-align-items:center;align-items:center}
-#top{-webkit-justify-content:space-between;justify-content:space-between;margin-bottom:6px}
+.grow{-webkit-flex:1 1 auto;flex:1 1 auto;min-width:0}
+#top{margin-bottom:6px}
 #dot{width:10px;height:10px;border-radius:5px;background:#c0392b;margin-right:6px}
 #dot.on{background:#2ecc71}
 #dot.wait{background:#f1c40f}
-#aircraft{font-size:12px;color:#8fa3b8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#aircraft{font-size:12px;color:#8fa3b8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;margin-left:8px}
+#min{width:22px;height:22px;line-height:20px;margin-left:8px;border:1px solid #2a3b4d;border-radius:4px;text-align:center;cursor:pointer;color:#8fa3b8;background:#1a232d;font-weight:bold}
+#min:active{background:#26323f}
 #phase{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#4fc3f7;margin-bottom:6px}
 .btn{display:block;width:100%;box-sizing:border-box;border:1px solid #2a3b4d;border-radius:4px;color:#fff;cursor:pointer;text-align:center;font-family:inherit}
 #primary{background:#1565c0;border-color:#42a5f5;padding:14px 8px;min-height:88px;-webkit-flex:1 1 auto;flex:1 1 auto}
@@ -25,6 +29,8 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #primary .hint{font-size:12px;color:#bbdefb;margin-top:6px}
 #secondary{background:#26323f;padding:10px 8px;margin-top:6px;font-size:15px}
 #secondary:active{background:#1b242e}
+#brief{background:#2e7d32;border-color:#66bb6a;padding:10px 8px;margin-bottom:6px;font-size:15px;font-weight:bold}
+#brief:active{background:#1b5e20}
 #pre{display:none;background:#111922;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:6px 8px}
 #pre .time{font-family:Consolas,"Courier New",monospace;font-size:26px;font-weight:bold;color:#fff;-webkit-flex:1 1 auto;flex:1 1 auto;text-align:right}
 #pre .lbl{font-size:11px;letter-spacing:1px;color:#8fa3b8}
@@ -39,32 +45,68 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #log{background:#0d1319;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:4px 6px;height:84px;overflow:hidden;font-size:11px;color:#9fb2c5}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log .speech{color:#a5d6a7}
-#foot{margin-top:6px}
-#foot .btn{background:#1a232d;padding:6px 4px;font-size:12px;margin-right:6px}
-#foot .btn:last-child{margin-right:0}
+.foot{margin-top:6px}
+.foot .btn{background:#1a232d;padding:6px 4px;font-size:12px;margin-right:6px}
+.foot .btn:last-child{margin-right:0}
+#btitle{font-size:16px;font-weight:bold;color:#a5d6a7;letter-spacing:1px;text-transform:uppercase}
+#bfields{-webkit-flex:1 1 auto;flex:1 1 auto;overflow-y:auto;margin-top:8px;min-height:0}
+.field{margin-bottom:8px}
+.field label{display:block;font-size:11px;letter-spacing:1px;color:#8fa3b8;text-transform:uppercase;margin-bottom:2px}
+.field input{display:block;width:100%;box-sizing:border-box;background:#111922;border:1px solid #2a3b4d;border-radius:4px;color:#fff;font-size:16px;padding:6px 8px;font-family:inherit}
+.field input:focus{border-color:#42a5f5;outline:none}
+#bnote{color:#8fa3b8;font-size:13px;padding:8px 0}
+#bperform{background:#2e7d32;border-color:#66bb6a;padding:12px 8px;font-size:16px;font-weight:bold;margin-top:6px}
+#bperform:active{background:#1b5e20}
+#bcancel{background:#26323f;padding:8px;font-size:14px;margin-top:6px}
 </style></head>
-<body><div id="app">
-<div id="top" class="row"><div class="row"><div id="dot"></div><div id="conn">--</div></div><div id="aircraft"></div></div>
+)HTML";
+
+constexpr const char* kBody = R"HTML(<body>
+<div id="main" class="view">
+<div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="min" class="hidden" title="Minimize">&ndash;</div></div>
 <div id="phase">&nbsp;</div>
+<div id="brief" class="btn hidden">Briefing</div>
 <div id="pre"><div class="row"><div class="lbl">PREFLIGHT</div><div class="time" id="pretime">00:00</div></div><div id="bar"><div id="barfill"></div></div><div id="accel" class="btn">Accelerate &times;30</div></div>
 <div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div>
 <div id="secondary" class="btn">SECONDARY</div>
 <div id="info"><div class="lbl" id="infolbl">Checklist</div><div id="item">&nbsp;</div></div>
 <div id="log"></div>
-<div id="foot" class="row"><div id="start" class="btn">Start flight</div><div id="reset" class="btn">Reset</div></div>
+<div class="foot row"><div id="start" class="btn">Start flight</div><div id="reset" class="btn">Reset</div></div>
+</div>
+<div id="briefing" class="view hidden">
+<div class="row"><div id="btitle" class="grow">Briefing</div></div>
+<div id="bfields"></div>
+<div id="bperform" class="btn">Perform briefing</div>
+<div id="bcancel" class="btn">Cancel</div>
 </div>
 )HTML";
 
 constexpr const char* kScript = R"HTML(<script>
 (function () {
   var busy = false;
+  var briefingKind = '';
+  var embedded = window.parent && window.parent !== window;
   function el(id) { return document.getElementById(id); }
   function setText(id, text) { el(id).textContent = text; }
+  function show(id, visible) {
+    var e = el(id);
+    var c = ' ' + e.className + ' ';
+    c = c.replace(' hidden ', ' ');
+    e.className = (visible ? c : c + 'hidden').replace(/^\s+|\s+$/g, '');
+  }
 
-  function request(method, url, done) {
+  // Messages to the toolbar panel of MSFS that embeds this page
+  function notifyParent(message) {
+    if (!embedded) { return; }
+    message.source = 'virtualcrew';
+    try { window.parent.postMessage(message, '*'); } catch (e) { }
+  }
+
+  function request(method, url, body, done) {
     var xhr = new XMLHttpRequest();
     xhr.open(method, url, true);
     xhr.timeout = 2000;
+    if (body !== null) { xhr.setRequestHeader('Content-Type', 'application/json'); }
     xhr.onload = function () {
       var data = null;
       if (xhr.status === 200) {
@@ -74,7 +116,7 @@ constexpr const char* kScript = R"HTML(<script>
     };
     xhr.onerror = function () { done(null); };
     xhr.ontimeout = function () { done(null); };
-    xhr.send(method === 'POST' ? '' : null);
+    xhr.send(body !== null ? body : (method === 'POST' ? '' : null));
   }
 
   function render(s) {
@@ -82,12 +124,17 @@ constexpr const char* kScript = R"HTML(<script>
     if (!s) {
       dot.className = '';
       setText('conn', 'App not reachable');
+      show('brief', false);
       return;
     }
     dot.className = s.connection === 'connected' ? 'on' : (s.connection === 'connecting' ? 'wait' : '');
     setText('conn', s.connection === 'connected' ? 'Sim connected' : (s.connection === 'connecting' ? 'Connecting...' : 'Sim disconnected'));
     setText('aircraft', s.module ? s.module : (s.aircraft ? s.aircraft + ' (unsupported)' : ''));
     setText('phase', s.phase || '');
+    var available = (s.briefings && s.briefings.available) || '';
+    show('brief', available !== '');
+    el('brief').setAttribute('data-kind', available);
+    setText('brief', available === 'takeoff' ? 'Takeoff briefing' : 'Approach briefing');
     var pf = s.preflight || {};
     var showPre = s.phase === 'Preflight' && pf.durationS > 0;
     el('pre').style.display = showPre ? 'block' : 'none';
@@ -97,7 +144,7 @@ constexpr const char* kScript = R"HTML(<script>
       setText('pretime', (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss);
       el('barfill').style.width = (100 * (pf.durationS - rem) / pf.durationS) + '%';
       el('accel').className = pf.accelerated ? 'btn on' : 'btn';
-      setText('accel', pf.accelerated ? 'Normal speed' : 'Accelerate \u00d730');
+      setText('accel', pf.accelerated ? 'Normal speed' : 'Accelerate ×30');
     }
     var running = s.checklist.name !== '' || s.runningCheck !== '' || s.flowItem !== '';
     setText('act', s.nextAction || (running ? 'In progress' : 'Nothing to do'));
@@ -116,7 +163,7 @@ constexpr const char* kScript = R"HTML(<script>
     }
     setText('infolbl', lbl);
     el('item').className = disc ? 'disc' : '';
-    el('item').textContent = info === '' ? ' ' : info;
+    el('item').textContent = info === '' ? ' ' : info;
     var log = el('log');
     while (log.firstChild) { log.removeChild(log.firstChild); }
     var from = s.log.length > 6 ? s.log.length - 6 : 0;
@@ -129,19 +176,80 @@ constexpr const char* kScript = R"HTML(<script>
   }
 
   function poll() {
-    if (busy) { return; }
+    if (busy || briefingKind !== '') { return; }
     busy = true;
-    request('GET', '/api/status', function (data) { busy = false; render(data); });
+    request('GET', '/api/status', null, function (data) { busy = false; if (briefingKind === '') { render(data); } });
+  }
+
+  // Briefing mode: the form replaces the main view until it is performed or cancelled
+  function openBriefing(kind) {
+    if (!kind) { return; }
+    request('GET', '/api/briefing/' + kind, null, function (form) {
+      if (!form) { return; }
+      briefingKind = kind;
+      setText('btitle', form.title);
+      var box = el('bfields');
+      while (box.firstChild) { box.removeChild(box.firstChild); }
+      if (!form.fields || form.fields.length === 0) {
+        var note = document.createElement('div');
+        note.id = 'bnote';
+        note.textContent = 'No briefing data for this aircraft yet';
+        box.appendChild(note);
+      }
+      for (var i = 0; form.fields && i < form.fields.length; i++) {
+        var f = form.fields[i];
+        var wrap = document.createElement('div');
+        wrap.className = 'field';
+        var label = document.createElement('label');
+        label.textContent = f.label;
+        var input = document.createElement('input');
+        input.type = 'text';
+        input.value = f.value;
+        input.setAttribute('data-key', f.key);
+        input.onfocus = function () { notifyParent({ type: 'inputFocus', focused: true }); };
+        input.onblur = function () { notifyParent({ type: 'inputFocus', focused: false }); };
+        input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
+        wrap.appendChild(label);
+        wrap.appendChild(input);
+        box.appendChild(wrap);
+      }
+      show('main', false);
+      show('briefing', true);
+    });
+  }
+
+  function closeBriefing() {
+    if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+    notifyParent({ type: 'inputFocus', focused: false });
+    briefingKind = '';
+    show('briefing', false);
+    show('main', true);
+    poll();
+  }
+
+  function performBriefing() {
+    if (briefingKind === '') { return; }
+    var values = {};
+    var inputs = el('bfields').getElementsByTagName('input');
+    for (var i = 0; i < inputs.length; i++) {
+      values[inputs[i].getAttribute('data-key')] = inputs[i].value;
+    }
+    request('POST', '/api/briefing/' + briefingKind, JSON.stringify(values), function () { closeBriefing(); });
   }
 
   function bind(id, url) {
-    el(id).onclick = function () { request('POST', url, function () { poll(); }); };
+    el(id).onclick = function () { request('POST', url, null, function () { poll(); }); };
   }
   bind('primary', '/api/primary');
   bind('secondary', '/api/secondary');
   bind('start', '/api/start-flight');
   bind('accel', '/api/accelerate');
   bind('reset', '/api/reset');
+  el('brief').onclick = function () { openBriefing(el('brief').getAttribute('data-kind')); };
+  el('bperform').onclick = performBriefing;
+  el('bcancel').onclick = closeBriefing;
+  show('min', embedded);
+  el('min').onclick = function () { notifyParent({ type: 'minimize' }); };
 
   poll();
   setInterval(poll, 500);
@@ -151,6 +259,6 @@ constexpr const char* kScript = R"HTML(<script>
 
 }  // namespace
 
-QByteArray panelPageHtml() { return QByteArray(kHead) + QByteArray(kScript); }
+QByteArray panelPageHtml() { return QByteArray(kStyle) + QByteArray(kBody) + QByteArray(kScript); }
 
 }  // namespace vc::infra

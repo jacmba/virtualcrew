@@ -287,6 +287,8 @@ void CrewSession::updateStatus(TimeMs now) {
         status_.preflightAccelerated = false;
         status_.takeoffBriefingDone = false;
         status_.approachBriefingDone = false;
+        status_.takeoffBriefingAvailable = false;
+        status_.approachBriefingAvailable = false;
         return;
     }
 
@@ -311,6 +313,8 @@ void CrewSession::updateStatus(TimeMs now) {
     status_.runningCheck = crew_->runningCheckId().value_or("");
     status_.takeoffBriefingDone = crew_->briefingDone(domain::BriefingKind::Takeoff);
     status_.approachBriefingDone = crew_->briefingDone(domain::BriefingKind::Approach);
+    status_.takeoffBriefingAvailable = crew_->briefingAvailable(domain::BriefingKind::Takeoff);
+    status_.approachBriefingAvailable = crew_->briefingAvailable(domain::BriefingKind::Approach);
 }
 
 void CrewSession::log(TimeMs now, LogEntry::Kind kind, std::string text) {

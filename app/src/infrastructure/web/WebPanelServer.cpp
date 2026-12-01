@@ -5,6 +5,7 @@
 #include <QHttpServerRequest>
 #include <QHttpServerResponse>
 #include <QJsonDocument>
+#include <QJsonObject>
 
 #include "WebPanelPage.h"
 #include "WebStatusJson.h"
@@ -40,6 +41,23 @@ void WebPanelServer::setupRoutes() {
     server_.route("/api/status", Method::Get, [this] {
         const QByteArray body = QJsonDocument(statusToJson(queries_.status())).toJson(QJsonDocument::Compact);
         return QHttpServerResponse("application/json", body);
+    });
+
+    // Briefing form: fields of the active aircraft with their default values (e.g. from the FMC)
+    server_.route("/api/briefing/<arg>", Method::Get, [this](const QString& name) {
+        const auto kind = briefingKindFromName(name);
+        if (!kind) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+        const QJsonObject json = briefingToJson(*kind, queries_.briefingFields(*kind));
+        return QHttpServerResponse("application/json", QJsonDocument(json).toJson(QJsonDocument::Compact));
+    });
+    // Performs the briefing with the values of the form, a JSON object {"key": "value"}
+    server_.route("/api/briefing/<arg>", Method::Post, [this](const QString& name, const QHttpServerRequest& request) {
+        const auto kind = briefingKindFromName(name);
+        if (!kind) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+        const QJsonDocument body = QJsonDocument::fromJson(request.body());
+        if (!body.isObject()) return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        commands_.performBriefing(*kind, briefingValuesFromJson(body.object()));
+        return QHttpServerResponse("application/json", QByteArrayLiteral("{\"ok\":true}"));
     });
 
     // Commands are only queued by the crew, the outcome is visible in the next status

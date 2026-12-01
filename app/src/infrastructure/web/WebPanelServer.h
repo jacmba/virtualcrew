@@ -18,6 +18,9 @@ namespace vc::infra {
  *   POST /api/secondary     press the secondary button
  *   POST /api/start-flight  start the flight (cockpit preparation)
  *   POST /api/reset         reset the flight
+ *   POST /api/accelerate    speed up the preflight countdown, or back to normal
+ *   GET  /api/briefing/<k>  fields of the briefing k (takeoff, approach) with their default values
+ *   POST /api/briefing/<k>  perform the briefing k with the values of the form, {"key": "value"}
  */
 class WebPanelServer : public QObject {
     Q_OBJECT

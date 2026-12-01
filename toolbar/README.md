@@ -6,6 +6,21 @@ custom client event `VirtualCrew.SHOW`, the app shows its window) and an iframe 
 "Virtual Crew is not running" and probes again every 3 seconds (XMLHttpRequest to `/api/status`, which is why the web
 server sends CORS headers).
 
+## Minimize, icon and iframe messages
+
+Not yet verified in the simulator.
+
+- The bar has a minimize button. Minimizing hides the window (`visibility: hidden`, the iframe stays loaded) and shows a
+  floating 48px round icon (`#VcIcon`, a sibling of the `ingame-ui` element). Clicking the icon restores the window.
+- The icon can be dragged (a move of more than 4px is a drag and does not restore); it stays inside the viewport. Position
+  and minimized state are stored with `GetStoredData`/`SetStoredData` under `VCREW_ICON_X`, `VCREW_ICON_Y` and
+  `VCREW_MINIMIZED`, and restored when the panel is reopened. Default position: right side, 30% from the top.
+- The web page in the iframe can talk to the panel with `window.parent.postMessage(msg, "*")`:
+  - `{ source: "virtualcrew", type: "minimize" }` minimizes the window.
+  - `{ source: "virtualcrew", type: "inputFocus", focused: true|false }`: while an input of the page has focus, the panel
+    triggers `FOCUS_INPUT_FIELD` / `UNFOCUS_INPUT_FIELD` so keystrokes do not reach the sim bindings (also unfocused when
+    minimizing or closing the panel).
+
 ## Layout
 
 ```

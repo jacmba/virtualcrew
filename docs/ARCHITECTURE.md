@@ -190,6 +190,12 @@ Community package `virtualcrew-toolbar`: in-game panel (`InGamePanels/*.spb`, HT
 button triggers `K:VirtualCrew.SHOW` (shows the app window) and it embeds the web panel
 (`http://localhost:<port>`, port published in `L:VCREW_WEB_PORT`).
 
+The web panel offers the briefing expected now (`Sop::briefingAvailable`, read model `briefings.available`): its button
+switches the page to a briefing form (`GET /api/briefing/<takeoff|approach>`, default values from the aircraft) that is
+performed with `POST /api/briefing/<kind>`. The page talks to the toolbar panel with `postMessage`
+(`{source: "virtualcrew", type: "minimize"}` and `type: "inputFocus"` so typed keys do not reach the sim bindings); the
+panel minimizes to a draggable floating icon that restores it on click.
+
 ## Building
 
 `scripts/build.ps1 -Preset debug|release|core` configures, builds and tests inside the MSVC environment. The preset

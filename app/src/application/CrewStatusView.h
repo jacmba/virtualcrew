@@ -52,6 +52,9 @@ struct CrewStatusView {
 
     bool takeoffBriefingDone = false;
     bool approachBriefingDone = false;
+    /** The briefing is expected now (offered by the panels) */
+    bool takeoffBriefingAvailable = false;
+    bool approachBriefingAvailable = false;
 
     /** Last entries of the log, the most recent last */
     std::deque<LogEntry> log;

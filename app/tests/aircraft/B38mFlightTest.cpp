@@ -159,9 +159,12 @@ TEST(B38mFlight, CompleteFlight) {
     flight.set(var::BeaconLight, 0);
 
     // takeoff briefing during the preflight, then the preflight ends early with the engine start
+    EXPECT_TRUE(flight.crew().briefingAvailable(domain::BriefingKind::Takeoff));
+    EXPECT_FALSE(flight.crew().briefingAvailable(domain::BriefingKind::Approach));
     flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}, {"v1", "140"}});
     EXPECT_TRUE(flight.said("PF:brReadyDeparture"));
     EXPECT_TRUE(flight.said("PF:rwyLeft"));
+    EXPECT_FALSE(flight.crew().briefingAvailable(domain::BriefingKind::Takeoff));
 
     // before start: the preflight is skipped by accelerating it
     for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
@@ -281,6 +284,7 @@ TEST(B38mFlight, CompleteFlight) {
     flight.set(var::VerticalSpeed, 0);
     flight.run(500);
     ASSERT_EQ(flight.phase(), FlightPhase::Cruise);
+    EXPECT_TRUE(flight.crew().briefingAvailable(domain::BriefingKind::Approach));
     flight.brief(domain::BriefingKind::Approach,
                  {{"runway", "09"}, {"approach", "ILS"}, {"flaps", "30"}, {"autobrake", "2"}, {"vref", "142"},
                   {"minimums", "200"}});

@@ -9,6 +9,7 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QTimer>
+#include <optional>
 
 #include "infrastructure/web/WebPanelServer.h"
 #include "infrastructure/web/WebStatusJson.h"
@@ -53,7 +54,10 @@ public:
     void pressPrimary() override { ++primary; }
     void pressSecondary() override { ++secondary; }
     void startFlight() override { ++start; }
-    void performBriefing(domain::BriefingKind, domain::BriefingValues) override {}
+    void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) override {
+        briefedKind = kind;
+        briefed = std::move(values);
+    }
     void togglePreflightAcceleration() override { ++accelerate; }
     void resetFlight() override { ++reset; }
     void updateSettings(app::Settings) override {}
@@ -63,7 +67,10 @@ public:
     const app::Settings& settings() const override { return settingsValue; }
     const app::AircraftRegistry& aircraftModules() const override { return registry; }
     std::vector<app::TestAction> testActions() const override { return {}; }
-    std::vector<app::BriefingField> briefingFields(domain::BriefingKind) const override { return {}; }
+    std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind) const override {
+        if (kind == domain::BriefingKind::Takeoff) return {{"runway", "Runway", "27L"}, {"flaps", "Flaps", "5"}};
+        return {};
+    }
     void addObserver(app::StatusObserver*) override {}
     void removeObserver(app::StatusObserver*) override {}
 
@@ -71,6 +78,8 @@ public:
     app::Settings settingsValue;
     app::AircraftRegistry registry;
     int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0;
+    std::optional<domain::BriefingKind> briefedKind;
+    domain::BriefingValues briefed;
 };
 
 struct Response {
@@ -79,10 +88,11 @@ struct Response {
     QByteArray cors;
 };
 
-Response send(QNetworkAccessManager& nam, const QUrl& url, bool post) {
+Response send(QNetworkAccessManager& nam, const QUrl& url, bool post, const QByteArray& body = {}) {
     nam.setProxy(QNetworkProxy::NoProxy);
     QNetworkRequest request(url);
-    QNetworkReply* reply = post ? nam.post(request, QByteArray()) : nam.get(request);
+    if (!body.isEmpty()) request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+    QNetworkReply* reply = post ? nam.post(request, body) : nam.get(request);
     QEventLoop loop;
     QTimer::singleShot(5000, &loop, &QEventLoop::quit);
     QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
@@ -91,7 +101,7 @@ Response send(QNetworkAccessManager& nam, const QUrl& url, bool post) {
     r.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
     r.body = reply->readAll();
     r.cors = reply->rawHeader("Access-Control-Allow-Origin");
-    if (reply->error() != QNetworkReply::NoError) ADD_FAILURE() << reply->errorString().toStdString();
+    if (reply->error() != QNetworkReply::NoError && r.status < 400) ADD_FAILURE() << reply->errorString().toStdString();
     reply->deleteLater();
     return r;
 }
@@ -118,6 +128,28 @@ TEST(WebStatusJson, SerialisesTheReadModel) {
     EXPECT_EQ(json["runningCheck"].toString(), "Fuel");
     EXPECT_TRUE(json["briefings"].toObject()["takeoff"].toBool());
     EXPECT_FALSE(json["briefings"].toObject()["approach"].toBool());
+}
+
+TEST(WebStatusJson, TellsTheBriefingOfferedNow) {
+    app::CrewStatusView s;
+    EXPECT_EQ(infra::statusToJson(s)["briefings"].toObject()["available"].toString(), "");
+    s.approachBriefingAvailable = true;
+    EXPECT_EQ(infra::statusToJson(s)["briefings"].toObject()["available"].toString(), "approach");
+    s.takeoffBriefingAvailable = true;
+    EXPECT_EQ(infra::statusToJson(s)["briefings"].toObject()["available"].toString(), "takeoff");
+}
+
+TEST(WebStatusJson, ReadsTheValuesOfTheBriefingForm) {
+    QJsonObject json;
+    json["runway"] = " 27L ";
+    json["flaps"] = "5";
+    json["ignored"] = 3;
+    const auto values = infra::briefingValuesFromJson(json);
+    ASSERT_EQ(values.size(), 2u);
+    EXPECT_EQ(values.at("runway"), "27L");
+    EXPECT_EQ(values.at("flaps"), "5");
+    EXPECT_EQ(infra::briefingKindFromName("approach"), domain::BriefingKind::Approach);
+    EXPECT_FALSE(infra::briefingKindFromName("cruise").has_value());
 }
 
 TEST(WebStatusJson, KeepsTheLast20LogEntriesMostRecentLast) {
@@ -161,4 +193,31 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(crew.start, 1);
     EXPECT_EQ(crew.accelerate, 1);
     EXPECT_EQ(crew.reset, 1);
+}
+
+TEST(WebPanelServer, ServesAndPerformsTheBriefing) {
+    ensureApp();
+    FakeCrew crew;
+    infra::WebPanelServer server(crew, crew);
+    ASSERT_TRUE(server.listen(0));
+    const QString base = QString("http://127.0.0.1:%1").arg(server.port());
+    QNetworkAccessManager nam;
+
+    const Response form = send(nam, QUrl(base + "/api/briefing/takeoff"), false);
+    EXPECT_EQ(form.status, 200);
+    const QJsonObject json = QJsonDocument::fromJson(form.body).object();
+    EXPECT_EQ(json["kind"].toString(), "takeoff");
+    EXPECT_EQ(json["title"].toString(), "Takeoff briefing");
+    const QJsonArray fields = json["fields"].toArray();
+    ASSERT_EQ(fields.size(), 2);
+    EXPECT_EQ(fields[0].toObject()["key"].toString(), "runway");
+    EXPECT_EQ(fields[0].toObject()["value"].toString(), "27L");
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff"), true, R"({"runway":"09","flaps":"1"})").status, 200);
+    ASSERT_EQ(crew.briefedKind, domain::BriefingKind::Takeoff);
+    EXPECT_EQ(crew.briefed.at("runway"), "09");
+    EXPECT_EQ(crew.briefed.at("flaps"), "1");
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/cruise"), false).status, 404);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/approach"), true, "not json").status, 400);
 }

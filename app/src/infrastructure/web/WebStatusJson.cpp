@@ -52,6 +52,10 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     QJsonObject briefings;
     briefings["takeoff"] = status.takeoffBriefingDone;
     briefings["approach"] = status.approachBriefingDone;
+    // the briefing offered now: "takeoff", "approach" or ""
+    briefings["available"] = status.takeoffBriefingAvailable    ? QStringLiteral("takeoff")
+                             : status.approachBriefingAvailable ? QStringLiteral("approach")
+                                                                : QString();
 
     // Last entries only, the most recent last
     QJsonArray log;
@@ -91,6 +95,39 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     json["briefings"] = briefings;
     json["log"] = log;
     return json;
+}
+
+std::optional<domain::BriefingKind> briefingKindFromName(const QString& name) {
+    if (name == QLatin1String("takeoff")) return domain::BriefingKind::Takeoff;
+    if (name == QLatin1String("approach")) return domain::BriefingKind::Approach;
+    return std::nullopt;
+}
+
+QJsonObject briefingToJson(domain::BriefingKind kind, const std::vector<app::BriefingField>& fields) {
+    const bool takeoff = kind == domain::BriefingKind::Takeoff;
+    QJsonArray list;
+    for (const auto& field : fields) {
+        QJsonObject item;
+        item["key"] = text(field.key);
+        item["label"] = text(field.label);
+        item["value"] = text(field.defaultValue);
+        list.append(item);
+    }
+    QJsonObject json;
+    json["kind"] = takeoff ? QStringLiteral("takeoff") : QStringLiteral("approach");
+    json["title"] = takeoff ? QStringLiteral("Takeoff briefing") : QStringLiteral("Approach briefing");
+    json["fields"] = list;
+    return json;
+}
+
+domain::BriefingValues briefingValuesFromJson(const QJsonObject& json) {
+    domain::BriefingValues values;
+    for (auto it = json.begin(); it != json.end(); ++it) {
+        if (it.value().isString()) {
+            values[it.key().toStdString()] = it.value().toString().trimmed().toStdString();
+        }
+    }
+    return values;
 }
 
 }  // namespace vc::infra

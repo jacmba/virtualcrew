@@ -135,6 +135,19 @@ public:
     /** The procedure whose pending order the secondary button skips or aborts, empty if none */
     [[nodiscard]] virtual std::optional<std::string> activeOrderProcedure(const SopContext& context) const = 0;
 
+    /**
+     * The briefing can be performed in this phase (the panels offer it). By default the takeoff briefing during the
+     * cockpit preparation and the approach briefing from the cruise to the approach.
+     */
+    [[nodiscard]] virtual bool briefingAvailable(BriefingKind kind, FlightPhase phase) const {
+        if (kind == BriefingKind::Takeoff) {
+            return phase == FlightPhase::Preflight || phase == FlightPhase::TakeoffBriefing ||
+                   phase == FlightPhase::BeforeStart;
+        }
+        return phase == FlightPhase::Cruise || phase == FlightPhase::DescentPreparation ||
+               phase == FlightPhase::Descent || phase == FlightPhase::Approach;
+    }
+
     /** The briefing said by the pilot flying, with the questions and answers */
     [[nodiscard]] virtual Utterances briefingSpeech(BriefingKind kind, const BriefingValues& values,
                                                     const SopContext& context) const = 0;
