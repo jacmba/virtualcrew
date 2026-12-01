@@ -13,6 +13,9 @@ public:
     [[nodiscard]] std::vector<app::VariableSpec> variables() const override;
     [[nodiscard]] std::unique_ptr<domain::Sop> createSop() const override;
     [[nodiscard]] std::vector<app::AircraftOption> options() const override;
+    [[nodiscard]] std::vector<app::TestAction> testActions() const override;
+    [[nodiscard]] std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind,
+                                                                 const domain::VariableReader& aircraft) const override;
 };
 
 }  // namespace vc::b38m

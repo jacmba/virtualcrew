@@ -86,7 +86,7 @@ TEST(QtVoicePlayer, RejectsInvalidFile) {
 }
 
 TEST(QtVoicePlayer, ReadsRealRecordingIfPresent) {
-    QtVoicePlayer player("D:/projects/virtual-crew-voices");
+    QtVoicePlayer player(QStringLiteral(VC_VOICES_DIR));
     if (!player.hasRecording("male", "v1")) {
         GTEST_SKIP() << "voice pack not available";
     }

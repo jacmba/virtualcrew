@@ -38,6 +38,10 @@ app::CrewStatusView sampleStatus() {
     s.checklistItem = "Flight controls";
     s.checklistStep = domain::ChecklistStep::Discrepancy;
     s.doneChecklists = {"Before start"};
+    s.preflightRemainingS = 754;
+    s.preflightDurationS = 1800;
+    s.preflightAccelerated = true;
+    s.flowName = "Exterior inspection";
     s.flowItem = "Flaps";
     s.runningCheck = "Fuel";
     s.takeoffBriefingDone = true;
@@ -50,6 +54,7 @@ public:
     void pressSecondary() override { ++secondary; }
     void startFlight() override { ++start; }
     void performBriefing(domain::BriefingKind, domain::BriefingValues) override {}
+    void togglePreflightAcceleration() override { ++accelerate; }
     void resetFlight() override { ++reset; }
     void updateSettings(app::Settings) override {}
     void runTestAction(const std::string&) override {}
@@ -65,7 +70,7 @@ public:
     app::CrewStatusView view = sampleStatus();
     app::Settings settingsValue;
     app::AircraftRegistry registry;
-    int primary = 0, secondary = 0, start = 0, reset = 0;
+    int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0;
 };
 
 struct Response {
@@ -105,6 +110,10 @@ TEST(WebStatusJson, SerialisesTheReadModel) {
     EXPECT_EQ(json["checklist"].toObject()["item"].toString(), "Flight controls");
     EXPECT_EQ(json["checklist"].toObject()["step"].toString(), "discrepancy");
     EXPECT_EQ(json["doneChecklists"].toArray().size(), 1);
+    EXPECT_EQ(json["flowName"].toString(), "Exterior inspection");
+    EXPECT_EQ(json["preflight"].toObject()["remainingS"].toInt(), 754);
+    EXPECT_EQ(json["preflight"].toObject()["durationS"].toInt(), 1800);
+    EXPECT_TRUE(json["preflight"].toObject()["accelerated"].toBool());
     EXPECT_EQ(json["flowItem"].toString(), "Flaps");
     EXPECT_EQ(json["runningCheck"].toString(), "Fuel");
     EXPECT_TRUE(json["briefings"].toObject()["takeoff"].toBool());
@@ -145,9 +154,11 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(send(nam, QUrl(base + "/api/primary"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/secondary"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/start-flight"), true).status, 200);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/accelerate"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/reset"), true).status, 200);
     EXPECT_EQ(crew.primary, 1);
     EXPECT_EQ(crew.secondary, 1);
     EXPECT_EQ(crew.start, 1);
+    EXPECT_EQ(crew.accelerate, 1);
     EXPECT_EQ(crew.reset, 1);
 }

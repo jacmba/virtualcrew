@@ -48,32 +48,54 @@ TEST_F(CrewSessionTest, The737MaxActivatesItsModuleAndSubscribesItsVariables) {
     EXPECT_FALSE(simulator.subscriptions.empty());
 }
 
-TEST_F(CrewSessionTest, TakeoffIsAnnouncedAndCalloutsArePlayedWithTheVoiceOfEachSeat) {
+TEST_F(CrewSessionTest, ChecklistIsRequestedAndReadWithTheVoiceOfEachSeat) {
     simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
     simulator.set(var::OnGround, 1);
     simulator.set(var::ParkingBrake, 0);
     simulator.set(var::GroundSpeed, 10);
-    simulator.set(var::IndicatedAirspeed, 0);
-    simulator.set(var::V1, 140);
-    simulator.set(var::VR, 145);
+    simulator.set(var::Engine1Combustion, 1);
+    simulator.set(var::Engine2Combustion, 1);
+    simulator.set(var::Engine1N2, 60);
+    simulator.set(var::Engine2N2, 60);
     tick();
 
     session->startFlight();
     tick();
     EXPECT_EQ(session->status().phase, domain::FlightPhase::Taxi);
-    EXPECT_EQ(session->status().nextAction, "Takeoff");
+    EXPECT_EQ(session->status().nextAction, "BEFORE TAXI checklist");
 
     session->pressPrimary();
     tick();
-    EXPECT_EQ(session->status().phase, domain::FlightPhase::Takeoff);
-
-    simulator.set(var::IndicatedAirspeed, 82);
-    simulator.set(var::GroundSpeed, 82);
-    tick(2000);
     tick(2000);
 
     // the user (captain, PF) has the male voice, the virtual first officer (PM) the female voice
-    EXPECT_EQ(voices.played, (std::vector<std::string>{"male:takeoff", "female:eightyKnots"}));
+    EXPECT_EQ(voices.played, (std::vector<std::string>{"male:beforeTaxiChecklist", "female:clGenerators"}));
+    EXPECT_EQ(session->status().checklistName, "BEFORE TAXI");
+}
+
+TEST_F(CrewSessionTest, PreflightCountdownIsShownAndCanBeAccelerated) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    simulator.set(var::OnGround, 1);
+    simulator.set(var::ParkingBrake, 1);
+    tick();
+    session->startFlight();
+    tick();
+
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Preflight);
+    EXPECT_EQ(session->status().preflightDurationS, 30 * 60);
+    // the first officer starts with the preliminary preflight: no acceleration while busy
+    EXPECT_EQ(session->status().flowName, "Preliminary preflight");
+    for (int i = 0; i < 40; ++i) {
+        tick(1000);
+    }
+    EXPECT_TRUE(session->status().flowName.empty());
+    const int remaining = session->status().preflightRemainingS;
+
+    session->togglePreflightAcceleration();
+    tick();
+    EXPECT_TRUE(session->status().preflightAccelerated);
+    tick(1000);
+    EXPECT_LE(session->status().preflightRemainingS, remaining - 25);
 }
 
 TEST_F(CrewSessionTest, SettingsAreSavedAndButtonsRebound) {
@@ -90,11 +112,13 @@ TEST_F(CrewSessionTest, SimulatorButtonRequestsArePressed) {
     simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
     simulator.set(var::OnGround, 1);
     simulator.set(var::GroundSpeed, 10);
+    simulator.set(var::Engine1Combustion, 1);
+    simulator.set(var::Engine2Combustion, 1);
     tick();
     session->startFlight();
     tick();
 
     simulator.requests.push_back(app::SimulatorRequest::PrimaryButton);
     tick();
-    EXPECT_EQ(session->status().phase, domain::FlightPhase::Takeoff);
+    EXPECT_EQ(session->status().checklistName, "BEFORE TAXI");
 }

@@ -21,6 +21,8 @@ struct CalloutStep {
     /** The callout is not made at all (missing data, the moment has passed) when this returns true */
     Condition skip;
     PhraseId phrase;
+    /** Reply of the pilot flying, e.g. "Checked" to "Eighty knots" */
+    std::optional<PhraseId> reply;
 };
 
 /** An order given by the pilot flying with the primary button, executed and confirmed by the pilot monitoring */

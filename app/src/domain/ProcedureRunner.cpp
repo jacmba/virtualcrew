@@ -38,6 +38,9 @@ CrewOutput ProcedureRunner::update(const VariableReader& aircraft) {
                 advance();
             } else if (holds(callout->when, aircraft)) {
                 output.say(Utterance::pm(callout->phrase));
+                if (callout->reply) {
+                    output.say(Utterance::pf(*callout->reply));
+                }
                 advance();
             } else {
                 break;

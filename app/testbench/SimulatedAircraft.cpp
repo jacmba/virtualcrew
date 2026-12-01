@@ -141,6 +141,18 @@ void SimulatedAircraft::applyKeyEvent(const domain::CockpitAction& action) {
         setFlaps(flaps - 1);
     } else if (name == "FLAPS_SET") {
         setFlaps(static_cast<int>(std::lround(action.value / FLAPS_SET_MAX * FLAPS_POSITIONS)));
+    } else if (name == "SPOILERS_ARM_ON" || name == "SPOILERS_ARM_OFF") {
+        setValue("A:SPOILERS ARMED", name == "SPOILERS_ARM_ON" ? 1.0 : 0.0);
+    } else if (name == "LANDING_LIGHTS_SET") {
+        setValue("A:LIGHT LANDING", action.value);
+    } else if (name == "STROBES_SET") {
+        setValue("A:LIGHT STROBE", action.value);
+    } else if (name == "TAXI_LIGHTS_SET") {
+        setValue("A:LIGHT TAXI", action.value);
+    } else if (name == "BEACON_LIGHTS_SET") {
+        setValue("A:LIGHT BEACON", action.value);
+    } else if (name == "PITOT_HEAT_SET") {
+        setValue("A:PITOT HEAT", action.value);
     }
 }
 

@@ -10,8 +10,9 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - Visual Studio 2022 (MSVC), Qt 6.8.1 `msvc2022_64` in `C:\Qt` (with the CMake and Ninja of Qt Tools)
 - MSFS 2024 SDK (SimConnect) in `C:\MSFS 2024 SDK`
-- The voice pack (`male/`, `female/` WAV files), by default `D:\projects\virtual-crew-voices`
-  (CMake cache variable `VC_VOICES_DIR`, or `--voices <dir>`, or a `voices/` folder next to the exe)
+- Python 3 only to regenerate the voices: they are in [voices/](voices/README.md), generated with Piper from
+  `voices/phrases.json`. The executables use a `voices/` folder next to them, `--voices <dir>`, or this folder in
+  development (CMake cache variable `VC_VOICES_DIR`)
 
 ## Build and test
 

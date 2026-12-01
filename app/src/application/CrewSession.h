@@ -45,6 +45,7 @@ public:
     void startFlight() override;
     void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) override;
     void resetFlight() override;
+    void togglePreflightAcceleration() override;
     void updateSettings(Settings settings) override;
     void runTestAction(const std::string& id) override;
 

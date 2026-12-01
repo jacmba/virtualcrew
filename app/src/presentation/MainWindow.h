@@ -9,6 +9,7 @@
 #include "application/CrewSession.h"
 
 class QLabel;
+class QProgressBar;
 class QListWidget;
 class QPushButton;
 class QToolButton;
@@ -46,6 +47,8 @@ private:
     void buildUi();
     QWidget* buildHeader();
     QWidget* buildChecklistCard();
+    QWidget* buildPreflightCard();
+    void updatePreflight(const app::CrewStatusView& status);
     void openSettings();
     void openBriefing(domain::BriefingKind kind);
     void confirmReset();
@@ -67,6 +70,11 @@ private:
     QPushButton* primary_ = nullptr;
     QLabel* primaryText_ = nullptr;
     QPushButton* secondary_ = nullptr;
+    // Preflight countdown card
+    QWidget* preflightCard_ = nullptr;
+    QLabel* preflightTime_ = nullptr;
+    QProgressBar* preflightBar_ = nullptr;
+    QPushButton* preflightAccelerate_ = nullptr;
     // Checklist card
     QLabel* checklistName_ = nullptr;
     QLabel* checklistItem_ = nullptr;

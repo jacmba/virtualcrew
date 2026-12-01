@@ -16,6 +16,9 @@
 
 namespace vc::domain {
 
+/** Name under which the SOP reads a numeric value of a briefing, e.g. briefingVariable(Takeoff, "flaps") */
+std::string briefingVariable(BriefingKind kind, const std::string& key);
+
 /**
  * The virtual crew of one flight (aggregate root): executes the SOP of the aircraft. The user is the pilot flying, the
  * virtual crew member is the pilot monitoring. Deterministic: the time and the aircraft state are inputs.
@@ -40,6 +43,12 @@ public:
     /** Ends the flight (back to Idle) */
     void reset(TimeMs now);
 
+    /** Speeds up the preflight countdown (or back to normal); false if not possible now (not in the preflight, busy) */
+    bool togglePreflightAcceleration();
+
+    /** Speed factor of the preflight countdown when accelerated */
+    static constexpr int PREFLIGHT_ACCELERATION = 30;
+
     // Queries
     [[nodiscard]] FlightPhase phase() const override { return phase_; }
     [[nodiscard]] PrimaryAction nextPrimaryAction(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
@@ -48,6 +57,9 @@ public:
     [[nodiscard]] const std::set<std::string>& doneChecklists() const { return doneChecklists_; }
     [[nodiscard]] std::optional<std::string> runningCheckId() const;
     [[nodiscard]] bool briefingDone(BriefingKind kind) const { return isBriefingDone(kind); }
+    [[nodiscard]] TimeMs preflightRemainingMs() const { return preflightRemainingMs_; }
+    [[nodiscard]] TimeMs preflightDurationMs() const { return sop_->preflightDurationMs(); }
+    [[nodiscard]] bool preflightAccelerated() const { return preflightAccelerated_; }
     /** The state of the crew as seen by the SOP */
     [[nodiscard]] const CrewState& state() const { return *this; }
     /** Events since the last call */
@@ -55,6 +67,7 @@ public:
 
 private:
     // CrewState
+    [[nodiscard]] bool isPreflightComplete() const override;
     [[nodiscard]] bool isChecklistDone(const std::string& id) const override;
     [[nodiscard]] bool isChecklistRunning() const override { return checklistRunner_.running(); }
     [[nodiscard]] bool isFlowDone(const std::string& id) const override;
@@ -76,6 +89,7 @@ private:
     void enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output);
     void executePrimary(const PrimaryAction& action, const SopContext& context, CrewOutput& output);
     void startFlow(const std::string& id, TimeMs now);
+    void updatePreflight(TimeMs now);
     void trackFlows();
     void resetFlight();
     void log(TimeMs time, CrewEvent::Type type, std::string text);
@@ -90,7 +104,13 @@ private:
     std::vector<std::unique_ptr<InteractiveCheck>> checks_;
     std::vector<std::unique_ptr<CalloutMonitor>> monitors_;
 
+    std::vector<PreflightEvent> preflightSchedule_;
+
     FlightPhase phase_ = FlightPhase::Idle;
+    TimeMs preflightRemainingMs_ = 0;
+    bool preflightAccelerated_ = false;
+    std::size_t startedPreflightEvents_ = 0;
+    std::optional<TimeMs> lastUpdate_;
     ChecklistRunner checklistRunner_;
     FlowRunner flowRunner_;
     std::set<std::string> doneChecklists_;
@@ -98,6 +118,8 @@ private:
     std::set<std::string> startedFlows_;
     std::set<std::string> doneFlows_;
     std::set<BriefingKind> doneBriefings_;
+    /** Values of the briefings performed, read by the SOP as "VC:BRIEFING:TAKEOFF:<key>" / "VC:BRIEFING:APPROACH:<key>" */
+    std::map<BriefingKind, BriefingValues> briefings_;
     CrewEvents events_;
 };
 

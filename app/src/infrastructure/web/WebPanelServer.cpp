@@ -52,6 +52,7 @@ void WebPanelServer::setupRoutes() {
     command("/api/primary", [this] { commands_.pressPrimary(); });
     command("/api/secondary", [this] { commands_.pressSecondary(); });
     command("/api/start-flight", [this] { commands_.startFlight(); });
+    command("/api/accelerate", [this] { commands_.togglePreflightAcceleration(); });
     command("/api/reset", [this] { commands_.resetFlight(); });
 
     // The toolbar panel (another origin) probes /api/status with an XMLHttpRequest; localhost only, no secrets

@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QListWidget>
 #include <QMessageBox>
+#include <QProgressBar>
 #include <QPushButton>
 #include <QScrollBar>
 #include <QStyle>
@@ -96,6 +97,7 @@ void MainWindow::buildUi() {
     phase_->setWordWrap(true);
     layout->addWidget(makeLabel(tr("PHASE"), "section", central));
     layout->addWidget(phase_);
+    layout->addWidget(buildPreflightCard());
 
     // Primary button: a label inside lets the text wrap on narrow windows
     primary_ = new QPushButton(central);
@@ -207,6 +209,63 @@ QWidget* MainWindow::buildChecklistCard() {
     return card;
 }
 
+QWidget* MainWindow::buildPreflightCard() {
+    preflightCard_ = makeCard(this);
+    auto* layout = new QVBoxLayout(preflightCard_);
+    layout->setContentsMargins(12, 8, 12, 8);
+    layout->setSpacing(6);
+
+    auto* row = new QHBoxLayout();
+    row->addWidget(makeLabel(tr("PREFLIGHT"), "section", preflightCard_));
+    row->addStretch(1);
+    preflightTime_ = makeLabel(QStringLiteral("00:00"), "countdown", preflightCard_);
+    row->addWidget(preflightTime_);
+    layout->addLayout(row);
+
+    preflightBar_ = new QProgressBar(preflightCard_);
+    preflightBar_->setTextVisible(false);
+    preflightBar_->setRange(0, 1000);
+    preflightBar_->setFixedHeight(8);
+    layout->addWidget(preflightBar_);
+
+    preflightAccelerate_ = new QPushButton(tr("Accelerate \u00d730"), preflightCard_);
+    preflightAccelerate_->setCheckable(true);
+    // Clicking only asks the crew; the checked look follows the status (the request can be refused)
+    connect(preflightAccelerate_, &QPushButton::clicked, this, [this] {
+        commands_.togglePreflightAcceleration();
+        updatePreflight(queries_.status());
+    });
+    layout->addWidget(preflightAccelerate_);
+    preflightCard_->setVisible(false);
+    return preflightCard_;
+}
+
+void MainWindow::updatePreflight(const app::CrewStatusView& status) {
+    const bool show = status.phase == domain::FlightPhase::Preflight && status.preflightDurationS > 0;
+    if (preflightCard_->isVisible() != show) {
+        preflightCard_->setVisible(show);
+    }
+    if (!show) {
+        return;
+    }
+    const int remaining = std::clamp(status.preflightRemainingS, 0, status.preflightDurationS);
+    setText(preflightTime_, QStringLiteral("%1:%2")
+                                .arg(remaining / 60, 2, 10, QLatin1Char('0'))
+                                .arg(remaining % 60, 2, 10, QLatin1Char('0')));
+    const int progress =
+        static_cast<int>(1000LL * (status.preflightDurationS - remaining) / status.preflightDurationS);
+    if (preflightBar_->value() != progress) {
+        preflightBar_->setValue(progress);
+    }
+    const QString label = status.preflightAccelerated ? tr("Normal speed") : tr("Accelerate \u00d730");
+    if (preflightAccelerate_->text() != label) {
+        preflightAccelerate_->setText(label);
+    }
+    if (preflightAccelerate_->isChecked() != status.preflightAccelerated) {
+        preflightAccelerate_->setChecked(status.preflightAccelerated);
+    }
+}
+
 void MainWindow::statusChanged(const app::CrewStatusView& status) {
     // Header
     QString connection;
@@ -247,6 +306,8 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
         primary_->setEnabled(hasAction);
     }
 
+    updatePreflight(status);
+
     // Checklist
     const bool checklistRunning = !status.checklistName.empty();
     setText(checklistName_, checklistRunning ? fromStd(status.checklistName) : tr("No checklist running"));
@@ -275,7 +336,9 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
     }
     setText(doneChecklists_, tr("Done: %1").arg(done.join(QStringLiteral(", "))));
     doneChecklists_->setVisible(!done.isEmpty());
-    setText(flowItem_, tr("Flow: %1").arg(fromStd(status.flowItem)));
+    setText(flowItem_, status.flowName.empty()
+                           ? tr("Flow: %1").arg(fromStd(status.flowItem))
+                           : QStringLiteral("%1: %2").arg(fromStd(status.flowName), fromStd(status.flowItem)));
     flowItem_->setVisible(!status.flowItem.empty());
     setText(runningCheck_, tr("Check: %1").arg(fromStd(status.runningCheck)));
     runningCheck_->setVisible(!status.runningCheck.empty());

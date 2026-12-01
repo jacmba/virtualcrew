@@ -21,6 +21,19 @@ constexpr const char* THROTTLE_1 = "A:GENERAL ENG THROTTLE LEVER POSITION:1";
 constexpr const char* THROTTLE_2 = "A:GENERAL ENG THROTTLE LEVER POSITION:2";
 constexpr const char* COMBUSTION_1 = "A:GENERAL ENG COMBUSTION:1";
 constexpr const char* COMBUSTION_2 = "A:GENERAL ENG COMBUSTION:2";
+constexpr const char* STARTER_1 = "A:GENERAL ENG STARTER:1";
+constexpr const char* STARTER_2 = "A:GENERAL ENG STARTER:2";
+constexpr const char* N2_1 = "A:TURB ENG N2:1";
+constexpr const char* N2_2 = "A:TURB ENG N2:2";
+constexpr const char* REVERSER_1 = "A:TURB ENG REVERSE NOZZLE PERCENT:1";
+constexpr const char* REVERSER_2 = "A:TURB ENG REVERSE NOZZLE PERCENT:2";
+constexpr const char* SPEEDBRAKE_HANDLE = "A:SPOILERS HANDLE POSITION";
+constexpr const char* SPEEDBRAKE_ARMED = "A:SPOILERS ARMED";
+constexpr const char* SELECTED_ALTITUDE = "A:AUTOPILOT ALTITUDE LOCK VAR";
+/** N2 of a running engine, percent */
+constexpr double RUNNING_N2 = 62.0;
+/** Speed below which the reversers are stowed in the rollout, knots */
+constexpr double REVERSERS_STOW_SPEED = 60.0;
 constexpr const char* V1_VAR = "L:AIRLINER_V1_SPEED";
 constexpr const char* VR_VAR = "L:AIRLINER_VR_SPEED";
 constexpr const char* V2_VAR = "L:AIRLINER_V2_SPEED";
@@ -47,6 +60,7 @@ FlightScenario::FlightScenario(SimulatedAircraft& aircraft, QObject* parent) : Q
 QString FlightScenario::stepName(Step step) {
     switch (step) {
         case Step::Parked: return QStringLiteral("Parked");
+        case Step::EngineStart: return QStringLiteral("Engine start");
         case Step::Taxi: return QStringLiteral("Taxi");
         case Step::TakeoffRoll: return QStringLiteral("Takeoff roll");
         case Step::InitialClimb: return QStringLiteral("Initial climb");
@@ -68,14 +82,30 @@ void FlightScenario::advance(Step next) {
     emit stepChanged(step_);
 }
 
+void FlightScenario::setEngines(bool running) {
+    engine1_ = engine2_ = running;
+    starter1_ = starter2_ = false;
+}
+
 void FlightScenario::enter(Step step) {
     step_ = step;
     elapsed_ = 0.0;
+    speedbrakeHandle_ = 0.0;
+    reversers_ = 0.0;
+    selectedAltitude_ = step == Step::Approach || step == Step::Landing ? APPROACH_SELECTED_ALTITUDE : CRUISE_ALTITUDE;
     switch (step) {
+        case Step::EngineStart:
+            onGround_ = true;
+            parkingBrake_ = true;
+            setEngines(false);
+            throttle_ = 0.0;
+            ias_ = groundSpeed_ = verticalSpeed_ = radioAltitude_ = 0.0;
+            speedsSet_ = true;
+            break;
         case Step::Parked:
             onGround_ = true;
             parkingBrake_ = true;
-            engines_ = false;
+            setEngines(false);
             throttle_ = 0.0;
             ias_ = groundSpeed_ = verticalSpeed_ = radioAltitude_ = 0.0;
             speedsSet_ = false;
@@ -83,7 +113,7 @@ void FlightScenario::enter(Step step) {
         case Step::Taxi:
             onGround_ = true;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 10.0;
             ias_ = groundSpeed_ = verticalSpeed_ = radioAltitude_ = 0.0;
             speedsSet_ = true;
@@ -91,7 +121,7 @@ void FlightScenario::enter(Step step) {
         case Step::TakeoffRoll:
             onGround_ = true;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 95.0;
             ias_ = groundSpeed_ = verticalSpeed_ = radioAltitude_ = 0.0;
             speedsSet_ = true;
@@ -99,7 +129,7 @@ void FlightScenario::enter(Step step) {
         case Step::InitialClimb:
             onGround_ = false;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 90.0;
             ias_ = groundSpeed_ = TAKEOFF_ROLL_FINAL_IAS;
             verticalSpeed_ = TAKEOFF_ROTATION_RATE;
@@ -109,7 +139,7 @@ void FlightScenario::enter(Step step) {
         case Step::Cruise:
             onGround_ = false;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 80.0;
             ias_ = 280.0;
             groundSpeed_ = 450.0;
@@ -120,7 +150,7 @@ void FlightScenario::enter(Step step) {
         case Step::Approach:
             onGround_ = false;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 30.0;
             ias_ = groundSpeed_ = DESCENT_START_SPEED;
             verticalSpeed_ = DESCENT_RATE;
@@ -130,7 +160,7 @@ void FlightScenario::enter(Step step) {
         case Step::Landing:
             onGround_ = false;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 30.0;
             ias_ = groundSpeed_ = APPROACH_SPEED;
             verticalSpeed_ = FLARE_RATE;
@@ -140,7 +170,7 @@ void FlightScenario::enter(Step step) {
         case Step::TaxiIn:
             onGround_ = true;
             parkingBrake_ = false;
-            engines_ = true;
+            setEngines(true);
             throttle_ = 10.0;
             ias_ = verticalSpeed_ = radioAltitude_ = 0.0;
             groundSpeed_ = TAXI_SPEED;
@@ -162,6 +192,13 @@ void FlightScenario::tick(qint64 elapsedMs) {
     std::optional<Step> next;
     switch (step_) {
         case Step::Parked: break;
+        case Step::EngineStart:
+            // engine 2 first, then engine 1; the step then waits for the user (before taxi)
+            starter2_ = elapsed_ < STARTER_SECONDS;
+            engine2_ = elapsed_ >= STARTER_SECONDS;
+            starter1_ = elapsed_ >= ENGINE_START_INTERVAL && elapsed_ < ENGINE_START_INTERVAL + STARTER_SECONDS;
+            engine1_ = elapsed_ >= ENGINE_START_INTERVAL + STARTER_SECONDS;
+            break;
         case Step::Taxi: groundSpeed_ = approach(groundSpeed_, TAXI_SPEED, 3.0 * dt); break;
         case Step::TakeoffRoll:
             ias_ = groundSpeed_ = std::min(TAKEOFF_ROLL_FINAL_IAS, TAKEOFF_ROLL_FINAL_IAS * elapsed_ / TAKEOFF_ROLL_SECONDS);
@@ -205,14 +242,19 @@ void FlightScenario::tick(qint64 elapsedMs) {
             if (!onGround_) {
                 ias_ = groundSpeed_ = approach(ias_, FINAL_SPEED, 1.0 * dt);
                 radioAltitude_ += verticalSpeed_ / 60.0 * dt;
-                if (radioAltitude_ <= 0.0) {  // touchdown
+                if (radioAltitude_ <= 0.0) {  // touchdown: speedbrakes up, reversers
                     radioAltitude_ = 0.0;
                     verticalSpeed_ = 0.0;
                     onGround_ = true;
                     throttle_ = 0.0;
+                    speedbrakeHandle_ = 100.0;
+                    reversers_ = 100.0;
                 }
             } else {
                 ias_ = groundSpeed_ = std::max(0.0, ias_ - ROLLOUT_DECELERATION * dt);
+                if (ias_ <= REVERSERS_STOW_SPEED) {
+                    reversers_ = 0.0;
+                }
                 if (ias_ <= TAXI_SPEED) {
                     next = Step::TaxiIn;
                 }
@@ -242,8 +284,20 @@ void FlightScenario::publish() {
     aircraft_.setValue(PARKING_BRAKE, parkingBrake_ ? 1.0 : 0.0);
     aircraft_.setValue(THROTTLE_1, throttle_);
     aircraft_.setValue(THROTTLE_2, throttle_);
-    aircraft_.setValue(COMBUSTION_1, engines_ ? 1.0 : 0.0);
-    aircraft_.setValue(COMBUSTION_2, engines_ ? 1.0 : 0.0);
+    aircraft_.setValue(COMBUSTION_1, engine1_ ? 1.0 : 0.0);
+    aircraft_.setValue(COMBUSTION_2, engine2_ ? 1.0 : 0.0);
+    aircraft_.setValue(N2_1, engine1_ ? RUNNING_N2 : (starter1_ ? 25.0 : 0.0));
+    aircraft_.setValue(N2_2, engine2_ ? RUNNING_N2 : (starter2_ ? 25.0 : 0.0));
+    aircraft_.setValue(STARTER_1, starter1_ ? 1.0 : 0.0);
+    aircraft_.setValue(STARTER_2, starter2_ ? 1.0 : 0.0);
+    aircraft_.setValue(REVERSER_1, reversers_);
+    aircraft_.setValue(REVERSER_2, reversers_);
+    aircraft_.setValue(SPEEDBRAKE_HANDLE, speedbrakeHandle_);
+    if (step_ == Step::TaxiIn) {
+        // the pilot flying stows the speedbrake lever after the rollout
+        aircraft_.setValue(SPEEDBRAKE_ARMED, 0.0);
+    }
+    aircraft_.setValue(SELECTED_ALTITUDE, selectedAltitude_);
     aircraft_.setValue(V1_VAR, speedsSet_ ? V1 : 0.0);
     aircraft_.setValue(VR_VAR, speedsSet_ ? VR : 0.0);
     aircraft_.setValue(V2_VAR, speedsSet_ ? V2 : 0.0);

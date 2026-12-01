@@ -1,0 +1,570 @@
+{
+  "comment": "Single source of the phrases of the virtual crew. 'text' is what is spoken, written for the speech synthesiser. The identifiers are used by the code (PhraseId); the recordings are voices/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py.",
+  "voices": [
+    "male",
+    "female"
+  ],
+  "lines": {
+    "takeoff": {
+      "text": "Takeoff."
+    },
+    "thrustSet": {
+      "text": "Thrust set."
+    },
+    "eightyKnots": {
+      "text": "Eighty knots."
+    },
+    "checked": {
+      "text": "Checked."
+    },
+    "v1": {
+      "text": "Vee one."
+    },
+    "rotate": {
+      "text": "Rotate."
+    },
+    "positiveRate": {
+      "text": "Positive rate."
+    },
+    "gearUp": {
+      "text": "Gear up."
+    },
+    "flapsOne": {
+      "text": "Flaps one."
+    },
+    "flapsFive": {
+      "text": "Flaps five."
+    },
+    "flapsFifteen": {
+      "text": "Flaps fifteen."
+    },
+    "flapsThirty": {
+      "text": "Flaps thirty."
+    },
+    "flapsForty": {
+      "text": "Flaps forty."
+    },
+    "flapsUp": {
+      "text": "Flaps up."
+    },
+    "gearDownFlapsFifteen": {
+      "text": "Gear down, flaps fifteen."
+    },
+    "goAroundFlapsFifteen": {
+      "text": "Go around, flaps fifteen."
+    },
+    "reject": {
+      "text": "Reject!"
+    },
+    "checkSpeed": {
+      "text": "Check speed."
+    },
+    "starterCutout": {
+      "text": "Starter cutout."
+    },
+    "oneThousandToGo": {
+      "text": "One thousand to go."
+    },
+    "localizerAlive": {
+      "text": "Localizer alive."
+    },
+    "glideslopeAlive": {
+      "text": "Glideslope alive."
+    },
+    "oneThousand": {
+      "text": "One thousand."
+    },
+    "speedbrakesUp": {
+      "text": "Speedbrakes up."
+    },
+    "speedbrakesNotUp": {
+      "text": "Speedbrakes not up."
+    },
+    "reversersNormal": {
+      "text": "Reversers normal."
+    },
+    "sixtyKnots": {
+      "text": "Sixty knots."
+    },
+    "flightControlCheck": {
+      "text": "Flight control check."
+    },
+    "fullForward": {
+      "text": "Full forward."
+    },
+    "fullAft": {
+      "text": "Full aft."
+    },
+    "fullLeft": {
+      "text": "Full left."
+    },
+    "fullRight": {
+      "text": "Full right."
+    },
+    "neutral": {
+      "text": "Neutral."
+    },
+    "beforeStartChecklist": {
+      "text": "Before start checklist."
+    },
+    "beforeStartChecklistComplete": {
+      "text": "Before start checklist complete."
+    },
+    "beforeTaxiChecklist": {
+      "text": "Before taxi checklist."
+    },
+    "beforeTaxiChecklistComplete": {
+      "text": "Before taxi checklist complete."
+    },
+    "beforeTakeoffChecklist": {
+      "text": "Before takeoff checklist."
+    },
+    "beforeTakeoffChecklistComplete": {
+      "text": "Before takeoff checklist complete."
+    },
+    "afterTakeoffChecklist": {
+      "text": "After takeoff checklist."
+    },
+    "afterTakeoffChecklistComplete": {
+      "text": "After takeoff checklist complete."
+    },
+    "descentChecklist": {
+      "text": "Descent checklist."
+    },
+    "descentChecklistComplete": {
+      "text": "Descent checklist complete."
+    },
+    "approachChecklist": {
+      "text": "Approach checklist."
+    },
+    "approachChecklistComplete": {
+      "text": "Approach checklist complete."
+    },
+    "landingChecklist": {
+      "text": "Landing checklist."
+    },
+    "landingChecklistComplete": {
+      "text": "Landing checklist complete."
+    },
+    "shutdownChecklist": {
+      "text": "Shutdown checklist."
+    },
+    "shutdownChecklistComplete": {
+      "text": "Shutdown checklist complete."
+    },
+    "secureChecklist": {
+      "text": "Secure checklist."
+    },
+    "secureChecklistComplete": {
+      "text": "Secure checklist complete."
+    },
+    "clFlightDeckDoor": {
+      "text": "Flight deck door?"
+    },
+    "clFuel": {
+      "text": "Fuel?"
+    },
+    "clPressurizationModeSelector": {
+      "text": "Pressurization mode selector?"
+    },
+    "clFlightInstruments": {
+      "text": "Flight instruments?"
+    },
+    "clParkingBrake": {
+      "text": "Parking brake?"
+    },
+    "clFuelControlSwitches": {
+      "text": "Fuel control switches?"
+    },
+    "clGenerators": {
+      "text": "Generators?"
+    },
+    "clProbeHeat": {
+      "text": "Probe heat?"
+    },
+    "clAntiIce": {
+      "text": "Anti-ice?"
+    },
+    "clIsolationValve": {
+      "text": "Isolation valve?"
+    },
+    "clEngineStartSwitches": {
+      "text": "Engine start switches?"
+    },
+    "clRecall": {
+      "text": "Recall?"
+    },
+    "clAutobrake": {
+      "text": "Autobrake?"
+    },
+    "clEngineStartLevers": {
+      "text": "Engine start levers?"
+    },
+    "clFlightControls": {
+      "text": "Flight controls?"
+    },
+    "clGroundEquipment": {
+      "text": "Ground equipment?"
+    },
+    "clFlaps": {
+      "text": "Flaps?"
+    },
+    "clStabilizerTrim": {
+      "text": "Stabilizer trim?"
+    },
+    "clEngineBleeds": {
+      "text": "Engine bleeds?"
+    },
+    "clPacks": {
+      "text": "Packs?"
+    },
+    "clLandingGear": {
+      "text": "Landing gear?"
+    },
+    "clPressurization": {
+      "text": "Pressurization?"
+    },
+    "clLandingData": {
+      "text": "Landing data?"
+    },
+    "clApproachBriefing": {
+      "text": "Approach briefing?"
+    },
+    "clAltimeters": {
+      "text": "Altimeters?"
+    },
+    "clSpeedbrake": {
+      "text": "Speedbrake?"
+    },
+    "clFuelPumps": {
+      "text": "Fuel pumps?"
+    },
+    "clHydraulicPanel": {
+      "text": "Hydraulic panel?"
+    },
+    "clWeatherRadar": {
+      "text": "Weather radar?"
+    },
+    "clIrs": {
+      "text": "I R S switches?"
+    },
+    "clEmergencyExitLights": {
+      "text": "Emergency exit lights?"
+    },
+    "clWindowHeat": {
+      "text": "Window heat?"
+    },
+    "respClosedAndLocked": {
+      "text": "Closed and locked."
+    },
+    "respAuto": {
+      "text": "Auto."
+    },
+    "respSet": {
+      "text": "Set."
+    },
+    "respCutoff": {
+      "text": "Cutoff."
+    },
+    "respOn": {
+      "text": "On."
+    },
+    "respOff": {
+      "text": "Off."
+    },
+    "respContinuous": {
+      "text": "Continuous."
+    },
+    "respChecked": {
+      "text": "Checked."
+    },
+    "respRto": {
+      "text": "R T O."
+    },
+    "respIdleDetent": {
+      "text": "Idle detent."
+    },
+    "respClear": {
+      "text": "Clear."
+    },
+    "respUpAndOff": {
+      "text": "Up and off."
+    },
+    "respUpNoLights": {
+      "text": "Up, no lights."
+    },
+    "respCompleted": {
+      "text": "Completed."
+    },
+    "respArmed": {
+      "text": "Armed."
+    },
+    "respDown": {
+      "text": "Down."
+    },
+    "respUp": {
+      "text": "Up."
+    },
+    "respReleased": {
+      "text": "Released."
+    },
+    "respMax": {
+      "text": "Max."
+    },
+    "kilograms": {
+      "text": "kilograms,"
+    },
+    "pumpsOn": {
+      "text": "pumps on."
+    },
+    "heading": {
+      "text": "Heading"
+    },
+    "altimeter": {
+      "text": "altimeter"
+    },
+    "flaps": {
+      "text": "Flaps"
+    },
+    "greenLight": {
+      "text": "green light."
+    },
+    "vref": {
+      "text": "Vee ref"
+    },
+    "minimums": {
+      "text": "minimums"
+    },
+    "brReadyDeparture": {
+      "text": "Are you ready for the departure briefing?"
+    },
+    "brReadyApproach": {
+      "text": "Are you ready for the approach briefing?"
+    },
+    "goAhead": {
+      "text": "Go ahead."
+    },
+    "brRunway": {
+      "text": "Runway"
+    },
+    "brSid": {
+      "text": "Departure"
+    },
+    "brInitialAltitude": {
+      "text": "Initial climb"
+    },
+    "brFlaps": {
+      "text": "Takeoff flaps"
+    },
+    "brVOne": {
+      "text": "Vee one"
+    },
+    "brVR": {
+      "text": "Vee R"
+    },
+    "brVTwo": {
+      "text": "Vee two"
+    },
+    "brTakeoffThrust": {
+      "text": "Takeoff thrust"
+    },
+    "brAutobrake": {
+      "text": "Autobrake"
+    },
+    "brEngineFailure": {
+      "text": "Engine failure procedure"
+    },
+    "brThreats": {
+      "text": "Threats"
+    },
+    "brAsDiscussed": {
+      "text": "as discussed."
+    },
+    "brApproach": {
+      "text": "Approach"
+    },
+    "apIls": {
+      "text": "I L S"
+    },
+    "apRnav": {
+      "text": "R NAV"
+    },
+    "apVor": {
+      "text": "V O R"
+    },
+    "apLoc": {
+      "text": "Localizer"
+    },
+    "apNdb": {
+      "text": "N D B"
+    },
+    "apVisual": {
+      "text": "Visual"
+    },
+    "brMinimums": {
+      "text": "Minimums"
+    },
+    "brLandingFlaps": {
+      "text": "Landing flaps"
+    },
+    "brVref": {
+      "text": "Vee ref"
+    },
+    "brGoAroundAltitude": {
+      "text": "Go around altitude"
+    },
+    "brAnyQuestions": {
+      "text": "Any questions?"
+    },
+    "noQuestions": {
+      "text": "No questions."
+    },
+    "paSeatsForTakeoff": {
+      "text": "Cabin crew, seats for takeoff."
+    },
+    "paSeatsForLanding": {
+      "text": "Cabin crew, prepare for landing."
+    },
+    "walkaroundGoingOut": {
+      "text": "I'm going out for the exterior inspection."
+    },
+    "walkaroundBack": {
+      "text": "I'm back. Exterior inspection complete, no findings."
+    },
+    "pleaseCheck": {
+      "text": "Please check."
+    },
+    "numZero": {
+      "text": "Zero"
+    },
+    "numOne": {
+      "text": "One"
+    },
+    "numTwo": {
+      "text": "Two"
+    },
+    "numThree": {
+      "text": "Three"
+    },
+    "numFour": {
+      "text": "Four"
+    },
+    "numFive": {
+      "text": "Five"
+    },
+    "numSix": {
+      "text": "Six"
+    },
+    "numSeven": {
+      "text": "Seven"
+    },
+    "numEight": {
+      "text": "Eight"
+    },
+    "numNine": {
+      "text": "Niner"
+    },
+    "numHundred": {
+      "text": "hundred"
+    },
+    "numThousand": {
+      "text": "thousand"
+    },
+    "numFlightLevel": {
+      "text": "Flight level"
+    },
+    "numFeet": {
+      "text": "feet"
+    },
+    "numDecimal": {
+      "text": "decimal"
+    },
+    "rwyLeft": {
+      "text": "left"
+    },
+    "rwyRight": {
+      "text": "right"
+    },
+    "rwyCenter": {
+      "text": "center"
+    },
+    "alphaA": {
+      "text": "Alfa"
+    },
+    "alphaB": {
+      "text": "Bravo"
+    },
+    "alphaC": {
+      "text": "Charlie"
+    },
+    "alphaD": {
+      "text": "Delta"
+    },
+    "alphaE": {
+      "text": "Echo"
+    },
+    "alphaF": {
+      "text": "Foxtrot"
+    },
+    "alphaG": {
+      "text": "Golf"
+    },
+    "alphaH": {
+      "text": "Hotel"
+    },
+    "alphaI": {
+      "text": "India"
+    },
+    "alphaJ": {
+      "text": "Juliett"
+    },
+    "alphaK": {
+      "text": "Kilo"
+    },
+    "alphaL": {
+      "text": "Lima"
+    },
+    "alphaM": {
+      "text": "Mike"
+    },
+    "alphaN": {
+      "text": "November"
+    },
+    "alphaO": {
+      "text": "Oscar"
+    },
+    "alphaP": {
+      "text": "Papa"
+    },
+    "alphaQ": {
+      "text": "Quebec"
+    },
+    "alphaR": {
+      "text": "Romeo"
+    },
+    "alphaS": {
+      "text": "Sierra"
+    },
+    "alphaT": {
+      "text": "Tango"
+    },
+    "alphaU": {
+      "text": "Uniform"
+    },
+    "alphaV": {
+      "text": "Victor"
+    },
+    "alphaW": {
+      "text": "Whiskey"
+    },
+    "alphaX": {
+      "text": "X-ray"
+    },
+    "alphaY": {
+      "text": "Yankee"
+    },
+    "alphaZ": {
+      "text": "Zulu"
+    }
+  }
+}

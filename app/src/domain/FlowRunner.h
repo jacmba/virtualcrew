@@ -20,6 +20,9 @@ public:
     [[nodiscard]] bool busy() const { return current_.has_value(); }
     [[nodiscard]] bool isPendingOrRunning(const std::string& id) const;
     [[nodiscard]] std::optional<std::string> currentFlowId() const;
+    [[nodiscard]] std::optional<std::string> currentFlowName() const {
+        return current_ ? std::optional(current_->name) : std::nullopt;
+    }
     /** The item being performed, for the UI */
     [[nodiscard]] std::optional<std::string> currentItem() const;
 

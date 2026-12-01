@@ -68,6 +68,11 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
         log.append(item);
     }
 
+    QJsonObject preflight;
+    preflight["remainingS"] = status.preflightRemainingS;
+    preflight["durationS"] = status.preflightDurationS;
+    preflight["accelerated"] = status.preflightAccelerated;
+
     QJsonObject json;
     json["connection"] = QString::fromLatin1(connectionName(status.connection));
     json["aircraft"] = text(status.aircraftTitle);
@@ -79,6 +84,8 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     json["primaryHint"] = text(status.primaryHint);
     json["checklist"] = checklist;
     json["doneChecklists"] = done;
+    json["preflight"] = preflight;
+    json["flowName"] = text(status.flowName);
     json["flowItem"] = text(status.flowItem);
     json["runningCheck"] = text(status.runningCheck);
     json["briefings"] = briefings;

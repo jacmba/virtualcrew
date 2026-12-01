@@ -9,6 +9,8 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 option(VC_BUILD_QT "Build the Qt application and the testbench (needs Qt 6)" ON)
 option(VC_BUILD_TESTS "Build the unit tests (downloads GoogleTest)" ON)
+# voices used in development, when no voices/ folder is next to the executable
+set(VC_VOICES_DIR "${PROJECT_SOURCE_DIR}/voices" CACHE PATH "Folder of the voices (male, female)")
 
 if(MSVC)
     add_compile_options(/W4 /permissive- /utf-8 /Zc:__cplusplus)

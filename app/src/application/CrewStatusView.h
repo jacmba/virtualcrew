@@ -39,6 +39,14 @@ struct CrewStatusView {
     domain::ChecklistStep checklistStep = domain::ChecklistStep::None;
     std::vector<std::string> doneChecklists;
 
+    /** Remaining time of the preflight countdown, in seconds, 0 if none */
+    int preflightRemainingS = 0;
+    /** Duration of the preflight of the aircraft, in seconds, 0 if it has no preflight countdown */
+    int preflightDurationS = 0;
+    bool preflightAccelerated = false;
+
+    /** The flow being performed by the pilot monitoring, e.g. "Exterior inspection" */
+    std::string flowName;
     std::string flowItem;
     std::string runningCheck;
 

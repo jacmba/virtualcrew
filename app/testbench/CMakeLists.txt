@@ -1,6 +1,5 @@
 # Testbench: the real crew, audio and UI driven by a simulated aircraft instead of SimConnect.
 
-set(VC_VOICES_DIR "D:/projects/virtual-crew-voices" CACHE PATH "Folder of the voices (male/, female/)")
 
 # Simulated aircraft and flight scenario: pure Qt Core
 add_library(vc_testbench_core STATIC

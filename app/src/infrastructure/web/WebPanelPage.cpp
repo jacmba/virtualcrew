@@ -25,6 +25,13 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #primary .hint{font-size:12px;color:#bbdefb;margin-top:6px}
 #secondary{background:#26323f;padding:10px 8px;margin-top:6px;font-size:15px}
 #secondary:active{background:#1b242e}
+#pre{display:none;background:#111922;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:6px 8px}
+#pre .time{font-family:Consolas,"Courier New",monospace;font-size:26px;font-weight:bold;color:#fff;-webkit-flex:1 1 auto;flex:1 1 auto;text-align:right}
+#pre .lbl{font-size:11px;letter-spacing:1px;color:#8fa3b8}
+#bar{height:4px;background:#1f2d3b;border-radius:2px;margin-top:4px;overflow:hidden}
+#barfill{height:4px;width:0;background:#4fc3f7}
+#accel{background:#1a232d;padding:6px 4px;margin-top:6px;font-size:13px}
+#accel.on{background:#1565c0;border-color:#42a5f5}
 #info{background:#111922;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:6px 8px;min-height:34px}
 #info .lbl{font-size:11px;color:#8fa3b8}
 #item{font-size:16px;color:#ffd54f}
@@ -39,6 +46,7 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 <body><div id="app">
 <div id="top" class="row"><div class="row"><div id="dot"></div><div id="conn">--</div></div><div id="aircraft"></div></div>
 <div id="phase">&nbsp;</div>
+<div id="pre"><div class="row"><div class="lbl">PREFLIGHT</div><div class="time" id="pretime">00:00</div></div><div id="bar"><div id="barfill"></div></div><div id="accel" class="btn">Accelerate &times;30</div></div>
 <div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div>
 <div id="secondary" class="btn">SECONDARY</div>
 <div id="info"><div class="lbl" id="infolbl">Checklist</div><div id="item">&nbsp;</div></div>
@@ -80,6 +88,17 @@ constexpr const char* kScript = R"HTML(<script>
     setText('conn', s.connection === 'connected' ? 'Sim connected' : (s.connection === 'connecting' ? 'Connecting...' : 'Sim disconnected'));
     setText('aircraft', s.module ? s.module : (s.aircraft ? s.aircraft + ' (unsupported)' : ''));
     setText('phase', s.phase || '');
+    var pf = s.preflight || {};
+    var showPre = s.phase === 'Preflight' && pf.durationS > 0;
+    el('pre').style.display = showPre ? 'block' : 'none';
+    if (showPre) {
+      var rem = Math.max(0, Math.min(pf.remainingS, pf.durationS));
+      var mm = Math.floor(rem / 60), ss = rem % 60;
+      setText('pretime', (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss);
+      el('barfill').style.width = (100 * (pf.durationS - rem) / pf.durationS) + '%';
+      el('accel').className = pf.accelerated ? 'btn on' : 'btn';
+      setText('accel', pf.accelerated ? 'Normal speed' : 'Accelerate \u00d730');
+    }
     var running = s.checklist.name !== '' || s.runningCheck !== '' || s.flowItem !== '';
     setText('act', s.nextAction || (running ? 'In progress' : 'Nothing to do'));
     setText('hint', running ? s.primaryHint : '');
@@ -93,7 +112,7 @@ constexpr const char* kScript = R"HTML(<script>
       info = s.runningCheck;
     } else if (s.flowItem !== '') {
       lbl = 'Flow';
-      info = s.flowItem;
+      info = s.flowName ? s.flowName + ': ' + s.flowItem : s.flowItem;
     }
     setText('infolbl', lbl);
     el('item').className = disc ? 'disc' : '';
@@ -121,6 +140,7 @@ constexpr const char* kScript = R"HTML(<script>
   bind('primary', '/api/primary');
   bind('secondary', '/api/secondary');
   bind('start', '/api/start-flight');
+  bind('accel', '/api/accelerate');
   bind('reset', '/api/reset');
 
   poll();

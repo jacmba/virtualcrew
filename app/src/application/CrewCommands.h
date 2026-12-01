@@ -24,6 +24,8 @@ public:
     virtual void startFlight() = 0;
     virtual void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) = 0;
     virtual void resetFlight() = 0;
+    /** Speeds up the preflight countdown, or back to the normal speed */
+    virtual void togglePreflightAcceleration() = 0;
     virtual void updateSettings(Settings settings) = 0;
     /** Executes a test action of the active aircraft module */
     virtual void runTestAction(const std::string& id) = 0;

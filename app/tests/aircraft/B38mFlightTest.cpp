@@ -1,0 +1,416 @@
+// A complete flight of the 737 MAX with the crew: preflight, checklists, flows, orders, callouts, parking.
+
+#include <gtest/gtest.h>
+
+#include <algorithm>
+#include <cmath>
+#include <string>
+#include <vector>
+
+#include "aircraft/b38m/B38mSop.h"
+#include "aircraft/b38m/B38mVariables.h"
+#include "domain/Crew.h"
+
+using namespace vc;
+using domain::FlightPhase;
+namespace var = b38m::var;
+
+namespace {
+
+/** The aircraft and the crew, the cockpit actions of the crew applied to the aircraft */
+class Flight {
+public:
+    Flight() : crew_(std::make_unique<b38m::B38mSop>()) {
+        set(var::OnGround, 1);
+        set(var::ParkingBrake, 1);
+        set(var::IndicatedAltitude, 600);
+        set(var::RadioAltitude, 0);
+        set(var::FuelQuantity, 12400);
+        set(var::Heading, 270);
+        set(var::Qnh, 1013);
+        set(var::V1, 140);
+        set(var::VR, 145);
+        set(var::V2, 150);
+    }
+
+    void set(std::string_view name, double value) { aircraft_.set(name, value); }
+
+    /** Advances the time by steps of 100 ms */
+    void run(domain::TimeMs ms) {
+        for (domain::TimeMs elapsed = 0; elapsed < ms; elapsed += 100) {
+            now_ += 100;
+            apply(crew_.update(now_, aircraft_, domain::Seat::FirstOfficer));
+        }
+    }
+
+    void press(domain::CrewInput input = domain::CrewInput::Primary) {
+        apply(crew_.handle(input, now_, aircraft_, domain::Seat::FirstOfficer));
+        run(100);
+    }
+
+    /** Presses the primary button until the checklist is completed */
+    void readChecklist() {
+        press();
+        for (int i = 0; i < 30 && crew_.checklistRunner().running(); ++i) {
+            if (crew_.checklistRunner().step() == domain::ChecklistStep::AwaitingResponse) {
+                press();
+            } else {
+                run(500);
+            }
+        }
+        ASSERT_FALSE(crew_.checklistRunner().running()) << crew_.checklistRunner().currentItemName().value_or("");
+    }
+
+    /** Lets the flows finish */
+    void settle() { run(60000); }
+
+    void brief(domain::BriefingKind kind, domain::BriefingValues values) {
+        auto output = crew_.performBriefing(kind, values, now_, aircraft_, domain::Seat::FirstOfficer);
+        ASSERT_TRUE(output.has_value());
+        apply(std::move(*output));
+    }
+
+    [[nodiscard]] FlightPhase phase() const { return crew_.phase(); }
+    [[nodiscard]] std::string nextAction() const {
+        return crew_.nextPrimaryAction(now_, aircraft_, domain::Seat::FirstOfficer).label;
+    }
+    [[nodiscard]] bool said(const std::string& phrase) const {
+        return std::find(spoken_.begin(), spoken_.end(), phrase) != spoken_.end();
+    }
+    [[nodiscard]] double value(std::string_view name) const { return aircraft_.read(name); }
+    domain::Crew& crew() { return crew_; }
+
+private:
+    void apply(domain::CrewOutput output) {
+        for (const auto& utterance : output.speech) {
+            spoken_.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
+            execute(utterance.actions);
+        }
+        execute(output.actions);
+    }
+
+    void execute(const domain::CockpitActions& actions) {
+        for (const auto& action : actions) {
+            if (action.kind == domain::CockpitAction::Kind::SetVariable) {
+                set(action.name, action.value);
+            } else if (action.name == "GEAR_UP") {
+                set(var::GearHandleDown, 0);
+            } else if (action.name == "GEAR_DOWN") {
+                set(var::GearHandleDown, 1);
+            } else if (action.name == "FLAPS_SET") {
+                set(var::FlapsHandleIndex, std::round(action.value / 16383.0 * 8.0));
+            } else if (action.name == "SPOILERS_ARM_ON" || action.name == "SPOILERS_ARM_OFF") {
+                set(var::SpeedbrakeArmed, action.name == "SPOILERS_ARM_ON" ? 1 : 0);
+            } else if (action.name == "LANDING_LIGHTS_SET") {
+                set(var::LandingLight, action.value);
+            } else if (action.name == "STROBES_SET") {
+                set(var::StrobeLight, action.value);
+            } else if (action.name == "TAXI_LIGHTS_SET") {
+                set(var::TaxiLight, action.value);
+            } else if (action.name == "PITOT_HEAT_SET") {
+                set(var::ProbeHeat, action.value);
+            }
+        }
+    }
+
+    domain::Crew crew_;
+    domain::VariableSnapshot aircraft_;
+    domain::TimeMs now_ = 0;
+    std::vector<std::string> spoken_;
+};
+
+void startEngines(Flight& flight) {
+    flight.set(var::Engine2Starter, 1);
+    flight.run(1000);
+    flight.set(var::Engine2Starter, 0);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+    flight.run(1000);
+    flight.set(var::Engine1Starter, 1);
+    flight.run(1000);
+    flight.set(var::Engine1Starter, 0);
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine1N2, 60);
+    flight.run(1000);
+}
+
+}  // namespace
+
+TEST(B38mFlight, PreflightCountdownEndsWithTheBeforeStartPhase) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    EXPECT_EQ(flight.crew().preflightRemainingMs(), 30 * 60 * 1000);
+
+    // 30 minutes of preflight, accelerated between the flows of the first officer
+    for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_TRUE(flight.said("PM:walkaroundGoingOut"));
+    EXPECT_TRUE(flight.said("PM:walkaroundBack"));
+}
+
+TEST(B38mFlight, CompleteFlight) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::BeaconLight, 0);
+
+    // takeoff briefing during the preflight, then the preflight ends early with the engine start
+    flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}, {"v1", "140"}});
+    EXPECT_TRUE(flight.said("PF:brReadyDeparture"));
+    EXPECT_TRUE(flight.said("PF:rwyLeft"));
+
+    // before start: the preflight is skipped by accelerating it
+    for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PM:beforeStartChecklistComplete"));
+    // the fuel is read out by the captain (user)
+    EXPECT_TRUE(flight.said("PF:kilograms"));
+
+    // before start flow with the beacon on: transponder TA/RA (VATSIM policy by default)
+    flight.set(var::BeaconLight, 1);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::Transponder), 4.0);
+
+    // engine start
+    startEngines(flight);
+    EXPECT_TRUE(flight.said("PM:starterCutout"));
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+
+    // before taxi flow: probe heat on, takeoff flaps
+    flight.settle();
+    EXPECT_EQ(flight.value(var::ProbeHeat), 1.0);
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Five);
+
+    // flight control check
+    EXPECT_EQ(flight.nextAction(), "Flight control check");
+    flight.press();
+    EXPECT_TRUE(flight.said("PF:flightControlCheck"));
+    for (const auto axis : {var::YokeY, var::YokeX, var::RudderPedal}) {
+        flight.set(axis, -1);
+        flight.run(500);
+        flight.set(axis, 1);
+        flight.run(500);
+        flight.set(axis, 0);
+        flight.run(500);
+    }
+    EXPECT_TRUE(flight.said("PM:fullForward"));
+    EXPECT_TRUE(flight.said("PM:neutral"));
+
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAXI checklist");
+    flight.readChecklist();
+
+    // taxi
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PF:flaps"));
+
+    // line-up and takeoff
+    EXPECT_EQ(flight.nextAction(), "Line-up");
+    flight.press();
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeTakeoff);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::StrobeLight), 1.0);
+    EXPECT_EQ(flight.nextAction(), "Takeoff");
+    flight.press();
+    EXPECT_EQ(flight.phase(), FlightPhase::Takeoff);
+    EXPECT_EQ(flight.value(var::LandingLight), 1.0);
+
+    flight.set(var::Throttle1, 95);
+    flight.set(var::Throttle2, 95);
+    for (const double speed : {50.0, 85.0, 141.0, 146.0}) {
+        flight.set(var::IndicatedAirspeed, speed);
+        flight.set(var::GroundSpeed, speed);
+        flight.run(500);
+    }
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, 1);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.set(var::RadioAltitude, 100);
+    flight.run(500);
+    for (const auto* phrase : {"PM:thrustSet", "PM:eightyKnots", "PF:checked", "PM:v1", "PM:rotate", "PM:positiveRate"}) {
+        EXPECT_TRUE(flight.said(phrase)) << phrase;
+    }
+    EXPECT_EQ(flight.nextAction(), "Gear up");
+    flight.press();
+    EXPECT_EQ(flight.value(var::GearHandleDown), 0.0);
+
+    flight.set(var::RadioAltitude, 1500);
+    flight.run(500);
+    // takeoff flaps 5: "Flaps 5" is skipped
+    EXPECT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    EXPECT_EQ(flight.nextAction(), "Flaps up");
+    flight.press();
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), 0.0);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterTakeoff);
+
+    flight.settle();
+    EXPECT_EQ(flight.nextAction(), "AFTER TAKEOFF checklist");
+    flight.readChecklist();
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Climb);
+
+    // climb: one thousand to go, landing lights off above 10000 ft
+    flight.set(var::SelectedAltitude, 35000);
+    flight.set(var::IndicatedAltitude, 12000);
+    flight.set(var::RadioAltitude, 11000);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::LandingLight), 0.0);
+    flight.set(var::IndicatedAltitude, 34100);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:oneThousandToGo"));
+
+    // cruise, approach briefing, descent checklist
+    flight.set(var::IndicatedAltitude, 35000);
+    flight.set(var::VerticalSpeed, 0);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Cruise);
+    flight.brief(domain::BriefingKind::Approach,
+                 {{"runway", "09"}, {"approach", "ILS"}, {"flaps", "30"}, {"autobrake", "2"}, {"vref", "142"},
+                  {"minimums", "200"}});
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::DescentPreparation);
+    EXPECT_EQ(flight.nextAction(), "DESCENT checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PF:vref"));
+
+    // descent and approach
+    flight.set(var::SelectedAltitude, 3000);
+    flight.set(var::VerticalSpeed, -2000);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Descent);
+    flight.set(var::IndicatedAltitude, 9000);
+    flight.set(var::RadioAltitude, 8000);
+    flight.set(var::IndicatedAirspeed, 210);
+    flight.settle();
+    ASSERT_EQ(flight.phase(), FlightPhase::Approach);
+    EXPECT_EQ(flight.value(var::LandingLight), 1.0);
+    EXPECT_TRUE(flight.said("PM:paSeatsForLanding"));
+    EXPECT_EQ(flight.nextAction(), "APPROACH checklist");
+    flight.readChecklist();
+
+    flight.set(var::LocalizerReceived, 1);
+    flight.set(var::LocalizerDeviation, 40);
+    flight.set(var::GlideslopeReceived, 1);
+    flight.set(var::GlideslopeDeviation, 100);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:localizerAlive"));
+    EXPECT_TRUE(flight.said("PM:glideslopeAlive"));
+
+    EXPECT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    flight.press();  // flaps 5
+    // too fast for the gear: "check speed"
+    flight.press();
+    EXPECT_TRUE(flight.said("PM:checkSpeed"));
+    flight.set(var::IndicatedAirspeed, 170);
+    EXPECT_EQ(flight.nextAction(), "Gear down, flaps 15");
+    flight.press();
+    EXPECT_EQ(flight.value(var::GearHandleDown), 1.0);
+    EXPECT_EQ(flight.value(var::SpeedbrakeArmed), 1.0);
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Fifteen);
+    flight.set(var::IndicatedAirspeed, 150);
+    EXPECT_EQ(flight.nextAction(), "Flaps 30");
+    flight.press();
+    EXPECT_EQ(flight.nextAction(), "LANDING checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PM:landingChecklistComplete"));
+
+    flight.set(var::RadioAltitude, 900);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:oneThousand"));
+
+    // landing and rollout
+    flight.set(var::RadioAltitude, 30);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::RadioAltitude, 0);
+    flight.set(var::VerticalSpeed, 0);
+    flight.set(var::SpeedbrakeHandle, 100);
+    flight.set(var::Engine1Reverser, 100);
+    flight.set(var::Engine2Reverser, 100);
+    flight.set(var::IndicatedAirspeed, 120);
+    flight.set(var::GroundSpeed, 120);
+    flight.run(500);
+    flight.set(var::IndicatedAirspeed, 55);
+    flight.run(500);
+    for (const auto* phrase : {"PM:speedbrakesUp", "PM:reversersNormal", "PM:sixtyKnots"}) {
+        EXPECT_TRUE(flight.said(phrase)) << phrase;
+    }
+
+    // runway vacated: after landing flow
+    flight.set(var::Engine1Reverser, 0);
+    flight.set(var::Engine2Reverser, 0);
+    flight.set(var::SpeedbrakeArmed, 0);
+    flight.set(var::SpeedbrakeHandle, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.set(var::Throttle1, 20);
+    flight.set(var::Throttle2, 20);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), 0.0);
+    EXPECT_EQ(flight.value(var::StrobeLight), 0.0);
+
+    // parking and shutdown
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Parking);
+    flight.set(var::Engine1Combustion, 0);
+    flight.set(var::Engine2Combustion, 0);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::Transponder), 1.0);
+    EXPECT_EQ(flight.nextAction(), "SHUTDOWN checklist");
+    flight.readChecklist();
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Securing);
+    EXPECT_EQ(flight.nextAction(), "SECURE checklist");
+    flight.readChecklist();
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::Idle);
+}
+
+TEST(B38mFlight, RejectedTakeoffGoesBackToTheTaxi) {
+    Flight flight;
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine2Combustion, 1);
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+
+    flight.set(var::Throttle1, 95);
+    flight.set(var::Throttle2, 95);
+    flight.set(var::IndicatedAirspeed, 90);
+    flight.set(var::GroundSpeed, 90);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Takeoff);
+
+    flight.press(domain::CrewInput::Secondary);
+    EXPECT_TRUE(flight.said("PF:reject"));
+    flight.set(var::Throttle1, 0);
+    flight.set(var::Throttle2, 0);
+    flight.set(var::IndicatedAirspeed, 10);
+    flight.set(var::GroundSpeed, 10);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::Taxi);
+}

@@ -15,6 +15,7 @@ QLabel { background: transparent; }
 QLabel[role="muted"] { color: #8b98a5; }
 QLabel[role="section"] { color: #8b98a5; font-size: 8pt; font-weight: 600; letter-spacing: 1px; }
 QLabel[role="phase"] { font-size: 24pt; font-weight: 700; color: #ffffff; }
+QLabel[role="countdown"] { font-family: Consolas, "Cascadia Mono", monospace; font-size: 26pt; font-weight: 700; color: #ffffff; }
 QLabel[role="title"] { font-weight: 600; }
 QLabel[role="item"] { font-size: 12pt; font-weight: 600; }
 QLabel[state="ok"] { color: #3fb950; }
@@ -37,6 +38,9 @@ QLabel[role="primaryText"]:disabled { color: #5d6a77; }
 QPushButton[role="secondary"] { background: #2c3340; border-color: #4a5668; font-weight: 600; min-height: 36px; }
 QPushButton[role="done"] { border-color: #2a9d65; color: #3fb950; }
 QPushButton[role="danger"] { color: #f85149; }
+QPushButton:checked { background: #1f6feb; border-color: #58a6ff; color: #ffffff; }
+QProgressBar { background: #0d1217; border: 1px solid #2a3541; border-radius: 4px; }
+QProgressBar::chunk { background: #58a6ff; border-radius: 3px; }
 QToolButton { background: transparent; border: none; border-radius: 6px; padding: 4px; }
 QToolButton:hover { background: #263340; }
 QListWidget { background: #0d1217; border: 1px solid #2a3541; border-radius: 8px; padding: 4px; outline: 0; }

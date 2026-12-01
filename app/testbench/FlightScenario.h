@@ -10,7 +10,7 @@ class SimulatedAircraft;
 
 /**
  * Scripted flight driving the kinematic variables of a SimulatedAircraft (on ground, speeds, vertical speed, altitudes,
- * parking brake, engines, throttles, V speeds). The gear and the flaps are never moved: they follow the crew's orders.
+ * parking brake, engines and starters, throttles, V speeds, selected altitude, speedbrake and reversers of the rollout). The gear and the flaps are never moved: they follow the crew's orders.
  *
  * Steps run one after the other when auto advance is on (Parked and Taxi wait for the user: the pilot does the
  * checklists there); each step can also be started on its own. The altitude jumps at the start of Cruise and Approach to
@@ -19,8 +19,8 @@ class SimulatedAircraft;
 class FlightScenario final : public QObject {
     Q_OBJECT
 public:
-    enum class Step { Parked, Taxi, TakeoffRoll, InitialClimb, Cruise, Approach, Landing, TaxiIn };
-    static constexpr int STEP_COUNT = 8;
+    enum class Step { Parked, EngineStart, Taxi, TakeoffRoll, InitialClimb, Cruise, Approach, Landing, TaxiIn };
+    static constexpr int STEP_COUNT = 9;
 
     /** Field elevation, feet */
     static constexpr double FIELD_ELEVATION = 500.0;
@@ -38,6 +38,11 @@ public:
     /** Radio altitude at which the initial climb hands over to the cruise, feet */
     static constexpr double CLIMB_END_RA = 3000.0;
     static constexpr double TAXI_IN_SECONDS = 20.0;
+    /** Engine start: engine 2 then engine 1, each with its starter engaged for this time, seconds */
+    static constexpr double STARTER_SECONDS = 8.0;
+    static constexpr double ENGINE_START_INTERVAL = 10.0;
+    /** Altitude selected on the MCP for the approach, feet */
+    static constexpr double APPROACH_SELECTED_ALTITUDE = 3000.0;
 
     explicit FlightScenario(SimulatedAircraft& aircraft, QObject* parent = nullptr);
 
@@ -62,6 +67,7 @@ private:
     void enter(Step step);
     void advance(Step next);
     void publish();
+    void setEngines(bool running);
 
     SimulatedAircraft& aircraft_;
     Step step_ = Step::Parked;
@@ -72,7 +78,15 @@ private:
 
     bool onGround_ = true;
     bool parkingBrake_ = true;
-    bool engines_ = false;
+    bool engine1_ = false;
+    bool engine2_ = false;
+    bool starter1_ = false;
+    bool starter2_ = false;
+    /** Speedbrake handle (percent) and reversers (percent) of the landing rollout */
+    double speedbrakeHandle_ = 0.0;
+    double reversers_ = 0.0;
+    /** Altitude selected on the MCP, feet */
+    double selectedAltitude_ = CRUISE_ALTITUDE;
     double throttle_ = 0.0;
     double ias_ = 0.0;
     double groundSpeed_ = 0.0;

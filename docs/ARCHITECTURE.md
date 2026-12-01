@@ -97,11 +97,41 @@ Dependency rule: `domain` ← `application` ← (`aircraft/*`, `infrastructure`,
 The crew is deterministic: the time (`now`, milliseconds) and the aircraft state are inputs of `Crew::update`. It is
 tested by replaying flights.
 
+### Preflight countdown
+
+`Sop::preflightDurationMs()` gives the duration of the cockpit preparation of the aircraft (737 MAX: 30 minutes) and
+`Sop::preflightSchedule()` the flows of the pilot monitoring at their time (e.g. exterior inspection). The countdown
+starts with the flight, runs in simulation time (it stops while paused) and can be accelerated ×30 between the flows
+(`togglePreflightAcceleration`). `CrewState::isPreflightComplete()` tells the SOP when to leave the preflight.
+
+### Values of the briefings
+
+The values of a briefing performed are read by the SOP as variables: `VC:BRIEFING:TAKEOFF:<key>` /
+`VC:BRIEFING:APPROACH:<key>` (numeric values, e.g. the takeoff flaps), and the checks done as `VC:CHECK_DONE:<id>`.
+
 ### The primary button
 
 `Sop::primaryAction(context)` returns what the next press does (respond to the checklist, request a checklist, start a
 flow or a check, give the next order of the active procedure). The policy is aircraft specific, the execution is
 generic. The secondary button stops the checklist or check, rejects the takeoff before V1, or skips the pending order.
+
+## Aircraft module B38M (`vc::b38m`)
+
+| File | Content |
+|---|---|
+| `B38mModule` | Detection (`ATC MODEL` B38M, or a title with 737 and MAX), variables, options (SSR policy), test actions |
+| `B38mSop` | Phase transitions, primary button policy, reaction to phase changes |
+| `B38mVariables.h` | Variables read (standard simulation variables until the input events of the Asobo 737 are mapped) |
+| `B38mControls` | Cockpit controls of the pilot monitoring (single place to adapt when the input events are known) and states |
+| `checklists/` | Normal checklists of the 737 MAX (Before start ... Secure) with responders and verifications |
+| `flows/` | Flows of the pilot monitoring and the preflight schedule (30 min) |
+| `procedures/` | Takeoff, approach and go-around (callouts and orders) |
+| `checks/` | Flight control check |
+| `monitors/` | Starter cutout, one thousand to go, localizer/glideslope alive, one thousand, rollout callouts |
+| `briefing/` | Briefing fields and spoken briefings |
+
+The phrases are listed in `voices/phrases.json` (single source of the texts) and composed with `domain/Phrases`
+(numbers, runways, altitudes, frequencies, phonetic alphabet).
 
 ## Application (`vc::app`)
 

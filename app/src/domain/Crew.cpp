@@ -1,6 +1,9 @@
 #include "Crew.h"
 
 #include <algorithm>
+#include <exception>
+#include <functional>
+#include <limits>
 
 namespace vc::domain {
 
@@ -9,7 +12,57 @@ namespace {
 /** Guard against a SOP whose phase transitions loop */
 constexpr int MAX_PHASE_CHANGES_PER_UPDATE = 8;
 
+/** Longest time step of the preflight countdown: the countdown stops while the simulation is paused */
+constexpr TimeMs MAX_PREFLIGHT_STEP_MS = 1000;
+
+constexpr std::string_view BRIEFING_PREFIX = "VC:BRIEFING:";
+constexpr std::string_view CHECK_DONE_PREFIX = "VC:CHECK_DONE:";
+
+/**
+ * The aircraft with the state of the crew: the values of the briefings performed ("VC:BRIEFING:...") and the checks
+ * done ("VC:CHECK_DONE:<id>", 1 or 0)
+ */
+class CrewReader final : public VariableReader {
+public:
+    CrewReader(const VariableReader& aircraft, const std::map<BriefingKind, BriefingValues>& briefings,
+               std::function<bool(const std::string&)> checkDone)
+        : aircraft_(aircraft), briefings_(briefings), checkDone_(std::move(checkDone)) {}
+
+    [[nodiscard]] double read(std::string_view name) const override {
+        if (name.starts_with(CHECK_DONE_PREFIX)) {
+            return checkDone_(std::string(name.substr(CHECK_DONE_PREFIX.size()))) ? 1.0 : 0.0;
+        }
+        if (!name.starts_with(BRIEFING_PREFIX)) {
+            return aircraft_.read(name);
+        }
+        for (const auto& [kind, values] : briefings_) {
+            const std::string prefix = briefingVariable(kind, "");
+            if (name.starts_with(prefix)) {
+                const auto it = values.find(std::string(name.substr(prefix.size())));
+                if (it == values.end()) {
+                    break;
+                }
+                try {
+                    return std::stod(it->second);
+                } catch (const std::exception&) {
+                    break;
+                }
+            }
+        }
+        return std::numeric_limits<double>::quiet_NaN();
+    }
+
+private:
+    const VariableReader& aircraft_;
+    const std::map<BriefingKind, BriefingValues>& briefings_;
+    std::function<bool(const std::string&)> checkDone_;
+};
+
 }  // namespace
+
+std::string briefingVariable(BriefingKind kind, const std::string& key) {
+    return std::string(BRIEFING_PREFIX) + (kind == BriefingKind::Takeoff ? "TAKEOFF:" : "APPROACH:") + key;
+}
 
 Crew::Crew(std::unique_ptr<Sop> sop) : sop_(std::move(sop)) {
     for (auto& procedure : sop_->procedures()) {
@@ -19,11 +72,15 @@ Crew::Crew(std::unique_ptr<Sop> sop) : sop_(std::move(sop)) {
     checklists_ = sop_->checklists();
     checks_ = sop_->createChecks();
     monitors_ = sop_->createMonitors();
+    preflightSchedule_ = sop_->preflightSchedule();
+    std::stable_sort(preflightSchedule_.begin(), preflightSchedule_.end(),
+                     [](const PreflightEvent& a, const PreflightEvent& b) { return a.atMs < b.atMs; });
     resetFlight();
 }
 
-CrewOutput Crew::update(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) {
+CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
     CrewOutput output;
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     const auto ctx = context(now, aircraft, virtualSeat);
 
     // the procedures make their callouts in the phases they belong to
@@ -32,6 +89,8 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& aircraft, Seat virtual
             output.append(runner.update(aircraft));
         }
     }
+
+    updatePreflight(now);
 
     for (int i = 0; i < MAX_PHASE_CHANGES_PER_UPDATE; ++i) {
         const auto next = sop_->nextPhase(ctx);
@@ -69,8 +128,9 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& aircraft, Seat virtual
     return output;
 }
 
-CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& aircraft, Seat virtualSeat) {
+CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
     CrewOutput output;
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     const auto ctx = context(now, aircraft, virtualSeat);
 
     if (checklistRunner_.running()) {
@@ -114,15 +174,27 @@ bool Crew::startFlight(TimeMs now) {
     }
     resetFlight();
     phase_ = FlightPhase::Preflight;
+    preflightRemainingMs_ = sop_->preflightDurationMs();
+    lastUpdate_ = now;
     log(now, CrewEvent::Type::FlightStarted, std::string(toString(phase_)));
     return true;
 }
 
+bool Crew::togglePreflightAcceleration() {
+    if (phase_ != FlightPhase::Preflight || busy() || preflightRemainingMs_ == 0) {
+        return false;
+    }
+    preflightAccelerated_ = !preflightAccelerated_;
+    return true;
+}
+
 std::optional<CrewOutput> Crew::performBriefing(BriefingKind kind, const BriefingValues& values, TimeMs now,
-                                                const VariableReader& aircraft, Seat virtualSeat) {
+                                                const VariableReader& simulator, Seat virtualSeat) {
     if (phase_ == FlightPhase::Idle) {
         return std::nullopt;
     }
+    briefings_[kind] = values;
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     CrewOutput output;
     output.speech = sop_->briefingSpeech(kind, values, context(now, aircraft, virtualSeat));
     doneBriefings_.insert(kind);
@@ -136,7 +208,8 @@ void Crew::reset(TimeMs now) {
     log(now, CrewEvent::Type::FlightReset, "");
 }
 
-PrimaryAction Crew::nextPrimaryAction(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const {
+PrimaryAction Crew::nextPrimaryAction(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     if (checklistRunner_.running() || isCheckRunning()) {
         return PrimaryAction::none();
     }
@@ -156,6 +229,10 @@ CrewEvents Crew::takeEvents() {
     CrewEvents events;
     events.swap(events_);
     return events;
+}
+
+bool Crew::isPreflightComplete() const {
+    return preflightRemainingMs_ == 0 && startedPreflightEvents_ >= preflightSchedule_.size() && !flowRunner_.busy();
 }
 
 bool Crew::isChecklistDone(const std::string& id) const {
@@ -234,6 +311,12 @@ SopContext Crew::context(TimeMs now, const VariableReader& aircraft, Seat virtua
 void Crew::enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output) {
     const FlightPhase previous = phase_;
     phase_ = phase;
+    if (previous == FlightPhase::Preflight) {
+        // the preflight ends, e.g. the takeoff is started without waiting for the countdown
+        preflightRemainingMs_ = 0;
+        preflightAccelerated_ = false;
+        startedPreflightEvents_ = preflightSchedule_.size();
+    }
     log(context.now, CrewEvent::Type::PhaseChanged, std::string(toString(phase)));
     if (phase == FlightPhase::Idle) {
         resetFlight();
@@ -297,6 +380,30 @@ void Crew::startFlow(const std::string& id, TimeMs now) {
     flowRunner_.start(it->flow, now);
 }
 
+void Crew::updatePreflight(TimeMs now) {
+    const TimeMs delta = lastUpdate_ ? std::clamp<TimeMs>(now - *lastUpdate_, 0, MAX_PREFLIGHT_STEP_MS) : 0;
+    lastUpdate_ = now;
+    if (phase_ != FlightPhase::Preflight) {
+        return;
+    }
+    if (busy()) {
+        // the crew members work at their pace: the time is not accelerated while they do something
+        preflightAccelerated_ = false;
+    }
+    const TimeMs rate = preflightAccelerated_ ? PREFLIGHT_ACCELERATION : 1;
+    preflightRemainingMs_ = std::max<TimeMs>(0, preflightRemainingMs_ - delta * rate);
+    if (preflightRemainingMs_ == 0) {
+        preflightAccelerated_ = false;
+    }
+
+    const TimeMs elapsed = sop_->preflightDurationMs() - preflightRemainingMs_;
+    while (startedPreflightEvents_ < preflightSchedule_.size() &&
+           preflightSchedule_[startedPreflightEvents_].atMs <= elapsed) {
+        startFlow(preflightSchedule_[startedPreflightEvents_].flowId, now);
+        ++startedPreflightEvents_;
+    }
+}
+
 void Crew::trackFlows() {
     for (const auto& id : startedFlows_) {
         if (!flowRunner_.isPendingOrRunning(id)) {
@@ -312,6 +419,10 @@ void Crew::resetFlight() {
     startedFlows_.clear();
     doneFlows_.clear();
     doneBriefings_.clear();
+    briefings_.clear();
+    preflightRemainingMs_ = 0;
+    preflightAccelerated_ = false;
+    startedPreflightEvents_ = 0;
     for (auto& runner : procedures_) {
         runner.reset();
     }

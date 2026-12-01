@@ -84,6 +84,14 @@ public:
     virtual void reset() = 0;
 };
 
+/** A flow of the pilot monitoring performed at a given time of the preflight, e.g. the exterior inspection */
+struct PreflightEvent {
+    /** Time after the start of the preflight, in milliseconds */
+    TimeMs atMs = 0;
+    /** A flow of Sop::flows(), without trigger */
+    std::string flowId;
+};
+
 /** Values entered for a briefing, by field identifier */
 using BriefingValues = std::map<std::string, std::string>;
 
@@ -101,6 +109,14 @@ public:
     /** Reaction to a phase change, e.g. reset the approach procedure on a new approach */
     virtual CrewOutput onPhaseChanged(FlightPhase from, FlightPhase to, const SopContext& context,
                                       CrewControl& control) const = 0;
+
+    /**
+     * Duration of the cockpit preparation, counted down from the start of the flight (simulation time, can be
+     * accelerated). 0: no preflight countdown.
+     */
+    [[nodiscard]] virtual TimeMs preflightDurationMs() const { return 0; }
+    /** Flows of the pilot monitoring during the preflight, sorted by time */
+    [[nodiscard]] virtual std::vector<PreflightEvent> preflightSchedule() const { return {}; }
 
     [[nodiscard]] virtual std::vector<Procedure> procedures() const = 0;
     /** The procedures which are not running at the start of a flight (started by onPhaseChanged) */

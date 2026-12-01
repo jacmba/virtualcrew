@@ -157,6 +157,14 @@ void CrewSession::resetFlight() {
     });
 }
 
+void CrewSession::togglePreflightAcceleration() {
+    pendingCommands_.emplace_back([this](TimeMs now) {
+        if (crew_ && !crew_->togglePreflightAcceleration()) {
+            log(now, LogEntry::Kind::Info, "The preflight cannot be accelerated now");
+        }
+    });
+}
+
 void CrewSession::updateSettings(Settings settings) {
     pendingCommands_.emplace_back([this, settings = std::move(settings)](TimeMs) {
         const bool buttonsChanged = settings.primaryButton != settings_.primaryButton ||
@@ -271,8 +279,12 @@ void CrewSession::updateStatus(TimeMs now) {
         status_.checklistItem.clear();
         status_.checklistStep = domain::ChecklistStep::None;
         status_.doneChecklists.clear();
+        status_.flowName.clear();
         status_.flowItem.clear();
         status_.runningCheck.clear();
+        status_.preflightRemainingS = 0;
+        status_.preflightDurationS = 0;
+        status_.preflightAccelerated = false;
         status_.takeoffBriefingDone = false;
         status_.approachBriefingDone = false;
         return;
@@ -290,7 +302,12 @@ void CrewSession::updateStatus(TimeMs now) {
     status_.checklistItem = runner.currentItemName().value_or("");
     status_.checklistStep = runner.step();
     status_.doneChecklists.assign(crew_->doneChecklists().begin(), crew_->doneChecklists().end());
+    status_.flowName = crew_->flowRunner().currentFlowName().value_or("");
     status_.flowItem = crew_->flowRunner().currentItem().value_or("");
+    // rounded up: the countdown shows 0 only when over
+    status_.preflightRemainingS = static_cast<int>((crew_->preflightRemainingMs() + 999) / 1000);
+    status_.preflightDurationS = static_cast<int>(crew_->preflightDurationMs() / 1000);
+    status_.preflightAccelerated = crew_->preflightAccelerated();
     status_.runningCheck = crew_->runningCheckId().value_or("");
     status_.takeoffBriefingDone = crew_->briefingDone(domain::BriefingKind::Takeoff);
     status_.approachBriefingDone = crew_->briefingDone(domain::BriefingKind::Approach);
