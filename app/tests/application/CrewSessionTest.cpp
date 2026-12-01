@@ -14,7 +14,7 @@ class CrewSessionTest : public ::testing::Test {
 protected:
     CrewSessionTest() {
         registry.add(std::make_unique<b38m::B38mModule>());
-        session = std::make_unique<app::CrewSession>(simulator, voices, settings, clock, registry);
+        session = std::make_unique<app::CrewSession>(simulator, voices, settings, clock, registry, &buttons);
     }
 
     void tick(domain::TimeMs advanceMs = 100) {
@@ -23,6 +23,7 @@ protected:
     }
 
     test::FakeSimulator simulator;
+    test::FakeButtonInput buttons;
     test::FakeVoices voices;
     test::MemorySettings settings;
     test::FakeClock clock;
@@ -85,7 +86,7 @@ TEST_F(CrewSessionTest, PreflightCountdownIsShownAndCanBeAccelerated) {
     EXPECT_EQ(session->status().preflightDurationS, 30 * 60);
     // the first officer starts with the preliminary preflight: no acceleration while busy
     EXPECT_EQ(session->status().flowName, "Preliminary preflight");
-    for (int i = 0; i < 40; ++i) {
+    for (int i = 0; i < 90; ++i) {
         tick(1000);
     }
     EXPECT_TRUE(session->status().flowName.empty());
@@ -121,4 +122,32 @@ TEST_F(CrewSessionTest, SimulatorButtonRequestsArePressed) {
     simulator.requests.push_back(app::SimulatorRequest::PrimaryButton);
     tick();
     EXPECT_EQ(session->status().checklistName, "BEFORE TAXI");
+}
+
+TEST_F(CrewSessionTest, ButtonInputRequestsPressThePrimaryButton) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    simulator.set(var::OnGround, 1);
+    simulator.set(var::GroundSpeed, 10);
+    simulator.set(var::Engine1Combustion, 1);
+    simulator.set(var::Engine2Combustion, 1);
+    tick();
+    session->startFlight();
+    tick();
+
+    buttons.requests.push_back(app::SimulatorRequest::PrimaryButton);
+    tick();
+    EXPECT_EQ(session->status().checklistName, "BEFORE TAXI");
+}
+
+TEST_F(CrewSessionTest, ButtonInputIsBoundWithTheSettings) {
+    tick();  // the first tick connects the simulator, which rebinds
+    const int before = buttons.binds;
+    EXPECT_GE(before, 1);
+    auto updated = session->settings();
+    updated.secondaryButton = app::ButtonBinding{app::ButtonBinding::Kind::Keyboard, "Ctrl+Shift+F2"};
+    session->updateSettings(updated);
+    tick();
+
+    EXPECT_EQ(buttons.binds, before + 1);
+    EXPECT_EQ(buttons.secondaryBinding.value, "Ctrl+Shift+F2");
 }

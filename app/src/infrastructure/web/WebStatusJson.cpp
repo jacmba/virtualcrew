@@ -111,6 +111,24 @@ QJsonObject briefingToJson(domain::BriefingKind kind, const std::vector<app::Bri
         item["key"] = text(field.key);
         item["label"] = text(field.label);
         item["value"] = text(field.defaultValue);
+        switch (field.type) {
+            case app::BriefingField::Type::Number:
+                item["type"] = QStringLiteral("number");
+                item["negative"] = field.allowNegative;
+                break;
+            case app::BriefingField::Type::Choice: {
+                item["type"] = QStringLiteral("choice");
+                QJsonArray choices;
+                for (const auto& choice : field.choices) {
+                    choices.append(text(choice));
+                }
+                item["choices"] = choices;
+                break;
+            }
+            case app::BriefingField::Type::Text:
+                item["type"] = QStringLiteral("text");
+                break;
+        }
         list.append(item);
     }
     QJsonObject json;

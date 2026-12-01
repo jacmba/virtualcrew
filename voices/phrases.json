@@ -565,6 +565,21 @@
     },
     "alphaZ": {
       "text": "Zulu"
+    },
+    "taxiLightsOff": {
+      "text": "Taxi lights off."
+    },
+    "letsGetStarted": {
+      "text": "Well, let's get it started."
+    },
+    "okay": {
+      "text": "OK!"
+    },
+    "brDepartureCompleted": {
+      "text": "Departure briefing completed."
+    },
+    "brApproachCompleted": {
+      "text": "Approach briefing completed."
     }
   }
 }

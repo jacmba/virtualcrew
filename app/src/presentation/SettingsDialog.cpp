@@ -1,5 +1,6 @@
 #include "presentation/SettingsDialog.h"
 
+#include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -12,6 +13,8 @@
 #include <QSlider>
 #include <QVBoxLayout>
 #include <algorithm>
+
+#include "presentation/BindingCaptureButton.h"
 
 namespace vc::ui {
 
@@ -26,8 +29,8 @@ QString hintOf(Kind kind) {
             return QObject::tr("Simulator event, e.g. VirtualCrew.PRIMARY. Bind it to a button in the MSFS controls.");
         case Kind::LocalVariable:
             return QObject::tr("Local variable name, set to 1 by another tool (e.g. a StreamDeck).");
-        case Kind::Keyboard: return QObject::tr("Global shortcut, e.g. Ctrl+Shift+F1.");
-        case Kind::Joystick: return QObject::tr("Game controller button, as <device>/<button>.");
+        case Kind::Keyboard: return QObject::tr("Global shortcut: click the field, then press the key combination (Esc cancels).");
+        case Kind::Joystick: return QObject::tr("Game controller button: click the field, then press the button (Esc cancels).");
     }
     return {};
 }
@@ -50,11 +53,12 @@ QString percent(int value) {
 }  // namespace
 
 SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
-                               QStringList availableVoices, QWidget* parent)
+                               QStringList availableVoices, app::ControllerCapture* controllers, QWidget* parent)
     : QDialog(parent),
       commands_(commands),
       queries_(queries),
       voices_(std::move(availableVoices)),
+      controllers_(controllers),
       settings_(queries.settings()) {
     setWindowTitle(tr("Settings"));
     resize(440, 620);
@@ -97,6 +101,13 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     volumeRow->addWidget(volumeLabel);
     crewForm->addRow(tr("Volume"), volumeRow);
     layout->addWidget(crew);
+
+    auto* application = new QGroupBox(tr("Application"), content);
+    auto* applicationLayout = new QVBoxLayout(application);
+    startMinimized_ = new QCheckBox(tr("Start minimized in the system tray"), application);
+    startMinimized_->setChecked(settings_.startMinimized);
+    applicationLayout->addWidget(startMinimized_);
+    layout->addWidget(application);
 
     // Buttons
     auto* buttons = new QGroupBox(tr("Buttons"), content);
@@ -152,6 +163,7 @@ void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, c
     }
     editor.kind->setCurrentIndex(editor.kind->findData(static_cast<int>(binding.kind)));
     editor.value = new QLineEdit(QString::fromStdString(binding.value), this);
+    editor.capture = new BindingCaptureButton(controllers_, this);
     editor.hint = new QLabel(hintOf(binding.kind), this);
     editor.hint->setProperty("role", "muted");
     editor.hint->setWordWrap(true);
@@ -159,15 +171,26 @@ void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, c
     auto* row = new QHBoxLayout();
     row->addWidget(editor.kind, 1);
     row->addWidget(editor.value, 2);
+    row->addWidget(editor.capture, 2);
     parent->addWidget(heading);
     static_cast<QBoxLayout*>(parent)->addLayout(row);
     parent->addWidget(editor.hint);
 
-    // The editor lives in this dialog (member), so the pointer stays valid
-    auto update = [&editor] {
+    // The editor lives in this dialog (member), so the pointer stays valid. The capture button only keeps the value of
+    // the kind it was set for: another kind starts empty.
+    const Kind initialKind = binding.kind;
+    const QString initialValue = QString::fromStdString(binding.value);
+    auto update = [&editor, initialKind, initialValue] {
         const auto kind = static_cast<Kind>(editor.kind->currentData().toInt());
+        const bool captured = kind == Kind::Keyboard || kind == Kind::Joystick;
         editor.hint->setText(hintOf(kind));
+        editor.value->setVisible(!captured);
         editor.value->setEnabled(kind != Kind::None);
+        editor.capture->setVisible(captured);
+        if (captured) {
+            editor.capture->setKind(kind);
+            editor.capture->setValue(kind == initialKind ? initialValue : QString());
+        }
     };
     connect(editor.kind, &QComboBox::currentIndexChanged, this, update);
     update();
@@ -231,7 +254,11 @@ void SettingsDialog::buildTestActions(QLayout* parent) {
 app::ButtonBinding SettingsDialog::bindingOf(const BindingEditor& editor) const {
     app::ButtonBinding binding;
     binding.kind = static_cast<Kind>(editor.kind->currentData().toInt());
-    binding.value = binding.kind == Kind::None ? std::string{} : editor.value->text().trimmed().toStdString();
+    if (binding.kind == Kind::Keyboard || binding.kind == Kind::Joystick) {
+        binding.value = editor.capture->value().toStdString();
+    } else if (binding.kind != Kind::None) {
+        binding.value = editor.value->text().trimmed().toStdString();
+    }
     return binding;
 }
 
@@ -241,6 +268,7 @@ app::Settings SettingsDialog::collect() const {
     settings.captainVoice = captainVoice_->currentText().toStdString();
     settings.firstOfficerVoice = officerVoice_->currentText().toStdString();
     settings.volume = volume_->value() / 100.0;
+    settings.startMinimized = startMinimized_->isChecked();
     settings.primaryButton = bindingOf(primary_);
     settings.secondaryButton = bindingOf(secondary_);
     for (const auto& [moduleId, combos] : optionCombos_) {

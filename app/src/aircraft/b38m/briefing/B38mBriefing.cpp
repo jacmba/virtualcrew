@@ -116,27 +116,31 @@ std::vector<PhraseId> withFeet(std::vector<PhraseId> words) {
 }  // namespace
 
 std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::VariableReader& aircraft) {
+    using Type = app::BriefingField::Type;
     if (kind == BriefingKind::Takeoff) {
         return {
             {"runway", "Runway", ""},
             {"sid", "SID", ""},
             {"initialAltitude", "Initial altitude (e.g. 5000, FL070)", ""},
-            {briefed::TakeoffFlaps, "Flaps (1, 5, 10, 15, 25)", "5"},
-            {"v1", "V1", speedDefault(aircraft, var::V1)},
-            {"vr", "VR", speedDefault(aircraft, var::VR)},
-            {"v2", "V2", speedDefault(aircraft, var::V2)},
+            {briefed::TakeoffFlaps, "Flaps", "5", Type::Choice, {"1", "5", "10", "15", "25"}},
+            {"v1", "V1", speedDefault(aircraft, var::V1), Type::Number},
+            {"vr", "VR", speedDefault(aircraft, var::VR), Type::Number},
+            {"v2", "V2", speedDefault(aircraft, var::V2), Type::Number},
             {"thrust", "Takeoff thrust (e.g. TO-1, assumed temperature)", ""},
+            {briefed::AntiIce, "Anti-ice after start", "OFF", Type::Choice, {"OFF", "ENG", "ENG+WING"}},
+            {briefed::CruiseAltitude, "Cruise altitude for the pressurization (e.g. FL350)", ""},
+            {briefed::LandingElevation, "Landing elevation for the pressurization (ft)", "", Type::Number, {}, true},
             {"engineFailure", "Engine failure procedure", ""},
             {"threats", "Threats", ""},
         };
     }
     return {
         {"runway", "Runway", ""},
-        {"approach", "Approach (ILS, RNAV, VOR, LOC, NDB, visual)", "ILS"},
-        {"minimums", "Minimums (ft)", ""},
-        {briefed::LandingFlaps, "Landing flaps (30, 40)", "30"},
-        {briefed::Autobrake, "Autobrake (1, 2, 3, MAX)", "2"},
-        {"vref", "VREF", ""},
+        {"approach", "Approach", "ILS", Type::Choice, {"ILS", "RNAV", "VOR", "LOC", "NDB", "VISUAL"}},
+        {"minimums", "Minimums (ft)", "", Type::Number},
+        {briefed::LandingFlaps, "Landing flaps", "30", Type::Choice, {"30", "40"}},
+        {briefed::Autobrake, "Autobrake", "2", Type::Choice, {"1", "2", "3", "MAX"}},
+        {"vref", "VREF", "", Type::Number},
         {"goAroundAltitude", "Go-around altitude", ""},
         {"threats", "Threats", ""},
     };

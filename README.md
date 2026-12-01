@@ -31,3 +31,13 @@ With `C:\Qt\6.8.1\msvc2022_64\bin` on the `PATH`:
   simulator needed
 
 The toolbar package is in [toolbar/](toolbar/README.md).
+
+## Package
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1
+```
+
+Builds the release and writes `dist\VirtualCrew-<version>-<commit>.zip`: the application with its Qt DLLs and voices,
+the toolbar package (built if `toolbar\Packages` exists, sources otherwise) and
+[installer/INSTALL.txt](installer/INSTALL.txt) with the manual installation.

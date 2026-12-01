@@ -20,6 +20,12 @@ struct FlowItem {
     std::function<CockpitActions(const VariableReader&)> actions;
     /** Phrases said when the item is executed, e.g. an announcement to the cabin */
     Utterances speech;
+    /**
+     * Actions emitted on every update while the item is being performed (its time has not elapsed yet), e.g. to keep
+     * a spring-loaded test switch pushed. The item condition is evaluated once when the item starts; when false
+     * nothing is held. The `actions` are still executed at the end of the item.
+     */
+    std::function<CockpitActions(const VariableReader&)> holdActions;
 };
 
 /** A sequence of SOP items performed by the pilot monitoring at a human pace, e.g. the after start flow */

@@ -16,6 +16,8 @@
 #include "application/CrewSession.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/clock/SteadyClock.h"
+#include "infrastructure/input/JoystickCapture.h"
+#include "infrastructure/input/WindowsButtonInput.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
 #include "infrastructure/simconnect/SimConnectSimulator.h"
 #include "infrastructure/web/WebPanelServer.h"
@@ -67,7 +69,10 @@ int main(int argc, char* argv[]) {
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
 
-    vc::app::CrewSession session(simulator, voices, settings, clock, registry);
+    vc::infra::WindowsButtonInput buttons;
+    vc::infra::JoystickCapture controllerCapture;
+
+    vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
 
     vc::infra::WebPanelServer webPanel(session, session);
     if (!webPanel.listen()) {
@@ -81,7 +86,7 @@ int main(int argc, char* argv[]) {
     int exitCode = 0;
     {
         // the UI unregisters from the session when destroyed: it must go before the session
-        vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices());
+        vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices(), &controllerCapture);
         session.setWindowRequestObserver(&window);
         window.setDumpInputEventsHandler([&simulator, &window] {
             const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/VirtualCrew";
@@ -99,7 +104,8 @@ int main(int argc, char* argv[]) {
         QObject::connect(&tray, &vc::ui::TrayIcon::quitRequested, &window, &vc::ui::MainWindow::quit);
         tray.show();
 
-        if (!parser.isSet("minimized")) {
+        // --minimized (exe.xml) or the setting keep the window in the tray
+        if (!parser.isSet("minimized") && !session.settings().startMinimized) {
             window.show();
         }
         exitCode = QApplication::exec();

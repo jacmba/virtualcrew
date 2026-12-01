@@ -148,6 +148,15 @@ public:
                phase == FlightPhase::Descent || phase == FlightPhase::Approach;
     }
 
+    /**
+     * Values of a briefing as read by the SOP ("VC:BRIEFING:<kind>:<key>", numeric), e.g. "MAX" → "4". By default the
+     * values entered.
+     */
+    [[nodiscard]] virtual BriefingValues briefingVariables(BriefingKind kind, BriefingValues values) const {
+        (void)kind;
+        return values;
+    }
+
     /** The briefing said by the pilot flying, with the questions and answers */
     [[nodiscard]] virtual Utterances briefingSpeech(BriefingKind kind, const BriefingValues& values,
                                                     const SopContext& context) const = 0;

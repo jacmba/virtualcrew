@@ -33,6 +33,9 @@ private:
     std::deque<Flow> queue_;
     std::size_t itemIndex_ = 0;
     TimeMs nextItemAt_ = 0;
+    /** Whether the condition of the current item has been evaluated for its hold actions, and its result */
+    bool holdEvaluated_ = false;
+    bool holdActive_ = false;
 };
 
 }  // namespace vc::domain

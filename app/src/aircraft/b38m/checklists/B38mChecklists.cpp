@@ -78,6 +78,11 @@ Response flapsResponse(bool greenLight) {
     };
 }
 
+/** The position of the engine start switches: CONT or OFF */
+std::vector<PhraseId> engineStartSwitchesResponse(const VariableReader& aircraft) {
+    return {state::engineStartSwitchesAt(aircraft, ignition::Continuous) ? "respContinuous" : "respOff"};
+}
+
 /** The autobrake as briefed: RTO for the takeoff, 1, 2, 3 or MAX for the landing */
 std::vector<PhraseId> autobrakeResponse(const VariableReader& aircraft) {
     const double setting = aircraft.read(domain::briefingVariable(BriefingKind::Approach, briefed::Autobrake));
@@ -158,14 +163,13 @@ std::vector<domain::Checklist> normalChecklists() {
         {
             item("Generators ... On", "clGenerators", Responder::Captain, respond("respOn")),
             item("Probe heat ... On", "clProbeHeat", Responder::Captain, respond("respOn"),
-                 [](const VariableReader& a) { return a.isOn(var::ProbeHeat); }),
+                 [](const VariableReader& a) { return state::probeHeatOn(a); }),
             item("Anti-ice ... ___", "clAntiIce", Responder::Captain,
                  [](const VariableReader& a) {
-                     return std::vector<PhraseId>{a.isOn(var::EngineAntiIce) ? "respOn" : "respOff"};
+                     return std::vector<PhraseId>{state::antiIce(a) > antiIce::Off ? "respOn" : "respOff"};
                  }),
             item("Isolation valve ... AUTO", "clIsolationValve", Responder::Captain, respond("respAuto")),
-            item("Engine start switches ... CONT", "clEngineStartSwitches", Responder::Captain,
-                 respond("respContinuous")),
+            item("Engine start switches ... ___", "clEngineStartSwitches", Responder::Captain, engineStartSwitchesResponse),
             item("Recall ... Checked", "clRecall", Responder::Both, respond("respChecked")),
             item("Autobrake ... RTO", "clAutobrake", Responder::Captain, respond("respRto")),
             item("Engine start levers ... IDLE detent", "clEngineStartLevers", Responder::Captain,
@@ -235,8 +239,8 @@ std::vector<domain::Checklist> normalChecklists() {
         "landingChecklist",
         "landingChecklistComplete",
         {
-            item("Engine start switches ... CONT", "clEngineStartSwitches", Responder::PilotFlying,
-                 respond("respContinuous")),
+            item("Engine start switches ... ___", "clEngineStartSwitches", Responder::PilotFlying,
+                 engineStartSwitchesResponse),
             item("Speedbrake ... ARMED", "clSpeedbrake", Responder::PilotFlying, respond("respArmed"),
                  [](const VariableReader& a) { return a.isOn(var::SpeedbrakeArmed); }),
             item("Landing gear ... Down", "clLandingGear", Responder::PilotFlying, respond("respDown"),
@@ -254,7 +258,7 @@ std::vector<domain::Checklist> normalChecklists() {
         {
             item("Fuel pumps ... Off", "clFuelPumps", Responder::Captain, respond("respOff")),
             item("Probe heat ... Off", "clProbeHeat", Responder::Captain, respond("respOff"),
-                 [](const VariableReader& a) { return !a.isOn(var::ProbeHeat); }),
+                 [](const VariableReader& a) { return state::probeHeatOff(a); }),
             item("Hydraulic panel ... Set", "clHydraulicPanel", Responder::Captain, respond("respSet")),
             item("Flaps ... UP", "clFlaps", Responder::PilotFlying, respond("respUp"),
                  [](const VariableReader& a) { return flapsAt(a, flaps::Up); }),

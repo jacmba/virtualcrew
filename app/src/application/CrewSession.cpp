@@ -66,8 +66,9 @@ double CrewSession::AircraftReader::read(std::string_view name) const {
 }
 
 CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
-                         const Clock& clock, const AircraftRegistry& registry)
+                         const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons)
     : simulator_(simulator),
+      buttons_(buttons),
       voices_(voices),
       settingsRepository_(settingsRepository),
       clock_(clock),
@@ -76,7 +77,14 @@ CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRe
       speech_(voices, [this](const domain::CockpitActions& actions) { simulator_.execute(actions); }),
       reader_(*this) {
     voices_.setVolume(settings_.volume);
+    bindButtons();
+}
+
+void CrewSession::bindButtons() {
     simulator_.bindButtons(settings_.primaryButton, settings_.secondaryButton);
+    if (buttons_ != nullptr) {
+        buttons_->bind(settings_.primaryButton, settings_.secondaryButton);
+    }
 }
 
 void CrewSession::tick() {
@@ -90,7 +98,7 @@ void CrewSession::tick() {
             connection == ConnectionState::Connected ? "Connected to the simulator" : "Not connected to the simulator");
         if (connection == ConnectionState::Connected) {
             // a new connection does not know the subscriptions of the previous one
-            simulator_.bindButtons(settings_.primaryButton, settings_.secondaryButton);
+            bindButtons();
             aircraft_.reset();
             activate(nullptr);
         }
@@ -100,7 +108,12 @@ void CrewSession::tick() {
     handleSimulatorRequests();
     runCommands(now);
 
-    if (crew_ && simulator_.simulationRunning()) {
+    const bool running = simulator_.simulationRunning();
+    if (crew_ && running != simulationRunning_) {
+        log(now, LogEntry::Kind::Info, running ? "Simulation running" : "Simulation paused");
+    }
+    simulationRunning_ = running;
+    if (crew_ && running) {
         process(crew_->update(now, reader_, settings_.virtualSeat()));
     }
 
@@ -157,6 +170,12 @@ void CrewSession::resetFlight() {
     });
 }
 
+void CrewSession::showWindow() {
+    if (windowObserver_ != nullptr) {
+        windowObserver_->showWindowRequested();
+    }
+}
+
 void CrewSession::togglePreflightAcceleration() {
     pendingCommands_.emplace_back([this](TimeMs now) {
         if (crew_ && !crew_->togglePreflightAcceleration()) {
@@ -173,7 +192,7 @@ void CrewSession::updateSettings(Settings settings) {
         settingsRepository_.save(settings_);
         voices_.setVolume(settings_.volume);
         if (buttonsChanged) {
-            simulator_.bindButtons(settings_.primaryButton, settings_.secondaryButton);
+            bindButtons();
         }
     });
 }
@@ -234,15 +253,24 @@ void CrewSession::activate(const AircraftModule* module) {
 
 void CrewSession::handleSimulatorRequests() {
     for (const auto request : simulator_.takeRequests()) {
-        switch (request) {
-            case SimulatorRequest::PrimaryButton: pressPrimary(); break;
-            case SimulatorRequest::SecondaryButton: pressSecondary(); break;
-            case SimulatorRequest::ShowWindow:
-                if (windowObserver_ != nullptr) {
-                    windowObserver_->showWindowRequested();
-                }
-                break;
+        handleRequest(request);
+    }
+    if (buttons_ != nullptr) {
+        for (const auto request : buttons_->takeRequests()) {
+            handleRequest(request);
         }
+    }
+}
+
+void CrewSession::handleRequest(SimulatorRequest request) {
+    switch (request) {
+        case SimulatorRequest::PrimaryButton: pressPrimary(); break;
+        case SimulatorRequest::SecondaryButton: pressSecondary(); break;
+        case SimulatorRequest::ShowWindow:
+            if (windowObserver_ != nullptr) {
+                windowObserver_->showWindowRequested();
+            }
+            break;
     }
 }
 

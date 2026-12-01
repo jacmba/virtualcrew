@@ -1,5 +1,6 @@
 #include "B38mSop.h"
 
+#include <cctype>
 #include <cmath>
 #include <map>
 
@@ -21,6 +22,12 @@ using domain::SopContext;
 using domain::VariableReader;
 
 namespace {
+
+/** Role of the captain: the user is the pilot flying, the virtual crew member the pilot monitoring */
+domain::CrewRole captainRole(const SopContext& context) {
+    return context.virtualSeat == domain::Seat::Captain ? domain::CrewRole::PilotMonitoring
+                                                         : domain::CrewRole::PilotFlying;
+}
 
 /** Ground speed above which the aircraft taxies, in knots */
 constexpr double TAXI_SPEED = 3.0;
@@ -307,7 +314,8 @@ std::optional<std::string> B38mSop::availableChecklist(const SopContext& context
         case FlightPhase::Cruise:
         case FlightPhase::DescentPreparation:
         case FlightPhase::Descent:
-            if (pending(checklist::Descent) && crew.isBriefingDone(domain::BriefingKind::Approach)) {
+            if (pending(checklist::Descent) && crew.isBriefingDone(domain::BriefingKind::Approach) &&
+                crew.isFlowDone(flow::DescentPreparation)) {
                 return checklist::Descent;
             }
             if (phase == FlightPhase::Descent && crew.isChecklistDone(checklist::Descent) &&
@@ -316,7 +324,8 @@ std::optional<std::string> B38mSop::availableChecklist(const SopContext& context
             }
             break;
         case FlightPhase::Approach:
-            if (pending(checklist::Descent) && crew.isBriefingDone(domain::BriefingKind::Approach)) {
+            if (pending(checklist::Descent) && crew.isBriefingDone(domain::BriefingKind::Approach) &&
+                crew.isFlowDone(flow::DescentPreparation)) {
                 return checklist::Descent;
             }
             if (pending(checklist::Approach)) return checklist::Approach;
@@ -326,7 +335,7 @@ std::optional<std::string> B38mSop::availableChecklist(const SopContext& context
             if (pending(checklist::Shutdown) && state::enginesShutDown(aircraft)) return checklist::Shutdown;
             break;
         case FlightPhase::Securing:
-            if (pending(checklist::Secure)) return checklist::Secure;
+            if (pending(checklist::Secure) && crew.isFlowDone(flow::Secure)) return checklist::Secure;
             break;
         default: break;
     }
@@ -347,6 +356,12 @@ PrimaryAction B38mSop::primaryAction(const SopContext& context) const {
         !crew.isFlowStarted(flow::LineUp)) {
         return PrimaryAction::flow(flow::LineUp, "Line-up", std::nullopt, FlightPhase::BeforeTakeoff);
     }
+    // once the first officer has done the after landing flow, until the shutdown
+    if ((phase == FlightPhase::AfterLanding ||
+         (phase == FlightPhase::Parking && !crew.isFlowStarted(flow::Shutdown))) &&
+        crew.isFlowDone(flow::AfterLanding) && !crew.isFlowStarted(flow::TaxiLightsOff)) {
+        return PrimaryAction::flow(flow::TaxiLightsOff, "Taxi lights off", "taxiLightsOff");
+    }
     if (const auto id = activeOrderProcedure(context)) {
         if (const auto order = context.crew.procedure(*id)->nextOrderId()) {
             const bool takeoff = *order == "announceTakeoff";
@@ -366,10 +381,58 @@ std::optional<std::string> B38mSop::activeOrderProcedure(const SopContext& conte
     return std::nullopt;
 }
 
+domain::BriefingValues B38mSop::briefingVariables(domain::BriefingKind kind, domain::BriefingValues values) const {
+    const auto upper = [](std::string text) {
+        for (char& c : text) c = static_cast<char>(std::toupper(static_cast<unsigned char>(c)));
+        return text;
+    };
+    if (kind == domain::BriefingKind::Approach) {
+        // the landing autobrake MAX is read as 4 (1, 2, 3 as they are)
+        const auto it = values.find(briefed::Autobrake);
+        if (it != values.end() && upper(it->second) == "MAX") {
+            it->second = std::to_string(static_cast<int>(autobrake::BriefedMax));
+        }
+    } else {
+        // the anti-ice after start: OFF, ENG, ENG+WING → antiIce::
+        if (const auto ice = values.find(briefed::AntiIce); ice != values.end()) {
+            const std::string text = upper(ice->second);
+            const int setting = text.find("WING") != std::string::npos ? antiIce::EngineAndWing
+                                : text.find("ENG") != std::string::npos ? antiIce::Engine
+                                                                        : antiIce::Off;
+            ice->second = std::to_string(setting);
+        }
+        // the cruise altitude as a flight level, e.g. FL350 → 35000 feet
+        const auto it = values.find(briefed::CruiseAltitude);
+        if (it != values.end()) {
+            const std::string text = upper(it->second);
+            if (text.starts_with("FL")) {
+                try {
+                    it->second = std::to_string(std::stoi(text.substr(2)) * 100);
+                } catch (const std::exception&) {
+                    it->second.clear();
+                }
+            }
+        }
+    }
+    return values;
+}
+
 domain::Utterances B38mSop::briefingSpeech(domain::BriefingKind kind, const domain::BriefingValues& values,
                                            const SopContext& context) const {
-    (void)context;
-    return b38m::briefingSpeech(kind, values);
+    auto speech = b38m::briefingSpeech(kind, values);
+    // the captain closes the briefing
+    speech.push_back(domain::Utterance{captainRole(context), kind == domain::BriefingKind::Takeoff
+                                                                 ? "brDepartureCompleted"
+                                                                 : "brApproachCompleted",
+                                       std::nullopt,
+                                       {}});
+    // the virtual crew member opens the LEGS page of his CDU to follow the briefing
+    if (!speech.empty()) {
+        auto& first = speech.front();
+        const auto legs = controls::fmcLegsPage(context.virtualSeat);
+        first.actions.insert(first.actions.end(), legs.begin(), legs.end());
+    }
+    return speech;
 }
 
 }  // namespace vc::b38m

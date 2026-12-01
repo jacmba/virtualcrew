@@ -62,13 +62,19 @@ public:
     void resetFlight() override { ++reset; }
     void updateSettings(app::Settings) override {}
     void runTestAction(const std::string&) override {}
+    void showWindow() override { ++show; }
 
     const app::CrewStatusView& status() const override { return view; }
     const app::Settings& settings() const override { return settingsValue; }
     const app::AircraftRegistry& aircraftModules() const override { return registry; }
     std::vector<app::TestAction> testActions() const override { return {}; }
     std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind) const override {
-        if (kind == domain::BriefingKind::Takeoff) return {{"runway", "Runway", "27L"}, {"flaps", "Flaps", "5"}};
+        using Type = app::BriefingField::Type;
+        if (kind == domain::BriefingKind::Takeoff) {
+            return {{"runway", "Runway", "27L"},
+                    {"flaps", "Flaps", "5", Type::Choice, {"1", "5", "10"}},
+                    {"elevation", "Elevation", "", Type::Number, {}, true}};
+        }
         return {};
     }
     void addObserver(app::StatusObserver*) override {}
@@ -77,7 +83,7 @@ public:
     app::CrewStatusView view = sampleStatus();
     app::Settings settingsValue;
     app::AircraftRegistry registry;
-    int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0;
+    int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0, show = 0;
     std::optional<domain::BriefingKind> briefedKind;
     domain::BriefingValues briefed;
 };
@@ -188,6 +194,8 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(send(nam, QUrl(base + "/api/start-flight"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/accelerate"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/reset"), true).status, 200);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/show-window"), true).status, 200);
+    EXPECT_EQ(crew.show, 1);
     EXPECT_EQ(crew.primary, 1);
     EXPECT_EQ(crew.secondary, 1);
     EXPECT_EQ(crew.start, 1);
@@ -209,9 +217,16 @@ TEST(WebPanelServer, ServesAndPerformsTheBriefing) {
     EXPECT_EQ(json["kind"].toString(), "takeoff");
     EXPECT_EQ(json["title"].toString(), "Takeoff briefing");
     const QJsonArray fields = json["fields"].toArray();
-    ASSERT_EQ(fields.size(), 2);
+    ASSERT_EQ(fields.size(), 3);
     EXPECT_EQ(fields[0].toObject()["key"].toString(), "runway");
     EXPECT_EQ(fields[0].toObject()["value"].toString(), "27L");
+    EXPECT_EQ(fields[0].toObject()["type"].toString(), "text");
+    EXPECT_EQ(fields[1].toObject()["type"].toString(), "choice");
+    const QJsonArray choices = fields[1].toObject()["choices"].toArray();
+    ASSERT_EQ(choices.size(), 3);
+    EXPECT_EQ(choices[2].toString(), "10");
+    EXPECT_EQ(fields[2].toObject()["type"].toString(), "number");
+    EXPECT_TRUE(fields[2].toObject()["negative"].toBool());
 
     EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff"), true, R"({"runway":"09","flaps":"1"})").status, 200);
     ASSERT_EQ(crew.briefedKind, domain::BriefingKind::Takeoff);

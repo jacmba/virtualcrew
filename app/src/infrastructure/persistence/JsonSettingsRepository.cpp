@@ -89,6 +89,9 @@ Settings JsonSettingsRepository::load() const {
     if (const auto volume = root.value("volume"); volume.isDouble()) {
         settings.volume = qBound(0.0, volume.toDouble(), 1.0);
     }
+    if (const auto minimized = root.value("startMinimized"); minimized.isBool()) {
+        settings.startMinimized = minimized.toBool();
+    }
     readBinding(root.value("primaryButton"), settings.primaryButton);
     readBinding(root.value("secondaryButton"), settings.secondaryButton);
 
@@ -125,6 +128,7 @@ void JsonSettingsRepository::save(const Settings& settings) {
         {"captainVoice", QString::fromStdString(settings.captainVoice)},
         {"firstOfficerVoice", QString::fromStdString(settings.firstOfficerVoice)},
         {"volume", settings.volume},
+        {"startMinimized", settings.startMinimized},
         {"primaryButton", toJson(settings.primaryButton)},
         {"secondaryButton", toJson(settings.secondaryButton)},
         {"aircraftOptions", options},

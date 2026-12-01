@@ -6,20 +6,25 @@
 #include <map>
 
 #include "application/CrewCommands.h"
+#include "application/ports/ControllerCapture.h"
 
 class QComboBox;
 class QLabel;
 class QLineEdit;
+class QCheckBox;
 class QSlider;
 
 namespace vc::ui {
+
+class BindingCaptureButton;
 
 /** Edits a copy of the settings and applies it with CrewCommands::updateSettings; lists the cockpit tests */
 class SettingsDialog final : public QDialog {
     Q_OBJECT
 public:
     SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
-                   QStringList availableVoices = {"male", "female"}, QWidget* parent = nullptr);
+                   QStringList availableVoices = {"male", "female"},
+                   app::ControllerCapture* controllers = nullptr, QWidget* parent = nullptr);
 
     /** Shows a "Dump input events" button calling the handler (diagnostic); no button if the handler is empty */
     void setDumpInputEventsHandler(std::function<void()> handler);
@@ -30,7 +35,10 @@ private slots:
 private:
     struct BindingEditor {
         QComboBox* kind = nullptr;
+        /** Free text: simulator event, local variable */
         QLineEdit* value = nullptr;
+        /** Listens to a key combination or a controller button: keyboard, joystick */
+        BindingCaptureButton* capture = nullptr;
         QLabel* hint = nullptr;
     };
 
@@ -45,6 +53,7 @@ private:
     app::CrewCommands& commands_;
     const app::CrewQueries& queries_;
     QStringList voices_;
+    app::ControllerCapture* controllers_ = nullptr;
     app::Settings settings_;
 
     QLayout* contentLayout_ = nullptr;
@@ -52,6 +61,7 @@ private:
     QComboBox* captainVoice_ = nullptr;
     QComboBox* officerVoice_ = nullptr;
     QSlider* volume_ = nullptr;
+    QCheckBox* startMinimized_ = nullptr;
     BindingEditor primary_;
     BindingEditor secondary_;
     /** module id → option key → combo */

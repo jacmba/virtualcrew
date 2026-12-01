@@ -39,6 +39,8 @@ struct Settings {
     std::string firstOfficerVoice = "female";
     /** 0 to 1 */
     double volume = 1.0;
+    /** The application starts hidden in the system tray */
+    bool startMinimized = true;
     ButtonBinding primaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.PRIMARY"};
     ButtonBinding secondaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.SECONDARY"};
     /** Options of the aircraft modules, by module id then option key, value = choice key */

@@ -31,6 +31,7 @@ enum DefineId : DWORD {
     DefVarsB = 3,
     DefButtonPrimary = 4,
     DefButtonSecondary = 5,
+    DefSimTime = 6,
     DefSetFirst = 100,
 };
 
@@ -42,6 +43,7 @@ enum RequestId : DWORD {
     ReqButtonSecondary = 4,
     ReqSimState = 5,
     ReqEnumerateInputs = 6,
+    ReqSimTime = 7,
     ReqGetInputFirst = 1000,
 };
 
@@ -201,6 +203,15 @@ void SimConnectSimulator::setupConnection() {
                                                 SIMCONNECT_PERIOD_SECOND),
               "request aircraft identity");
 
+    // Time of the simulation: it stops in every kind of pause
+    simTime_.reset();
+    simTimeAdvanced_.invalidate();
+    succeeded(SimConnect_AddToDataDefinition(h, DefSimTime, "ABSOLUTE TIME", "seconds", SIMCONNECT_DATATYPE_FLOAT64),
+              "define ABSOLUTE TIME");
+    succeeded(SimConnect_RequestDataOnSimObject(h, ReqSimTime, DefSimTime, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,
+                                                SIMCONNECT_PERIOD_VISUAL_FRAME, SIMCONNECT_DATA_REQUEST_FLAG_CHANGED),
+              "request ABSOLUTE TIME");
+
     applyVariableSubscription();
     applyBindings();
 }
@@ -308,6 +319,7 @@ void SimConnectSimulator::onEvent(const void* raw) {
             return;
         case EvtPause:
             paused_ = m->dwData != 0;
+            qInfo("SimConnect: pause flags %lu", static_cast<unsigned long>(m->dwData));
             return;
         case EvtAircraftLoaded:
             onAircraftLoaded();
@@ -334,6 +346,18 @@ void SimConnectSimulator::onSimObjectData(const void* raw) {
     const std::size_t available = m->dwSize > headerSize ? m->dwSize - headerSize : 0;
 
     switch (m->dwRequestID) {
+        case ReqSimTime: {
+            if (available < sizeof(double)) {
+                return;
+            }
+            double time = 0.0;
+            std::memcpy(&time, data, sizeof(double));
+            if (!simTime_ || time > *simTime_) {
+                simTimeAdvanced_.start();
+            }
+            simTime_ = time;
+            break;
+        }
         case ReqAircraft: {
             constexpr std::size_t kString = 256;
             if (available < 3 * kString) {
@@ -462,7 +486,15 @@ std::optional<app::AircraftIdentity> SimConnectSimulator::aircraft() const {
 }
 
 bool SimConnectSimulator::simulationRunning() const {
-    return handle_ != nullptr && inFlight_ && !paused_;
+    if (handle_ == nullptr || !inFlight_) {
+        return false;
+    }
+    // The time is sent on change only, every frame: still for a while means paused
+    constexpr qint64 kStillMs = 1500;
+    if (simTimeAdvanced_.isValid()) {
+        return simTimeAdvanced_.elapsed() < kStillMs;
+    }
+    return !paused_;
 }
 
 // --- Subscriptions ----------------------------------------------------------------------------------------------------

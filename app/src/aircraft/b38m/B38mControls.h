@@ -1,14 +1,18 @@
 #pragma once
 
+#include <initializer_list>
+#include <optional>
+#include <string_view>
+
 #include "domain/CockpitAction.h"
+#include "domain/CrewTypes.h"
 #include "domain/VariableReader.h"
 
 namespace vc::b38m {
 
 /**
- * Cockpit controls operated by the pilot monitoring, composed of simulator primitives. Standard key events and
- * variables for now: the controls of the Asobo 737 MAX driven by input events (transponder, engine start switches,
- * autobrake, ...) are mapped once the input events of the aircraft have been dumped from the simulator.
+ * Cockpit controls operated by the pilot monitoring, composed of simulator primitives: standard key events for the
+ * gear and the flaps, input events of the Asobo 737 MAX for the switches of the cockpit.
  */
 namespace controls {
 
@@ -16,14 +20,52 @@ domain::CockpitActions gearUp();
 domain::CockpitActions gearDown();
 /** Flaps handle to a position, index 0 (UP) to 8 (40) */
 domain::CockpitActions flaps(int index);
+
+/** ON/OFF switches driven by input events (inverted: 0 ON, 1 OFF), e.g. switches({var::ProbeHeatA}, true) */
+domain::CockpitActions switches(std::initializer_list<std::string_view> variables, bool on);
+/** A selector driven by an input event to a position */
+domain::CockpitActions selector(std::string_view variable, int position);
+
 domain::CockpitActions speedbrakeArm(bool armed);
 domain::CockpitActions landingLights(bool on);
 domain::CockpitActions taxiLight(bool on);
-domain::CockpitActions strobeLights(bool on);
+domain::CockpitActions wingLights(bool on);
+domain::CockpitActions wheelWellLights(bool on);
+/** Position light switch to a position of positionLight:: (STROBE & STEADY: the strobes on) */
+domain::CockpitActions positionLight(int position);
+/** Both runway turnoff lights */
+domain::CockpitActions runwayTurnoffLights(bool on);
+/** Probe heat A and B */
 domain::CockpitActions probeHeat(bool on);
+/** The four window heat switches */
+domain::CockpitActions windowHeat(bool on);
+domain::CockpitActions engineHydraulicPumps(bool on);
+domain::CockpitActions electricHydraulicPumps(bool on);
+/** Battery switch, opening and closing its guard */
+domain::CockpitActions battery(bool on);
+/** Ground power switch to ON (it returns to neutral) */
+domain::CockpitActions groundPowerOn();
+/** CAB/UTIL and IFE/PASS SEATS */
+domain::CockpitActions cabinPower(bool on);
+/** Both engine start switches to a position of ignition:: */
+domain::CockpitActions engineStartSwitches(int position);
+/** Engine and wing anti-ice for a setting of antiIce:: */
+domain::CockpitActions antiIce(int setting);
+/** Both IRS mode selectors to a position of irs:: */
+domain::CockpitActions irs(int position);
+/** FLT ALT and LAND ALT of the pressurization panel, in feet */
+domain::CockpitActions pressurization(int flightAltitude, int landingAltitude);
+/** APU switch to START (spring-loaded to ON) */
 domain::CockpitActions apuStart();
-/** Transponder mode: TA/RA (true) or standby (false) */
+domain::CockpitActions apuOff();
+/** Autobrake selector to a position of autobrake:: */
+domain::CockpitActions autobrake(int position);
+/** Transponder TA/RA (mode ON, TA/RA) or standby (mode STBY) */
 domain::CockpitActions transponderTaRa(bool on);
+/** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
+domain::CockpitActions transponderPreflight();
+/** LEGS key of the CDU of a seat */
+domain::CockpitActions fmcLegsPage(domain::Seat seat);
 
 }  // namespace controls
 
@@ -49,6 +91,46 @@ bool ssrPolicyIvao(const domain::VariableReader& aircraft);
 int briefedTakeoffFlaps(const domain::VariableReader& aircraft);
 /** Flaps index for the landing as briefed (30 by default) */
 int briefedLandingFlaps(const domain::VariableReader& aircraft);
+/** All the ON/OFF switches are on (0), or all off (1); false if unknown */
+bool switchesOn(const domain::VariableReader& aircraft, std::initializer_list<std::string_view> variables);
+bool switchesOff(const domain::VariableReader& aircraft, std::initializer_list<std::string_view> variables);
+/** Position of a selector, -1 if unknown */
+int selector(const domain::VariableReader& aircraft, std::string_view variable);
+/** Position of the position light switch, -1 if unknown */
+int positionLight(const domain::VariableReader& aircraft);
+bool taxiLightOn(const domain::VariableReader& aircraft);
+bool probeHeatOn(const domain::VariableReader& aircraft);
+bool probeHeatOff(const domain::VariableReader& aircraft);
+bool windowHeatOn(const domain::VariableReader& aircraft);
+bool windowHeatOff(const domain::VariableReader& aircraft);
+/** Both IRS mode selectors at a position of irs:: */
+bool irsAt(const domain::VariableReader& aircraft, int position);
+bool batteryOn(const domain::VariableReader& aircraft);
+bool cabinPowerOn(const domain::VariableReader& aircraft);
+/** Both engine start switches at a position of ignition:: */
+bool engineStartSwitchesAt(const domain::VariableReader& aircraft, int position);
+/** Setting of antiIce:: of the engine and wing anti-ice switches, -1 if none matches */
+int antiIce(const domain::VariableReader& aircraft);
+/** Anti-ice after start as briefed, antiIce::Off by default */
+int briefedAntiIce(const domain::VariableReader& aircraft);
+/** Transponder mode ON and TA/RA */
+bool transponderTaRa(const domain::VariableReader& aircraft);
+bool transponderStandby(const domain::VariableReader& aircraft);
+/** FLT ALT and LAND ALT of the takeoff briefing, nullopt if not briefed */
+std::optional<int> briefedFlightAltitude(const domain::VariableReader& aircraft);
+std::optional<int> briefedLandingAltitude(const domain::VariableReader& aircraft);
+/** The pressurization panel shows the briefed altitudes (true if not briefed) */
+bool pressurizationSet(const domain::VariableReader& aircraft);
+/** Both fixed landing lights are on */
+bool landingLightsOn(const domain::VariableReader& aircraft);
+/** APU running (or starting): its switch is not OFF */
+bool apuOn(const domain::VariableReader& aircraft);
+/** Both runway turnoff lights are on */
+bool runwayTurnoffLightsOn(const domain::VariableReader& aircraft);
+/** Position of the autobrake selector, -1 if unknown */
+int autobrake(const domain::VariableReader& aircraft);
+/** Position of the autobrake selector for the landing as briefed (2 by default) */
+int briefedLandingAutobrake(const domain::VariableReader& aircraft);
 
 }  // namespace state
 

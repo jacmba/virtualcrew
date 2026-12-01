@@ -29,6 +29,8 @@ public:
     virtual void updateSettings(Settings settings) = 0;
     /** Executes a test action of the active aircraft module */
     virtual void runTestAction(const std::string& id) = 0;
+    /** Shows the window of the application (e.g. from the panel in the simulator) */
+    virtual void showWindow() = 0;
 };
 
 /** Queries of the crew (read side) */

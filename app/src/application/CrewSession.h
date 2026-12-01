@@ -8,6 +8,7 @@
 #include "application/AircraftRegistry.h"
 #include "application/CrewCommands.h"
 #include "application/SpeechQueue.h"
+#include "application/ports/ButtonInputPort.h"
 #include "application/ports/Clock.h"
 #include "application/ports/SettingsRepository.h"
 #include "application/ports/SimulatorPort.h"
@@ -32,7 +33,7 @@ public:
     static constexpr std::size_t MAX_LOG_ENTRIES = 200;
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
-                const Clock& clock, const AircraftRegistry& registry);
+                const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons = nullptr);
 
     /** Advances the session, to be called about 10 times per second */
     void tick();
@@ -46,6 +47,7 @@ public:
     void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) override;
     void resetFlight() override;
     void togglePreflightAcceleration() override;
+    void showWindow() override;
     void updateSettings(Settings settings) override;
     void runTestAction(const std::string& id) override;
 
@@ -71,7 +73,9 @@ private:
 
     void detectAircraft();
     void activate(const AircraftModule* module);
+    void bindButtons();
     void handleSimulatorRequests();
+    void handleRequest(SimulatorRequest request);
     void runCommands(domain::TimeMs now);
     void process(domain::CrewOutput output);
     void updateStatus(domain::TimeMs now);
@@ -79,6 +83,7 @@ private:
     void notify();
 
     SimulatorPort& simulator_;
+    ButtonInputPort* buttons_;
     VoicePort& voices_;
     SettingsRepository& settingsRepository_;
     const Clock& clock_;
@@ -97,6 +102,8 @@ private:
     CrewStatusView status_;
     std::vector<StatusObserver*> observers_;
     WindowRequestObserver* windowObserver_ = nullptr;
+    /** Last state of the simulation, to log the pauses */
+    bool simulationRunning_ = false;
 };
 
 }  // namespace vc::app

@@ -1,11 +1,10 @@
 #pragma once
 
 #include <QDialog>
+#include <functional>
 #include <map>
 
 #include "application/CrewCommands.h"
-
-class QLineEdit;
 
 namespace vc::ui {
 
@@ -22,8 +21,8 @@ private slots:
 private:
     domain::BriefingKind kind_;
     app::CrewCommands& commands_;
-    /** Field key → editor */
-    std::map<std::string, QLineEdit*> editors_;
+    /** Field key → reader of the current value (line edit or combo box) */
+    std::map<std::string, std::function<QString()>> readers_;
 };
 
 }  // namespace vc::ui

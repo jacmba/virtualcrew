@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <SimBase.Document Type="InGamePanels" version="1,0">
   <Filename>virtualcrew-toolbar.spb</Filename>
-  <InGamePanels.InGamePanelDefinition id="PANEL_VIRTUAL_CREW" Name="Virtual Crew" url="html_ui/InGamePanels/VirtualCrewPanel/VirtualCrewPanel.html" resizeDirections="Both" minWidth="30" minHeight="40" defaultWidth="34" defaultHeight="50" defaultTop="10" defaultRight="2" icon="ICON_TOOLBAR_VIRTUAL_CREW" buttonVisible="true">
+  <InGamePanels.InGamePanelDefinition id="PANEL_VIRTUAL_CREW" Name="Virtual Crew" url="html_ui/InGamePanels/VirtualCrewPanel/VirtualCrewPanel.html" resizeDirections="Both" minWidth="16" minHeight="20" defaultWidth="20" defaultHeight="42" defaultTop="10" defaultRight="2" icon="ICON_TOOLBAR_VIRTUAL_CREW" buttonVisible="true">
   </InGamePanels.InGamePanelDefinition>
 </SimBase.Document>

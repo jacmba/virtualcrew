@@ -32,10 +32,18 @@ struct TestAction {
 
 /** A field of a briefing form, e.g. {"runway", "Runway", "27L"} */
 struct BriefingField {
+    /** Text: free text shown in upper case. Number: digits only. Choice: one of `choices` */
+    enum class Type { Text, Number, Choice };
+
     std::string key;
     std::string label;
     /** Default value, may come from the aircraft (FMS) */
     std::string defaultValue;
+    Type type = Type::Text;
+    /** Options of a Choice field */
+    std::vector<std::string> choices;
+    /** A Number field accepts a leading minus */
+    bool allowNegative = false;
 };
 
 /**

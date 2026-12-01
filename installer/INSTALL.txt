@@ -1,0 +1,76 @@
+VIRTUAL CREW PARA MSFS 2024 - INSTALACIÓN MANUAL
+=================================================
+
+Contenido del zip
+-----------------
+  VirtualCrew\            la aplicación (virtualcrew.exe, DLL de Qt, SimConnect.dll y voces)
+  Community\              el paquete del toolbar ya compilado (si viene incluido)
+  toolbar-source\         o bien las fuentes del paquete del toolbar, para compilarlo (ver paso 2)
+  exe.xml.example         ejemplo para arrancar la app junto con el simulador
+  INSTALL.txt             este archivo
+
+Requisitos
+----------
+  - Windows 10/11 de 64 bits y MSFS 2024.
+  - Microsoft Visual C++ Redistributable 2015-2022 x64 (ya está instalado si tienes Visual Studio 2022;
+    si no: https://aka.ms/vs/17/release/vc_redist.x64.exe).
+
+
+1. Instalar la aplicación
+-------------------------
+  1. Copia la carpeta VirtualCrew donde quieras, por ejemplo C:\VirtualCrew.
+     No la pongas en Archivos de programa (no hace falta y complica los permisos).
+  2. Ejecuta C:\VirtualCrew\virtualcrew.exe. Si el antivirus lo bloquea, añade la carpeta como excepción.
+  3. Con el simulador abierto debe indicar "Sim connected". El icono queda en la bandeja del sistema;
+     cerrar la ventana solo la oculta (Salir desde el menú del icono de la bandeja).
+
+  Ajustes (rueda dentada): asiento, voces, volumen, botones, política SSR (VATSIM/IVAO).
+  Se guardan en %LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json.
+
+
+2. Instalar el panel del toolbar (opcional, recomendado)
+--------------------------------------------------------
+  Si el zip trae la carpeta Community\virtualcrew-toolbar:
+    Cópiala a tu carpeta Community de MSFS 2024 y reinicia el simulador.
+
+  Si solo trae toolbar-source\, hay que compilarlo una vez con el SDK de MSFS 2024:
+    a) Línea de comandos (con el simulador cerrado):
+         "C:\MSFS 2024 SDK\Tools\bin\fspackagetool.exe" -nopause "<ruta>\toolbar-source\VirtualCrewToolbar.xml"
+    b) O en MSFS con el modo desarrollador: Project Editor > Open > VirtualCrewToolbar.xml > Build All.
+    El resultado queda en toolbar-source\Packages\virtualcrew-toolbar: cópialo a la carpeta Community.
+
+  Dónde está la carpeta Community:
+    - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
+    - Steam:           %APPDATA%\Microsoft Flight Simulator 2024\Packages\Community
+    (Si la cambiaste al instalar, mira la línea InstalledPackagesPath de UserCfg.opt, en la misma carpeta
+     LocalCache o "Microsoft Flight Simulator 2024".)
+
+  Uso: en vuelo, abre el toolbar y pulsa el icono de Virtual Crew. El panel muestra la vista web de la app
+  (http://localhost:47820). El botón "–" lo minimiza a un icono flotante que se puede arrastrar; un clic en el
+  icono lo vuelve a abrir. La misma vista funciona en cualquier navegador en http://localhost:47820.
+
+
+3. Arrancar la app con el simulador (opcional)
+----------------------------------------------
+  MSFS 2024 lanza los programas listados en exe.xml:
+    - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\exe.xml
+    - Steam:           %APPDATA%\Microsoft Flight Simulator 2024\exe.xml
+  Si no existe, copia exe.xml.example con el nombre exe.xml. Si ya existe, añade solo el bloque
+  <Launch.Addon> del ejemplo dentro de <SimBase.Document>. Ajusta <Path> a donde copiaste virtualcrew.exe.
+  Con --minimized arranca directamente en la bandeja.
+
+
+4. Uso básico (Boeing 737 MAX 8 de Asobo)
+-----------------------------------------
+  - Carga el vuelo en cold & dark o en puerta. La app detecta el avión.
+  - "Start flight" inicia la preparación de cabina (cuenta atrás de 30 min, acelerable ×30).
+  - Botón PRIMARY: pedir checklist / responder / siguiente acción. SECONDARY: cancelar u omitir.
+  - Los briefings aparecen como un botón verde en la vista web en su fase (despegue en la preparación,
+    aproximación en crucero).
+  - Los botones PRIMARY/SECONDARY se pueden asignar a teclado, joystick o eventos en Ajustes.
+
+
+Desinstalar
+-----------
+  Borra la carpeta de la app, la carpeta virtualcrew-toolbar de Community, el bloque de exe.xml y, si quieres,
+  la carpeta de ajustes en AppData.

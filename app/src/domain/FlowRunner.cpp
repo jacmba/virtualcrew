@@ -34,6 +34,7 @@ CrewOutput FlowRunner::update(TimeMs now, const VariableReader& aircraft) {
         }
 
         ++itemIndex_;
+        holdEvaluated_ = false;
         if (itemIndex_ >= current_->items.size()) {
             // the next flow starts when this one is finished
             if (queue_.empty()) {
@@ -45,6 +46,20 @@ CrewOutput FlowRunner::update(TimeMs now, const VariableReader& aircraft) {
             }
         } else {
             nextItemAt_ += current_->items[itemIndex_].durationMs;
+        }
+    }
+
+    // the crew member is holding the current item: repeat its hold actions until its time has elapsed
+    if (current_ && itemIndex_ < current_->items.size()) {
+        const auto& item = current_->items[itemIndex_];
+        if (item.holdActions) {
+            if (!holdEvaluated_) {
+                holdActive_ = !item.condition || item.condition(aircraft);
+                holdEvaluated_ = true;
+            }
+            if (holdActive_) {
+                output.act(item.holdActions(aircraft));
+            }
         }
     }
 
@@ -70,6 +85,7 @@ std::optional<std::string> FlowRunner::currentItem() const {
 void FlowRunner::begin(Flow flow, TimeMs startTime) {
     current_ = std::move(flow);
     itemIndex_ = 0;
+    holdEvaluated_ = false;
     nextItemAt_ = startTime + (current_->items.empty() ? 0 : current_->items.front().durationMs);
 }
 

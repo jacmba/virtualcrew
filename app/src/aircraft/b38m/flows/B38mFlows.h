@@ -21,9 +21,13 @@ inline const std::string BeforeTaxi = "beforeTaxiFlow";
 inline const std::string LineUp = "lineUpFlow";
 inline const std::string AfterTakeoff = "afterTakeoffFlow";
 inline const std::string ClimbTenThousand = "climbTenThousandFlow";
+inline const std::string DescentPreparation = "descentPreparationFlow";
 inline const std::string DescentTenThousand = "descentTenThousandFlow";
 inline const std::string AfterLanding = "afterLandingFlow";
 inline const std::string Shutdown = "shutdownFlow";
+/** On request of the pilot flying once clear of the runway: runway turnoff and taxi lights off */
+inline const std::string TaxiLightsOff = "taxiLightsOffFlow";
+inline const std::string Secure = "secureFlow";
 
 }  // namespace flow
 

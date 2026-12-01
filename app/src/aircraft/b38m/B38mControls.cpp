@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <optional>
+#include <string>
 
 #include "B38mVariables.h"
 #include "domain/Crew.h"
@@ -53,33 +55,138 @@ CockpitActions flaps(int index) {
     return {CockpitAction::keyEvent("FLAPS_SET", std::round(FLAPS_SET_MAX * clamped / flaps::Forty))};
 }
 
+namespace {
+
+/** Name of an input event as executed: without the "B:" of the variable */
+std::string eventName(std::string_view variable) {
+    return std::string(variable.substr(2));
+}
+
+CockpitAction set(std::string_view variable, double value) {
+    return CockpitAction::inputEvent(eventName(variable), value);
+}
+
+}  // namespace
+
+CockpitActions switches(std::initializer_list<std::string_view> variables, bool on) {
+    CockpitActions actions;
+    for (const auto variable : variables) {
+        actions.push_back(set(variable, on ? 0.0 : 1.0));  // inverted: 0 ON, 1 OFF
+    }
+    return actions;
+}
+
+CockpitActions selector(std::string_view variable, int position) {
+    return {set(variable, position)};
+}
+
 CockpitActions speedbrakeArm(bool armed) {
-    return {CockpitAction::keyEvent(armed ? "SPOILERS_ARM_ON" : "SPOILERS_ARM_OFF")};
+    return selector(var::SpeedbrakeLever, armed ? speedbrake::Armed : speedbrake::Down);
 }
 
 CockpitActions landingLights(bool on) {
-    return {CockpitAction::keyEvent("LANDING_LIGHTS_SET", on ? 1.0 : 0.0)};
+    return switches({var::LandingLightLeft, var::LandingLightRight}, on);
 }
 
 CockpitActions taxiLight(bool on) {
-    return {CockpitAction::keyEvent("TAXI_LIGHTS_SET", on ? 1.0 : 0.0)};
+    return switches({var::TaxiLight}, on);
 }
 
-CockpitActions strobeLights(bool on) {
-    return {CockpitAction::keyEvent("STROBES_SET", on ? 1.0 : 0.0)};
+CockpitActions wingLights(bool on) {
+    return switches({var::WingLight}, on);
+}
+
+CockpitActions wheelWellLights(bool on) {
+    return switches({var::WheelWellLight}, on);
+}
+
+CockpitActions positionLight(int position) {
+    return selector(var::PositionLight, position);
+}
+
+CockpitActions runwayTurnoffLights(bool on) {
+    return switches({var::RunwayTurnoffLeft, var::RunwayTurnoffRight}, on);
 }
 
 CockpitActions probeHeat(bool on) {
-    return {CockpitAction::keyEvent("PITOT_HEAT_SET", on ? 1.0 : 0.0)};
+    return switches({var::ProbeHeatA, var::ProbeHeatB}, on);
+}
+
+CockpitActions windowHeat(bool on) {
+    return switches({var::WindowHeatLeftSide, var::WindowHeatLeftForward, var::WindowHeatRightForward,
+                     var::WindowHeatRightSide},
+                    on);
+}
+
+CockpitActions engineHydraulicPumps(bool on) {
+    return switches({var::HydEngine1Pump, var::HydEngine2Pump}, on);
+}
+
+CockpitActions electricHydraulicPumps(bool on) {
+    return switches({var::HydElectric1Pump, var::HydElectric2Pump}, on);
+}
+
+CockpitActions battery(bool on) {
+    CockpitActions actions{set(var::BatteryCover, cover::Open)};
+    const auto toggle = switches({var::Battery}, on);
+    actions.insert(actions.end(), toggle.begin(), toggle.end());
+    actions.push_back(set(var::BatteryCover, cover::Closed));
+    return actions;
+}
+
+CockpitActions groundPowerOn() {
+    return selector(var::GroundPower, groundPower::On);
+}
+
+CockpitActions cabinPower(bool on) {
+    return switches({var::CabinUtility, var::IfePassengerSeats}, on);
+}
+
+CockpitActions engineStartSwitches(int position) {
+    return {set(var::EngineStartSwitch1, position), set(var::EngineStartSwitch2, position)};
+}
+
+CockpitActions antiIce(int setting) {
+    auto actions = switches({var::EngineAntiIce1, var::EngineAntiIce2}, setting >= b38m::antiIce::Engine);
+    const auto wing = switches({var::WingAntiIce}, setting >= b38m::antiIce::EngineAndWing);
+    actions.insert(actions.end(), wing.begin(), wing.end());
+    return actions;
+}
+
+CockpitActions irs(int position) {
+    return {set(var::IrsLeft, position), set(var::IrsRight, position)};
+}
+
+CockpitActions pressurization(int flightAltitude, int landingAltitude) {
+    return {set(var::FlightAltitude, flightAltitude), set(var::LandingAltitude, landingAltitude)};
 }
 
 CockpitActions apuStart() {
-    return {CockpitAction::keyEvent("APU_STARTER")};
+    return selector(var::ApuSwitch, apu::Start);
+}
+
+CockpitActions apuOff() {
+    return selector(var::ApuSwitch, apu::Off);
+}
+
+CockpitActions autobrake(int position) {
+    return selector(var::Autobrake, std::clamp(position, b38m::autobrake::Rto, b38m::autobrake::Max));
 }
 
 CockpitActions transponderTaRa(bool on) {
-    // TODO(b38m): the TCAS mode selector of the Asobo 737 is an input event; the transponder state is used meanwhile
-    return {CockpitAction::setVariable(std::string(var::Transponder), on ? 4.0 : 1.0)};
+    if (!on) {
+        return selector(var::XpdrMode, xpdr::Standby);
+    }
+    return {set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)};
+}
+
+CockpitActions transponderPreflight() {
+    return {set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
+            set(var::XpdrOperatingMode, xpdr::TaRa)};
+}
+
+CockpitActions fmcLegsPage(domain::Seat seat) {
+    return {CockpitAction::inputEvent(seat == domain::Seat::Captain ? "FMC_EV_LEGS_1" : "FMC_EV_LEGS_2", 1.0)};
 }
 
 }  // namespace controls
@@ -150,6 +257,137 @@ int briefedLandingFlaps(const VariableReader& aircraft) {
     const int index = flaps::indexOf(
         aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::LandingFlaps)));
     return index >= flaps::Fifteen ? index : flaps::Thirty;
+}
+
+bool switchesOn(const VariableReader& aircraft, std::initializer_list<std::string_view> variables) {
+    return std::all_of(variables.begin(), variables.end(),
+                       [&aircraft](std::string_view variable) { return aircraft.read(variable) == 0.0; });
+}
+
+bool switchesOff(const VariableReader& aircraft, std::initializer_list<std::string_view> variables) {
+    return std::all_of(variables.begin(), variables.end(),
+                       [&aircraft](std::string_view variable) { return aircraft.read(variable) == 1.0; });
+}
+
+int selector(const VariableReader& aircraft, std::string_view variable) {
+    const double value = aircraft.read(variable);
+    return std::isnan(value) ? -1 : static_cast<int>(std::lround(value));
+}
+
+int positionLight(const VariableReader& aircraft) {
+    return selector(aircraft, var::PositionLight);
+}
+
+bool landingLightsOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::LandingLightLeft, var::LandingLightRight});
+}
+
+bool taxiLightOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::TaxiLight});
+}
+
+bool probeHeatOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::ProbeHeatA, var::ProbeHeatB});
+}
+
+bool probeHeatOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::ProbeHeatA, var::ProbeHeatB});
+}
+
+bool windowHeatOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::WindowHeatLeftSide, var::WindowHeatLeftForward, var::WindowHeatRightForward,
+                                 var::WindowHeatRightSide});
+}
+
+bool windowHeatOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::WindowHeatLeftSide, var::WindowHeatLeftForward, var::WindowHeatRightForward,
+                                  var::WindowHeatRightSide});
+}
+
+bool irsAt(const VariableReader& aircraft, int position) {
+    return selector(aircraft, var::IrsLeft) == position && selector(aircraft, var::IrsRight) == position;
+}
+
+bool batteryOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::Battery});
+}
+
+bool cabinPowerOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::CabinUtility, var::IfePassengerSeats});
+}
+
+bool engineStartSwitchesAt(const VariableReader& aircraft, int position) {
+    return selector(aircraft, var::EngineStartSwitch1) == position &&
+           selector(aircraft, var::EngineStartSwitch2) == position;
+}
+
+int antiIce(const VariableReader& aircraft) {
+    const bool engines = switchesOn(aircraft, {var::EngineAntiIce1, var::EngineAntiIce2});
+    const bool enginesOff = switchesOff(aircraft, {var::EngineAntiIce1, var::EngineAntiIce2});
+    const bool wing = switchesOn(aircraft, {var::WingAntiIce});
+    const bool wingOff = switchesOff(aircraft, {var::WingAntiIce});
+    if (enginesOff && wingOff) return b38m::antiIce::Off;
+    if (engines && wingOff) return b38m::antiIce::Engine;
+    if (engines && wing) return b38m::antiIce::EngineAndWing;
+    return -1;
+}
+
+int briefedAntiIce(const VariableReader& aircraft) {
+    const double value = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::AntiIce));
+    return std::isnan(value) ? b38m::antiIce::Off
+                             : std::clamp(static_cast<int>(std::lround(value)), b38m::antiIce::Off,
+                                          b38m::antiIce::EngineAndWing);
+}
+
+bool transponderTaRa(const VariableReader& aircraft) {
+    return selector(aircraft, var::XpdrMode) == xpdr::On && selector(aircraft, var::XpdrOperatingMode) == xpdr::TaRa;
+}
+
+bool transponderStandby(const VariableReader& aircraft) {
+    return selector(aircraft, var::XpdrMode) == xpdr::Standby;
+}
+
+std::optional<int> briefedFlightAltitude(const VariableReader& aircraft) {
+    const double value =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::CruiseAltitude));
+    return std::isnan(value) || value <= 0.0 ? std::nullopt : std::optional(static_cast<int>(std::lround(value)));
+}
+
+std::optional<int> briefedLandingAltitude(const VariableReader& aircraft) {
+    const double value =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::LandingElevation));
+    return std::isnan(value) ? std::nullopt : std::optional(static_cast<int>(std::lround(value)));
+}
+
+bool pressurizationSet(const VariableReader& aircraft) {
+    const auto flight = briefedFlightAltitude(aircraft);
+    const auto landing = briefedLandingAltitude(aircraft);
+    return (!flight || selector(aircraft, var::FlightAltitude) == *flight) &&
+           (!landing || selector(aircraft, var::LandingAltitude) == *landing);
+}
+
+bool apuOn(const VariableReader& aircraft) {
+    const double value = aircraft.read(var::ApuSwitch);
+    return value == apu::On || value == apu::Start;
+}
+
+bool runwayTurnoffLightsOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::RunwayTurnoffLeft, var::RunwayTurnoffRight});
+}
+
+int autobrake(const VariableReader& aircraft) {
+    return selector(aircraft, var::Autobrake);
+}
+
+int briefedLandingAutobrake(const VariableReader& aircraft) {
+    const double setting = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::Autobrake));
+    if (std::isnan(setting) || setting < 1.0) {
+        return b38m::autobrake::Two;
+    }
+    if (setting >= b38m::autobrake::BriefedMax) {
+        return b38m::autobrake::Max;
+    }
+    return b38m::autobrake::Off + static_cast<int>(std::lround(setting));
 }
 
 }  // namespace state

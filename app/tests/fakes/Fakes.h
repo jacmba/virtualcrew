@@ -4,6 +4,7 @@
 #include <string>
 #include <vector>
 
+#include "application/ports/ButtonInputPort.h"
 #include "application/ports/Clock.h"
 #include "application/ports/SettingsRepository.h"
 #include "application/ports/SimulatorPort.h"
@@ -44,6 +45,26 @@ public:
     domain::CockpitActions executed;
     app::ButtonBinding primaryBinding;
     app::ButtonBinding secondaryBinding;
+    std::vector<app::SimulatorRequest> requests;
+};
+
+/** Keyboard / controller buttons pressed by the test */
+class FakeButtonInput final : public app::ButtonInputPort {
+public:
+    void bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override {
+        primaryBinding = primary;
+        secondaryBinding = secondary;
+        ++binds;
+    }
+    [[nodiscard]] std::vector<app::SimulatorRequest> takeRequests() override {
+        auto taken = std::move(requests);
+        requests.clear();
+        return taken;
+    }
+
+    app::ButtonBinding primaryBinding;
+    app::ButtonBinding secondaryBinding;
+    int binds = 0;
     std::vector<app::SimulatorRequest> requests;
 };
 

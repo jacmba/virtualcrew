@@ -89,7 +89,14 @@ private:
 
     // Flight
     bool inFlight_ = false;
+    /** Pause_EX1 flags, diagnostic: MSFS does not always send the end of a pause */
     bool paused_ = false;
+    /**
+     * The simulation runs while its time advances (ABSOLUTE TIME, sampled every frame): stopped by any pause, also when
+     * the pause events are missing. Fallback on the pause events until the time is received.
+     */
+    std::optional<double> simTime_;
+    QElapsedTimer simTimeAdvanced_;
     std::optional<app::AircraftIdentity> identity_;
 
     // Subscriptions

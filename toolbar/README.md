@@ -1,25 +1,22 @@
 # virtualcrew-toolbar
 
-MSFS 2024 Community package with the toolbar panel of Virtual Crew. It shows a "Show Virtual Crew" button (sends the
-custom client event `VirtualCrew.SHOW`, the app shows its window) and an iframe with the web panel served by the app at
+MSFS 2024 Community package with the toolbar panel of Virtual Crew: an iframe with the web panel served by the app at
 `http://localhost:47820/` (or the port in `L:VCREW_WEB_PORT` if non-zero). If the app does not answer, the panel shows
 "Virtual Crew is not running" and probes again every 3 seconds (XMLHttpRequest to `/api/status`, which is why the web
 server sends CORS headers).
 
-## Minimize, icon and iframe messages
+## Panel and iframe messages
 
-Not yet verified in the simulator.
+The panel is only the iframe with the web panel of the app (the app window button and the minimize button are in the
+page). The window of an in-game panel is managed by the simulator: no panel of the Community folder resizes or moves
+it from JavaScript, so a minimized "floating icon" inside the panel is not possible.
 
-- The bar has a minimize button. Minimizing hides the window (`visibility: hidden`, the iframe stays loaded) and shows a
-  floating 48px round icon (`#VcIcon`, a sibling of the `ingame-ui` element). Clicking the icon restores the window.
-- The icon can be dragged (a move of more than 4px is a drag and does not restore); it stays inside the viewport. Position
-  and minimized state are stored with `GetStoredData`/`SetStoredData` under `VCREW_ICON_X`, `VCREW_ICON_Y` and
-  `VCREW_MINIMIZED`, and restored when the panel is reopened. Default position: right side, 30% from the top.
-- The web page in the iframe can talk to the panel with `window.parent.postMessage(msg, "*")`:
-  - `{ source: "virtualcrew", type: "minimize" }` minimizes the window.
-  - `{ source: "virtualcrew", type: "inputFocus", focused: true|false }`: while an input of the page has focus, the panel
-    triggers `FOCUS_INPUT_FIELD` / `UNFOCUS_INPUT_FIELD` so keystrokes do not reach the sim bindings (also unfocused when
-    minimizing or closing the panel).
+The page in the iframe talks to the panel with `window.parent.postMessage(msg, "*")`:
+
+- `{ source: "virtualcrew", type: "minimize" }` closes the panel (`Coherent.trigger("TOOLBAR_BUTTON_TOGGLE",
+  "PANEL_VIRTUAL_CREW", false)`, as FS2Crew does); it is reopened from the toolbar.
+- `{ source: "virtualcrew", type: "inputFocus", focused: true|false }`: while an input of the page has focus, the panel
+  triggers `FOCUS_INPUT_FIELD` / `UNFOCUS_INPUT_FIELD` so keystrokes do not reach the sim bindings.
 
 ## Layout
 

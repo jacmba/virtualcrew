@@ -150,6 +150,8 @@ The phrases are listed in `voices/phrases.json` (single source of the texts) and
 | `SimulatorPort` – connection, aircraft identity, variable subscriptions, snapshot, cockpit actions | SimConnect | Fake simulator (manual panel) |
 | `VoicePort` – play a phrase with a voice, phrase duration | Qt Multimedia (WAV) | same, or silent |
 | `SettingsRepository` | JSON file in `%APPDATA%/VirtualCrew` | in memory or same |
+| `ButtonInputPort` – `bind(primary, secondary)` and `takeRequests()` for the buttons of kind Keyboard and Joystick | Win32 global hotkeys + WinMM joystick polling | same |
+| `ControllerCapture` – `start/stop/takePressed()`: the controller button pressed by the user (settings UI) | WinMM | same |
 | `Clock` | steady clock | steady clock, accelerable |
 
 **Aircraft registry**: `AircraftModule` (factory: `matches(identity)`, `variables()`, `createSop()`, `controls()`),
@@ -172,8 +174,13 @@ state.
   events of the loaded aircraft (to build the controls of a module).
 * **Audio**: Qt Multimedia `QSoundEffect`/`QMediaPlayer` with the WAVs of `voices/<voice>/vcrew_<voice>_<phrase>.wav`,
   duration read from the WAV header.
-* **Inputs**: buttons bound to a simulator event (SimConnect client event mapped to a joystick button in the MSFS
-  controls), a keyboard shortcut or a joystick button (later), the UI and the web panel.
+* **Inputs** (`infrastructure/input`, `vc_infra_input`): `WindowsButtonInput` implements `ButtonInputPort`. Keyboard:
+  global hotkeys (`RegisterHotKey` on the GUI thread, `WM_HOTKEY` caught by a `QAbstractNativeEventFilter`; the value is
+  a portable `QKeySequence`, e.g. "Ctrl+Shift+F1"). Joystick: WinMM `joyGetPosEx` polled every 30 ms, value
+  `"<product name>/<button>"` (button 1-based, `"<index>/<button>"` as fallback), a rising edge is a press.
+  `JoystickCapture` implements `ControllerCapture`. The simulator buttons (SimConnect client event mapped to a joystick
+  button in the MSFS controls, or a local variable) stay in the SimConnect adapter; the UI and the web panel are the
+  other sources.
 * **Web panel**: `QHttpServer` + WebSocket serving a compact panel for the toolbar iframe (Coherent GT: conservative
   HTML/CSS/JS).
 * **Settings**: JSON.
@@ -182,7 +189,8 @@ state.
 
 Qt Widgets. Main view: aircraft and connection, phase, next action, primary and secondary buttons, checklist being read,
 crew log, briefings. A gear button opens the settings view (voices, user seat, buttons, SSR policy, volume, test of the
-cockpit actions). Tray icon: show, hide, quit. Closing the window hides it.
+cockpit actions). The keyboard and controller buttons are bound by clicking a field (`BindingCaptureButton`) that
+listens to the next key combination or controller button. Tray icon: show, hide, quit. Closing the window hides it.
 
 ## Toolbar package
 

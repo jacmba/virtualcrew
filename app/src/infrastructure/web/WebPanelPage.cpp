@@ -6,7 +6,7 @@ namespace {
 
 // Each literal stays below the 16 KB limit of MSVC string literals. ES5 and old flexbox: Coherent GT is an old WebKit.
 constexpr const char* kStyle = R"HTML(<!DOCTYPE html>
-<html><head><meta charset="utf-8"><title>Virtual Crew</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Virtual Crew</title>
 <style>
 html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-family:Arial,Helvetica,sans-serif;font-size:14px}
 .view{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%;padding:8px;box-sizing:border-box}
@@ -18,16 +18,26 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #dot.on{background:#2ecc71}
 #dot.wait{background:#f1c40f}
 #aircraft{font-size:12px;color:#8fa3b8;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-align:right;margin-left:8px}
-#min{width:22px;height:22px;line-height:20px;margin-left:8px;border:1px solid #2a3b4d;border-radius:4px;text-align:center;cursor:pointer;color:#8fa3b8;background:#1a232d;font-weight:bold}
+#min{position:relative;width:22px;height:22px;margin-left:8px;border:1px solid #2a3b4d;border-radius:4px;cursor:pointer;background:#1a232d;-webkit-flex:0 0 auto;flex:0 0 auto}
+#min:after{content:"";position:absolute;left:6px;right:6px;top:10px;height:2px;background:#8fa3b8}
 #min:active{background:#26323f}
+#win{position:relative;width:22px;height:22px;margin-left:6px;border:1px solid #2a3b4d;border-radius:4px;cursor:pointer;background:#1a232d;-webkit-flex:0 0 auto;flex:0 0 auto}
+#win:after{content:"";position:absolute;left:5px;right:5px;top:6px;bottom:5px;border:1px solid #8fa3b8;border-top-width:3px}
+#win:active{background:#26323f}
 #phase{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#4fc3f7;margin-bottom:6px}
 .btn{display:block;width:100%;box-sizing:border-box;border:1px solid #2a3b4d;border-radius:4px;color:#fff;cursor:pointer;text-align:center;font-family:inherit}
-#primary{background:#1565c0;border-color:#42a5f5;padding:14px 8px;min-height:88px;-webkit-flex:1 1 auto;flex:1 1 auto}
+#main.wide{-webkit-flex-direction:row;flex-direction:row}
+#side{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-flex:1 1 auto;flex:1 1 auto;min-width:0;min-height:0}
+#buttons{display:-webkit-flex;display:flex;-webkit-flex:0 0 auto;flex:0 0 auto;-webkit-justify-content:center;justify-content:center;margin-top:6px}
+#main.wide #buttons{-webkit-flex-direction:column;flex-direction:column;margin:0 8px 0 0}
+#buttons .btn{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-justify-content:center;justify-content:center;-webkit-flex:0 0 auto;flex:0 0 auto;overflow:hidden;padding:6px;width:120px;height:120px}
+#primary{background:#1565c0;border-color:#42a5f5;margin-right:6px}
+#main.wide #primary{margin:0 0 6px 0}
 #primary:active{background:#0d47a1}
 #primary .cap{font-size:11px;letter-spacing:2px;color:#bbdefb}
-#primary .act{font-size:22px;font-weight:bold;margin-top:6px}
+#primary .act{font-size:16px;font-weight:bold;margin-top:6px}
 #primary .hint{font-size:12px;color:#bbdefb;margin-top:6px}
-#secondary{background:#26323f;padding:10px 8px;margin-top:6px;font-size:15px}
+#secondary{background:#26323f;font-size:15px}
 #secondary:active{background:#1b242e}
 #brief{background:#2e7d32;border-color:#66bb6a;padding:10px 8px;margin-bottom:6px;font-size:15px;font-weight:bold}
 #brief:active{background:#1b5e20}
@@ -42,7 +52,7 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #info .lbl{font-size:11px;color:#8fa3b8}
 #item{font-size:16px;color:#ffd54f}
 #item.disc{color:#ff7043}
-#log{background:#0d1319;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:4px 6px;height:84px;overflow:hidden;font-size:11px;color:#9fb2c5}
+#log{background:#0d1319;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:4px 6px;min-height:84px;-webkit-flex:1 1 auto;flex:1 1 auto;overflow:hidden;font-size:11px;color:#9fb2c5}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log .speech{color:#a5d6a7}
 .foot{margin-top:6px}
@@ -52,8 +62,9 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #bfields{-webkit-flex:1 1 auto;flex:1 1 auto;overflow-y:auto;margin-top:8px;min-height:0}
 .field{margin-bottom:8px}
 .field label{display:block;font-size:11px;letter-spacing:1px;color:#8fa3b8;text-transform:uppercase;margin-bottom:2px}
-.field input{display:block;width:100%;box-sizing:border-box;background:#111922;border:1px solid #2a3b4d;border-radius:4px;color:#fff;font-size:16px;padding:6px 8px;font-family:inherit}
-.field input:focus{border-color:#42a5f5;outline:none}
+.field input,.field select{display:block;width:100%;box-sizing:border-box;background:#111922;border:1px solid #2a3b4d;border-radius:4px;color:#fff;font-size:16px;padding:6px 8px;font-family:inherit}
+.field input.txt{text-transform:uppercase}
+.field input:focus,.field select:focus{border-color:#42a5f5;outline:none}
 #bnote{color:#8fa3b8;font-size:13px;padding:8px 0}
 #bperform{background:#2e7d32;border-color:#66bb6a;padding:12px 8px;font-size:16px;font-weight:bold;margin-top:6px}
 #bperform:active{background:#1b5e20}
@@ -63,15 +74,16 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 
 constexpr const char* kBody = R"HTML(<body>
 <div id="main" class="view">
-<div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="min" class="hidden" title="Minimize">&ndash;</div></div>
+<div id="buttons"><div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div><div id="secondary" class="btn">SECONDARY</div></div>
+<div id="side">
+<div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="win" title="Show the Virtual Crew window"></div><div id="min" class="hidden" title="Minimize"></div></div>
 <div id="phase">&nbsp;</div>
 <div id="brief" class="btn hidden">Briefing</div>
 <div id="pre"><div class="row"><div class="lbl">PREFLIGHT</div><div class="time" id="pretime">00:00</div></div><div id="bar"><div id="barfill"></div></div><div id="accel" class="btn">Accelerate &times;30</div></div>
-<div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div>
-<div id="secondary" class="btn">SECONDARY</div>
 <div id="info"><div class="lbl" id="infolbl">Checklist</div><div id="item">&nbsp;</div></div>
 <div id="log"></div>
 <div class="foot row"><div id="start" class="btn">Start flight</div><div id="reset" class="btn">Reset</div></div>
+</div>
 </div>
 <div id="briefing" class="view hidden">
 <div class="row"><div id="btitle" class="grow">Briefing</div></div>
@@ -166,7 +178,7 @@ constexpr const char* kScript = R"HTML(<script>
     el('item').textContent = info === '' ? ' ' : info;
     var log = el('log');
     while (log.firstChild) { log.removeChild(log.firstChild); }
-    var from = s.log.length > 6 ? s.log.length - 6 : 0;
+    var from = s.log.length > 12 ? s.log.length - 12 : 0;
     for (var i = from; i < s.log.length; i++) {
       var d = document.createElement('div');
       d.className = s.log[i].kind;
@@ -179,6 +191,35 @@ constexpr const char* kScript = R"HTML(<script>
     if (busy || briefingKind !== '') { return; }
     busy = true;
     request('GET', '/api/status', null, function (data) { busy = false; if (briefingKind === '') { render(data); } });
+  }
+
+  // Replaces the value of an input keeping the caret where it was
+  function setFiltered(input, value) {
+    if (value === input.value) { return; }
+    var pos = input.selectionStart;
+    var removed = input.value.length - value.length;
+    input.value = value;
+    try {
+      if (typeof pos === 'number') {
+        var at = Math.max(0, pos - Math.max(0, removed));
+        input.setSelectionRange(at, at);
+      }
+    } catch (e) { }
+  }
+
+  function filterNumber() {
+    var text = this.value;
+    var negative = this.getAttribute('data-neg') === '1';
+    var out = '';
+    for (var i = 0; i < text.length; i++) {
+      var ch = text.charAt(i);
+      if ((ch >= '0' && ch <= '9') || (negative && ch === '-' && out === '' && i === 0)) { out += ch; }
+    }
+    setFiltered(this, out);
+  }
+
+  function upperCase() {
+    setFiltered(this, this.value.toUpperCase());
   }
 
   // Briefing mode: the form replaces the main view until it is performed or cancelled
@@ -202,13 +243,33 @@ constexpr const char* kScript = R"HTML(<script>
         wrap.className = 'field';
         var label = document.createElement('label');
         label.textContent = f.label;
-        var input = document.createElement('input');
-        input.type = 'text';
-        input.value = f.value;
+        var input;
+        if (f.type === 'choice') {
+          input = document.createElement('select');
+          for (var c = 0; f.choices && c < f.choices.length; c++) {
+            var option = document.createElement('option');
+            option.value = f.choices[c];
+            option.textContent = f.choices[c];
+            input.appendChild(option);
+          }
+          input.value = f.value;
+        } else {
+          input = document.createElement('input');
+          input.type = 'text';
+          input.value = f.value;
+          if (f.type === 'number') {
+            input.setAttribute('inputmode', 'numeric');
+            input.setAttribute('data-neg', f.negative ? '1' : '0');
+            input.oninput = filterNumber;
+          } else {
+            input.className = 'txt';
+            input.oninput = upperCase;
+          }
+          input.onfocus = function () { notifyParent({ type: 'inputFocus', focused: true }); };
+          input.onblur = function () { notifyParent({ type: 'inputFocus', focused: false }); };
+          input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
+        }
         input.setAttribute('data-key', f.key);
-        input.onfocus = function () { notifyParent({ type: 'inputFocus', focused: true }); };
-        input.onblur = function () { notifyParent({ type: 'inputFocus', focused: false }); };
-        input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
         wrap.appendChild(label);
         wrap.appendChild(input);
         box.appendChild(wrap);
@@ -230,9 +291,12 @@ constexpr const char* kScript = R"HTML(<script>
   function performBriefing() {
     if (briefingKind === '') { return; }
     var values = {};
-    var inputs = el('bfields').getElementsByTagName('input');
-    for (var i = 0; i < inputs.length; i++) {
-      values[inputs[i].getAttribute('data-key')] = inputs[i].value;
+    var tags = ['input', 'select'];
+    for (var t = 0; t < tags.length; t++) {
+      var inputs = el('bfields').getElementsByTagName(tags[t]);
+      for (var i = 0; i < inputs.length; i++) {
+        values[inputs[i].getAttribute('data-key')] = inputs[i].value;
+      }
     }
     request('POST', '/api/briefing/' + briefingKind, JSON.stringify(values), function () { closeBriefing(); });
   }
@@ -248,8 +312,26 @@ constexpr const char* kScript = R"HTML(<script>
   el('brief').onclick = function () { openBriefing(el('brief').getAttribute('data-kind')); };
   el('bperform').onclick = performBriefing;
   el('bcancel').onclick = closeBriefing;
-  show('min', embedded);
+  // the toolbar panel of MSFS can be closed from the page; the EFB app (?host=efb) cannot
+  show('min', embedded && !/[?&]host=efb/.test(window.location.search));
   el('min').onclick = function () { notifyParent({ type: 'minimize' }); };
+  bind('win', '/api/show-window');
+
+  // Responsive layout: the square buttons (fixed size) side by side above the information (portrait) or stacked on the
+  // left of it (landscape)
+  function layout() {
+    var w = window.innerWidth, h = window.innerHeight;
+    var wide = w > h * 1.1 && h >= 260;
+    var main = el('main'), buttons = el('buttons'), side = el('side');
+    main.className = wide ? 'view wide' : 'view';
+    if (wide) {
+      if (main.firstChild !== buttons) { main.insertBefore(buttons, side); }
+    } else if (buttons.parentNode !== side || buttons.nextSibling !== el('info')) {
+      side.insertBefore(buttons, el('info'));
+    }
+  }
+  window.addEventListener('resize', layout);
+  layout();
 
   poll();
   setInterval(poll, 500);

@@ -193,7 +193,7 @@ std::optional<CrewOutput> Crew::performBriefing(BriefingKind kind, const Briefin
     if (phase_ == FlightPhase::Idle) {
         return std::nullopt;
     }
-    briefings_[kind] = values;
+    briefings_[kind] = sop_->briefingVariables(kind, values);
     const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     CrewOutput output;
     output.speech = sop_->briefingSpeech(kind, values, context(now, aircraft, virtualSeat));

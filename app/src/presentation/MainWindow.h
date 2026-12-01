@@ -7,6 +7,7 @@
 
 #include "application/CrewCommands.h"
 #include "application/CrewSession.h"
+#include "application/ports/ControllerCapture.h"
 
 class QLabel;
 class QProgressBar;
@@ -25,7 +26,8 @@ class MainWindow final : public QMainWindow, public app::StatusObserver, public 
     Q_OBJECT
 public:
     MainWindow(app::CrewCommands& commands, app::CrewQueries& queries, QWidget* parent = nullptr,
-               QStringList availableVoices = {"male", "female"});
+               QStringList availableVoices = {"male", "female"},
+               app::ControllerCapture* controllers = nullptr);
     ~MainWindow() override;
 
     /** Diagnostic hook shown as a button in the settings (e.g. dump the input events); not shown if not set */
@@ -57,6 +59,7 @@ private:
     app::CrewCommands& commands_;
     app::CrewQueries& queries_;
     QStringList voices_;
+    app::ControllerCapture* controllers_ = nullptr;
     std::function<void()> dumpInputEvents_;
     bool quitting_ = false;
 

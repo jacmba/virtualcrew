@@ -1,10 +1,13 @@
 #include "presentation/BriefingDialog.h"
 
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QRegularExpression>
+#include <QRegularExpressionValidator>
 #include <QVBoxLayout>
 
 namespace vc::ui {
@@ -27,9 +30,31 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
         auto* form = new QFormLayout();
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         for (const auto& field : fields) {
-            auto* edit = new QLineEdit(QString::fromStdString(field.defaultValue), this);
+            const QString value = QString::fromStdString(field.defaultValue);
+            if (field.type == app::BriefingField::Type::Choice) {
+                auto* combo = new QComboBox(this);
+                for (const auto& choice : field.choices) {
+                    combo->addItem(QString::fromStdString(choice));
+                }
+                combo->setCurrentText(value);
+                form->addRow(QString::fromStdString(field.label), combo);
+                readers_[field.key] = [combo] { return combo->currentText(); };
+                continue;
+            }
+            auto* edit = new QLineEdit(value, this);
+            if (field.type == app::BriefingField::Type::Number) {
+                const QString pattern = field.allowNegative ? QStringLiteral("^-?\\d*$") : QStringLiteral("^\\d*$");
+                edit->setValidator(new QRegularExpressionValidator(QRegularExpression(pattern), edit));
+            } else {
+                edit->setText(value.toUpper());
+                connect(edit, &QLineEdit::textEdited, edit, [edit](const QString& text) {
+                    const int cursor = edit->cursorPosition();
+                    edit->setText(text.toUpper());
+                    edit->setCursorPosition(cursor);
+                });
+            }
             form->addRow(QString::fromStdString(field.label), edit);
-            editors_[field.key] = edit;
+            readers_[field.key] = [edit] { return edit->text(); };
         }
         layout->addLayout(form);
     }
@@ -45,8 +70,8 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
 
 void BriefingDialog::perform() {
     domain::BriefingValues values;
-    for (const auto& [key, edit] : editors_) {
-        values[key] = edit->text().trimmed().toStdString();
+    for (const auto& [key, read] : readers_) {
+        values[key] = read().trimmed().toStdString();
     }
     commands_.performBriefing(kind_, std::move(values));
     accept();

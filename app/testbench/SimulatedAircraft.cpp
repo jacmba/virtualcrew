@@ -117,7 +117,13 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
     using Kind = domain::CockpitAction::Kind;
     switch (action.kind) {
         case Kind::SetVariable: setValue(action.name, action.value); break;
-        case Kind::InputEvent: setValue("B:" + action.name, action.value); break;
+        case Kind::InputEvent:
+            setValue("B:" + action.name, action.value);
+            // the speedbrake lever of the Asobo 737 arms the spoilers at 30
+            if (action.name == "HANDLING_SPEED_BRAKES") {
+                setValue("A:SPOILERS ARMED", action.value == 30.0 ? 1.0 : 0.0);
+            }
+            break;
         case Kind::KeyEvent: applyKeyEvent(action); break;
     }
 }

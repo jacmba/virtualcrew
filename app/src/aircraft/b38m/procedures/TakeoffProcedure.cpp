@@ -105,8 +105,13 @@ domain::Procedure takeoffProcedure() {
         "takeoff",
         {},
         std::nullopt,
-        // the pilot monitoring switches the landing lights on if not done at the line-up
-        [](const VariableReader&) { return controls::landingLights(true); },
+        // the pilot monitoring switches the landing and runway turnoff lights on
+        [](const VariableReader&) {
+            auto actions = controls::landingLights(true);
+            const auto turnoff = controls::runwayTurnoffLights(true);
+            actions.insert(actions.end(), turnoff.begin(), turnoff.end());
+            return actions;
+        },
     });
     procedure.steps.emplace_back(CalloutStep{
         "thrustSet",

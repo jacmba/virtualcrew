@@ -40,15 +40,78 @@ inline constexpr std::string_view Engine2Reverser = "A:TURB ENG REVERSE NOZZLE P
 inline constexpr std::string_view ApuRpm = "A:APU PCT RPM";
 
 inline constexpr std::string_view BeaconLight = "A:LIGHT BEACON";
-inline constexpr std::string_view StrobeLight = "A:LIGHT STROBE";
-inline constexpr std::string_view LandingLight = "A:LIGHT LANDING";
-inline constexpr std::string_view TaxiLight = "A:LIGHT TAXI";
-inline constexpr std::string_view ProbeHeat = "A:PITOT HEAT";
+/*
+ * Switches of the Asobo 737 driven by input events. The ON/OFF switches are inverted: 0 ON, 1 OFF (see
+ * state::switchesOn); the selectors take the positions of the namespaces below.
+ */
+inline constexpr std::string_view TaxiLight = "B:LIGHTING_TAXI_LIGHT_GEAR";
+inline constexpr std::string_view WingLight = "B:LIGHTING_WING_LIGHT";
+inline constexpr std::string_view WheelWellLight = "B:LIGHTING_TAXI_LIGHT_WHEEL_WELL";
+inline constexpr std::string_view ProbeHeatA = "B:PROBE_HEAT_A";
+inline constexpr std::string_view ProbeHeatB = "B:PROBE_HEAT_B";
+inline constexpr std::string_view WindowHeatLeftSide = "B:WINDOW_HEAT_L_SIDE";
+inline constexpr std::string_view WindowHeatLeftForward = "B:WINDOW_HEAT_L_FWD";
+inline constexpr std::string_view WindowHeatRightForward = "B:WINDOW_HEAT_R_FWD";
+inline constexpr std::string_view WindowHeatRightSide = "B:WINDOW_HEAT_R_SIDE";
+inline constexpr std::string_view HydEngine1Pump = "B:HYD_ENG_1_PUMP";
+inline constexpr std::string_view HydElectric1Pump = "B:HYD_ELEC_1_PUMP";
+inline constexpr std::string_view HydElectric2Pump = "B:HYD_ELEC_2_PUMP";
+inline constexpr std::string_view HydEngine2Pump = "B:HYD_ENG_2_PUMP";
+inline constexpr std::string_view Battery = "B:ELECTRICAL_BATTERY";
+/** Guard of the battery switch: 0 closed, 1 open */
+inline constexpr std::string_view BatteryCover = "B:COMMON_ELECTRICAL_BATTERY_COVER";
+/** Ground power switch, see groundPower:: (spring-loaded to neutral) */
+inline constexpr std::string_view GroundPower = "B:ELECTRICAL_EXTERNAL_POWER";
+inline constexpr std::string_view CabinUtility = "B:ELECTRICAL_CAB_UTIL";
+inline constexpr std::string_view IfePassengerSeats = "B:ELECTRICAL_IFE_PASS";
+/** Engine start switches, see ignition:: */
+inline constexpr std::string_view EngineStartSwitch1 = "B:ENGINE_IGNITION_1";
+inline constexpr std::string_view EngineStartSwitch2 = "B:ENGINE_IGNITION_2";
+inline constexpr std::string_view WingAntiIce = "B:ANTI_ICE_WING";
+inline constexpr std::string_view EngineAntiIce1 = "B:ANTI_ICE_ENG_1";
+inline constexpr std::string_view EngineAntiIce2 = "B:ANTI_ICE_ENG_2";
+/*
+ * Test switches of the preflight, see test::. The push buttons are 0 (neutral) and 1 (pushed); the three-position test
+ * switches return to their neutral position.
+ */
+inline constexpr std::string_view MachAirspeedTest1 = "B:AFT_OVHD_MACH_AIRSPEED_TEST_1";
+inline constexpr std::string_view MachAirspeedTest2 = "B:AFT_OVHD_MACH_AIRSPEED_TEST_2";
+inline constexpr std::string_view StallWarningTest1 = "B:AFT_OVHD_STALL_WARNING_1";
+inline constexpr std::string_view StallWarningTest2 = "B:AFT_OVHD_STALL_WARNING_2";
+inline constexpr std::string_view WindowHeatTest = "B:WINDOW_HEAT_OVHT_TEST";
+inline constexpr std::string_view TatTest = "B:PROBE_HEAT_TAT_TEST";
+inline constexpr std::string_view VoiceRecorderTest = "B:VOICE_TEST";
+inline constexpr std::string_view DuctOverheatTest = "B:PNEUMATICS_OVHT_PRESS_TEST";
+inline constexpr std::string_view MasterLights = "B:ANNUNCIATION_MASTER_LIGHTS";
+inline constexpr std::string_view FireDetectionTest = "B:FIRE_CONTROL_OVHT_DET_TEST";
+inline constexpr std::string_view ExtinguisherTest = "B:FIRE_CONTROL_EXT_TEST";
+inline constexpr std::string_view CargoFireTest = "B:CARGO_FIRE_TEST";
+/** IRS mode selectors, see irs:: */
+inline constexpr std::string_view IrsLeft = "B:AFT_OVHD_L_IRS";
+inline constexpr std::string_view IrsRight = "B:AFT_OVHD_R_IRS";
+/** Pressurization: cruise altitude and landing elevation, in feet (integers) */
+inline constexpr std::string_view FlightAltitude = "B:PNEUMATICS_FLT_ALT";
+inline constexpr std::string_view LandingAltitude = "B:PNEUMATICS_LAND_ALT";
+/** Transponder panel, see xpdr:: */
+inline constexpr std::string_view XpdrMode = "B:XPDR_PANEL_XPDR_MODE";
+inline constexpr std::string_view TcasOrientation = "B:XPDR_PANEL_ORIENTATION";
+inline constexpr std::string_view XpdrOperatingMode = "B:XPDR_PANEL_XPDR_OPERATING_MODE";
+/** Speedbrake lever, see speedbrake:: (the armed state is read from SpeedbrakeArmed) */
+inline constexpr std::string_view SpeedbrakeLever = "B:HANDLING_SPEED_BRAKES";
+/** Position light switch (nav and strobe), input event, see positionLight:: */
+inline constexpr std::string_view PositionLight = "B:LIGHTING_POSITION_LIGHT";
+/** Fixed landing light switches, input events: 0 ON, 1 OFF */
+inline constexpr std::string_view LandingLightLeft = "B:LIGHTING_LANDING_LIGHT_FIXED_L";
+inline constexpr std::string_view LandingLightRight = "B:LIGHTING_LANDING_LIGHT_FIXED_R";
+/** APU switch, input event, see apu:: */
+inline constexpr std::string_view ApuSwitch = "B:ENGINE_APU";
+/** Runway turnoff light switches, input events: 0 ON, 1 OFF */
+inline constexpr std::string_view RunwayTurnoffLeft = "B:LIGHTING_RUNWAY_TURNOFF_LIGHT_L";
+inline constexpr std::string_view RunwayTurnoffRight = "B:LIGHTING_RUNWAY_TURNOFF_LIGHT_R";
+/** Autobrake selector, input event: 0 RTO, 1 OFF, 2 to 4 (1 to 3), 5 MAX, see autobrake:: */
+inline constexpr std::string_view Autobrake = "B:FWD_PDSTL_AUTOBRAKE";
 inline constexpr std::string_view SeatBelts = "A:CABIN SEATBELTS ALERT SWITCH";
-/** 0 off, 1 standby, 2 test, 3 on, 4 alt */
-inline constexpr std::string_view Transponder = "A:TRANSPONDER STATE:1";
 inline constexpr std::string_view FuelQuantity = "A:FUEL TOTAL QUANTITY WEIGHT";
-inline constexpr std::string_view EngineAntiIce = "A:ENG ANTI ICE:1";
 /** Altimeter setting of the captain, in hectopascals */
 inline constexpr std::string_view Qnh = "A:KOHLSMAN SETTING MB:1";
 
@@ -93,12 +156,149 @@ int degreesOf(int index);
 
 }  // namespace flaps
 
+/** Positions of the position light switch (input event LIGHTING_POSITION_LIGHT) */
+namespace positionLight {
+
+inline constexpr int Steady = 0;
+inline constexpr int Off = 1;
+inline constexpr int StrobeAndSteady = 2;
+
+}  // namespace positionLight
+
+/** Positions of the test switches */
+namespace test {
+
+/** Push buttons */
+inline constexpr int Released = 0;
+inline constexpr int Pushed = 1;
+/** WINDOW_HEAT_OVHT_TEST */
+inline constexpr int WindowPowerTest = 0;
+inline constexpr int WindowNeutral = 1;
+inline constexpr int WindowOverheat = 2;
+/** ANNUNCIATION_MASTER_LIGHTS */
+inline constexpr int LightsDim = 0;
+inline constexpr int LightsBright = 1;
+inline constexpr int LightsTest = 2;
+/** FIRE_CONTROL_OVHT_DET_TEST */
+inline constexpr int FireFaultInop = 0;
+inline constexpr int FireNeutral = 1;
+inline constexpr int FireOverheatFire = 2;
+/** FIRE_CONTROL_EXT_TEST */
+inline constexpr int ExtinguisherEngine1 = 0;
+inline constexpr int ExtinguisherNeutral = 1;
+inline constexpr int ExtinguisherEngine2 = 2;
+/** Time a test switch is held, when the SOP does not say otherwise */
+inline constexpr int HoldMs = 3000;
+
+}  // namespace test
+
+/** Positions of the ground power switch */
+namespace groundPower {
+
+inline constexpr int On = 0;
+inline constexpr int Neutral = 1;
+inline constexpr int Off = 2;
+
+}  // namespace groundPower
+
+/** Positions of the guard of the battery switch */
+namespace cover {
+
+inline constexpr int Closed = 0;
+inline constexpr int Open = 1;
+
+}  // namespace cover
+
+/** Positions of the engine start switches */
+namespace ignition {
+
+inline constexpr int Ground = 0;
+inline constexpr int Off = 1;
+inline constexpr int Continuous = 2;
+inline constexpr int Flight = 3;
+
+}  // namespace ignition
+
+/** Anti-ice after start as briefed (briefed::AntiIce) */
+namespace antiIce {
+
+inline constexpr int Off = 0;
+inline constexpr int Engine = 1;
+inline constexpr int EngineAndWing = 2;
+
+}  // namespace antiIce
+
+/** Positions of the IRS mode selectors */
+namespace irs {
+
+inline constexpr int Off = 0;
+inline constexpr int Align = 1;
+inline constexpr int Nav = 2;
+inline constexpr int Att = 3;
+
+}  // namespace irs
+
+/** Positions of the transponder panel */
+namespace xpdr {
+
+/** XPDR_PANEL_XPDR_MODE */
+inline constexpr int Standby = 0;
+inline constexpr int On = 1;
+inline constexpr int Auto = 2;
+/** XPDR_PANEL_ORIENTATION (TCAS display) */
+inline constexpr int Below = 0;
+inline constexpr int Normal = 1;
+inline constexpr int Above = 2;
+/** XPDR_PANEL_XPDR_OPERATING_MODE */
+inline constexpr int AltOff = 0;
+inline constexpr int Xpndr = 1;
+inline constexpr int TaOnly = 2;
+inline constexpr int TaRa = 3;
+
+}  // namespace xpdr
+
+/** Positions of the speedbrake lever (HANDLING_SPEED_BRAKES) */
+namespace speedbrake {
+
+inline constexpr int Down = 0;
+inline constexpr int Armed = 30;
+
+}  // namespace speedbrake
+
+/** Positions of the APU switch (input event ENGINE_APU) */
+namespace apu {
+
+inline constexpr int On = 0;
+inline constexpr int Start = 1;
+inline constexpr int Off = 2;
+
+}  // namespace apu
+
+/** Positions of the autobrake selector (input event FWD_PDSTL_AUTOBRAKE) */
+namespace autobrake {
+
+inline constexpr int Rto = 0;
+inline constexpr int Off = 1;
+inline constexpr int One = 2;
+inline constexpr int Two = 3;
+inline constexpr int Three = 4;
+inline constexpr int Max = 5;
+/** Briefed value of the landing autobrake for MAX (see B38mSop::briefingVariables) */
+inline constexpr double BriefedMax = 4.0;
+
+}  // namespace autobrake
+
 /** Briefing fields read by the SOP (numeric values), see B38mBriefing */
 namespace briefed {
 
 inline constexpr const char* TakeoffFlaps = "flaps";
 inline constexpr const char* LandingFlaps = "flaps";
 inline constexpr const char* Autobrake = "autobrake";
+/** Takeoff briefing: cruise altitude and landing elevation for the pressurization panel, in feet */
+inline constexpr const char* CruiseAltitude = "cruiseAltitude";
+inline constexpr const char* LandingElevation = "landingElevation";
+/** Takeoff briefing: anti-ice after start, OFF, ENG or ENG+WING (read as antiIce::) */
+inline constexpr const char* AntiIce = "antiIce";
 
 }  // namespace briefed
 

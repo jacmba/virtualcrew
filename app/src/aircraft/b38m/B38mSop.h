@@ -33,6 +33,8 @@ public:
 
     [[nodiscard]] domain::PrimaryAction primaryAction(const domain::SopContext& context) const override;
     [[nodiscard]] std::optional<std::string> activeOrderProcedure(const domain::SopContext& context) const override;
+    [[nodiscard]] domain::BriefingValues briefingVariables(domain::BriefingKind kind,
+                                                           domain::BriefingValues values) const override;
     [[nodiscard]] domain::Utterances briefingSpeech(domain::BriefingKind kind, const domain::BriefingValues& values,
                                                     const domain::SopContext& context) const override;
 
