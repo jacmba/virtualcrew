@@ -1,0 +1,89 @@
+#pragma once
+
+#include <QMainWindow>
+#include <QStringList>
+#include <functional>
+#include <optional>
+
+#include "application/CrewCommands.h"
+#include "application/CrewSession.h"
+
+class QLabel;
+class QListWidget;
+class QPushButton;
+class QToolButton;
+class QWidget;
+
+namespace vc::ui {
+
+/**
+ * Main window: connection and aircraft, phase, primary/secondary buttons, checklist, flight buttons and crew log.
+ * Registers itself as status observer; closing it only hides it (the app lives in the tray) until quit() is called.
+ */
+class MainWindow final : public QMainWindow, public app::StatusObserver, public app::WindowRequestObserver {
+    Q_OBJECT
+public:
+    MainWindow(app::CrewCommands& commands, app::CrewQueries& queries, QWidget* parent = nullptr,
+               QStringList availableVoices = {"male", "female"});
+    ~MainWindow() override;
+
+    /** Diagnostic hook shown as a button in the settings (e.g. dump the input events); not shown if not set */
+    void setDumpInputEventsHandler(std::function<void()> handler) { dumpInputEvents_ = std::move(handler); }
+
+    // app::StatusObserver
+    void statusChanged(const app::CrewStatusView& status) override;
+    // app::WindowRequestObserver
+    void showWindowRequested() override;
+
+public slots:
+    /** Really quits: lets the window close and ends the application */
+    void quit();
+
+protected:
+    void closeEvent(QCloseEvent* event) override;
+
+private:
+    void buildUi();
+    QWidget* buildHeader();
+    QWidget* buildChecklistCard();
+    void openSettings();
+    void openBriefing(domain::BriefingKind kind);
+    void confirmReset();
+    void updateLog(const app::CrewStatusView& status);
+
+    app::CrewCommands& commands_;
+    app::CrewQueries& queries_;
+    QStringList voices_;
+    std::function<void()> dumpInputEvents_;
+    bool quitting_ = false;
+
+    // Header
+    QLabel* connectionDot_ = nullptr;
+    QLabel* connectionText_ = nullptr;
+    QLabel* aircraftTitle_ = nullptr;
+    QLabel* moduleText_ = nullptr;
+    // Phase and crew buttons
+    QLabel* phase_ = nullptr;
+    QPushButton* primary_ = nullptr;
+    QLabel* primaryText_ = nullptr;
+    QPushButton* secondary_ = nullptr;
+    // Checklist card
+    QLabel* checklistName_ = nullptr;
+    QLabel* checklistItem_ = nullptr;
+    QLabel* checklistStep_ = nullptr;
+    QLabel* doneChecklists_ = nullptr;
+    QLabel* flowItem_ = nullptr;
+    QLabel* runningCheck_ = nullptr;
+    // Flight buttons
+    QPushButton* startFlight_ = nullptr;
+    QPushButton* takeoffBriefing_ = nullptr;
+    QPushButton* approachBriefing_ = nullptr;
+    QPushButton* resetFlight_ = nullptr;
+    // Log
+    QListWidget* log_ = nullptr;
+    /** Last entry appended to the list, to append only the new ones */
+    std::optional<app::LogEntry> lastLogged_;
+    std::optional<domain::TimeMs> logOrigin_;
+};
+
+}  // namespace vc::ui

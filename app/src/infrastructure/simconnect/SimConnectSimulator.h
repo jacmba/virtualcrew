@@ -1,0 +1,125 @@
+#pragma once
+
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include <QElapsedTimer>
+#include <QString>
+#include <QStringList>
+
+#include "InputEventRegistry.h"
+#include "application/ports/SimulatorPort.h"
+
+namespace vc::infra {
+
+/**
+ * SimulatorPort on top of SimConnect (MSFS 2024 SDK). Everything runs on the thread which calls poll(): there is no
+ * window handle and no thread, the messages are pulled with SimConnect_GetNextDispatch.
+ */
+class SimConnectSimulator final : public app::SimulatorPort {
+public:
+    SimConnectSimulator();
+    ~SimConnectSimulator() override;
+    SimConnectSimulator(const SimConnectSimulator&) = delete;
+    SimConnectSimulator& operator=(const SimConnectSimulator&) = delete;
+
+    // --- app::SimulatorPort ---
+    void poll() override;
+    [[nodiscard]] app::ConnectionState connectionState() const override { return state_; }
+    [[nodiscard]] std::optional<app::AircraftIdentity> aircraft() const override;
+    [[nodiscard]] bool simulationRunning() const override;
+    void subscribe(const std::vector<app::VariableSpec>& variables) override;
+    [[nodiscard]] const domain::VariableReader& variables() const override { return values_; }
+    void execute(const domain::CockpitActions& actions) override;
+    void bindButtons(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override;
+    std::vector<app::SimulatorRequest> takeRequests() override;
+
+    // --- Diagnostics ---
+    /** Writes the input events of the loaded aircraft (name, hash, type, value) sorted by name; false if none known */
+    bool dumpInputEvents(const QString& filePath) const;
+    [[nodiscard]] QStringList inputEventNames() const { return inputEvents_.names(); }
+
+private:
+    /** A crew button (primary or secondary) bound to a local variable */
+    struct VariableButton {
+        std::string variable;  // "L:NAME", empty if not bound
+        app::SimulatorRequest request = app::SimulatorRequest::PrimaryButton;
+        unsigned defineId = 0;
+        unsigned requestId = 0;
+    };
+
+    // Connection
+    void tryConnect();
+    void setupConnection();
+    void closeConnection();
+    void dispatchAll();
+    void dispatch(const void* message);
+
+    // Message handlers (the message is a SIMCONNECT_RECV*, kept opaque to keep SimConnect.h out of this header)
+    void onException(const void* message);
+    void onEvent(const void* message);
+    void onSystemState(const void* message);
+    void onSimObjectData(const void* message);
+    void onEnumerateInputEvents(const void* message);
+    void onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value);
+
+    // State
+    void setInFlight(bool inFlight);
+    void onAircraftLoaded();
+    void updateIdentity(const app::AircraftIdentity& identity);
+
+    // Requests to the simulator
+    void applyVariableSubscription();
+    void applyInputEventSubscriptions();
+    void enumerateInputEvents();
+    void applyBindings();
+    void bindVariableButton(VariableButton& button, const app::ButtonBinding& binding);
+    void resetInputEventValues();
+    unsigned clientEventId(const std::string& name);
+    void executeAction(const domain::CockpitAction& action);
+
+    void* handle_ = nullptr;
+    app::ConnectionState state_ = app::ConnectionState::Disconnected;
+    QElapsedTimer retryTimer_;
+    bool loggedOpenFailure_ = false;
+
+    // Flight
+    bool inFlight_ = false;
+    bool paused_ = false;
+    std::optional<app::AircraftIdentity> identity_;
+
+    // Subscriptions
+    std::vector<app::VariableSpec> specs_;
+    std::vector<std::string> dataNames_;  // names of the specs in the current data definition, in order
+    std::vector<std::string> inputNames_; // "B:" specs, without the prefix
+    unsigned varsDefineId_ = 0;            // alternates between two ids so stale messages are recognised
+    domain::VariableSnapshot values_;
+
+    // Input events
+    InputEventRegistry inputEvents_;
+    QElapsedTimer enumerateTimer_;
+    std::set<std::uint64_t> subscribedInputs_;
+    std::unordered_map<unsigned, std::uint64_t> pendingGets_;  // GetInputEvent request id -> hash
+    unsigned nextGetRequest_ = 0;
+
+    // Actions
+    std::unordered_map<std::string, unsigned> clientEvents_;  // event name -> client event id (this connection)
+    std::unordered_map<std::string, unsigned> setDefines_;    // "L:"/"A:" variable -> definition id for writing
+    unsigned nextClientEvent_ = 0;
+    unsigned nextSetDefine_ = 0;
+
+    // Buttons
+    app::ButtonBinding primaryBinding_;
+    app::ButtonBinding secondaryBinding_;
+    std::unordered_map<unsigned, app::SimulatorRequest> eventRequests_;  // client event id -> request
+    std::vector<unsigned> groupEvents_;                                  // events currently in the notification group
+    VariableButton primaryVariable_;
+    VariableButton secondaryVariable_;
+    std::vector<app::SimulatorRequest> requests_;
+};
+
+}  // namespace vc::infra

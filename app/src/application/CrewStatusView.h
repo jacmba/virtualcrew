@@ -1,0 +1,60 @@
+#pragma once
+
+#include <deque>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "application/ports/SimulatorPort.h"
+#include "domain/ChecklistRunner.h"
+#include "domain/FlightPhase.h"
+
+namespace vc::app {
+
+/** An entry of the crew log */
+struct LogEntry {
+    domain::TimeMs time = 0;
+    enum class Kind { Event, Speech, Info } kind = Kind::Info;
+    std::string text;
+};
+
+/** Read model of the crew for the UIs (query side) */
+struct CrewStatusView {
+    ConnectionState connection = ConnectionState::Disconnected;
+    /** Title of the loaded aircraft, empty if none */
+    std::string aircraftTitle;
+    /** Id of the active aircraft module, empty if none */
+    std::string moduleId;
+    /** Display name of the active aircraft module, empty if the aircraft is not supported */
+    std::string moduleName;
+
+    domain::FlightPhase phase = domain::FlightPhase::Idle;
+    /** What the primary button does, e.g. "BEFORE START checklist", empty if nothing */
+    std::string nextAction;
+    /** What the primary button does while a checklist or a check is running */
+    std::string primaryHint;
+
+    std::string checklistName;
+    std::string checklistItem;
+    domain::ChecklistStep checklistStep = domain::ChecklistStep::None;
+    std::vector<std::string> doneChecklists;
+
+    std::string flowItem;
+    std::string runningCheck;
+
+    bool takeoffBriefingDone = false;
+    bool approachBriefingDone = false;
+
+    /** Last entries of the log, the most recent last */
+    std::deque<LogEntry> log;
+};
+
+/** Observes the read model */
+class StatusObserver {
+public:
+    virtual ~StatusObserver() = default;
+
+    virtual void statusChanged(const CrewStatusView& status) = 0;
+};
+
+}  // namespace vc::app

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8" />
+    <title>Virtual Crew</title>
+    <link rel="stylesheet" href="/SCSS/common.css" />
+    <link rel="stylesheet" href="VirtualCrewPanel.css" />
+
+    <script type="text/javascript" src="/JS/coherent.js"></script>
+    <script type="text/javascript" src="/JS/common.js"></script>
+    <script type="text/javascript" src="/JS/dataStorage.js"></script>
+    <script type="text/javascript" src="/JS/buttons.js"></script>
+    <script type="text/javascript" src="/JS/simvar.js"></script>
+    <script type="text/javascript" src="/JS/Services/ToolBarPanels.js"></script>
+    <script type="text/javascript" src="/Pages/VCockpit/Instruments/Shared/BaseInstrument.js"></script>
+    <link rel="import" href="/templates/NewPushButton/NewPushButton.html" />
+    <link rel="import" href="/templates/ingameUi/ingameUi.html" />
+    <link rel="import" href="/templates/ingameUiHeader/ingameUiHeader.html" />
+
+    <script type="text/javascript" src="VirtualCrewPanel.js"></script>
+</head>
+
+<body class="border-box">
+    <ingamepanel-virtualcrew>
+        <ingame-ui id="VirtualCrewPanel" panel-id="PANEL_VIRTUAL_CREW" title="Virtual Crew" class="ingameUiFrame panelInvisible" content-fit="false" min-width="30" min-height="40">
+            <div id="VcWrap">
+                <div id="VcBar">
+                    <new-push-button id="VcShowButton" title="Show Virtual Crew"></new-push-button>
+                </div>
+                <div id="VcMessage" class="vc-hidden">Virtual Crew is not running</div>
+                <iframe id="VcFrame" src=""></iframe>
+            </div>
+        </ingame-ui>
+    </ingamepanel-virtualcrew>
+</body>
+</html>

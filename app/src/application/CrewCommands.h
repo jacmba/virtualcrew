@@ -1,0 +1,50 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+#include "application/AircraftRegistry.h"
+#include "application/CrewStatusView.h"
+#include "application/Settings.h"
+#include "domain/Sop.h"
+
+namespace vc::app {
+
+/**
+ * Commands of the crew (write side). Driving adapters (UI, web panel, buttons, testbench) call them; they are queued
+ * and executed at the next tick with a consistent aircraft state. The outcome is visible in the read model.
+ */
+class CrewCommands {
+public:
+    virtual ~CrewCommands() = default;
+
+    virtual void pressPrimary() = 0;
+    virtual void pressSecondary() = 0;
+    /** Starts a flight with the cockpit preparation */
+    virtual void startFlight() = 0;
+    virtual void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) = 0;
+    virtual void resetFlight() = 0;
+    virtual void updateSettings(Settings settings) = 0;
+    /** Executes a test action of the active aircraft module */
+    virtual void runTestAction(const std::string& id) = 0;
+};
+
+/** Queries of the crew (read side) */
+class CrewQueries {
+public:
+    virtual ~CrewQueries() = default;
+
+    [[nodiscard]] virtual const CrewStatusView& status() const = 0;
+    [[nodiscard]] virtual const Settings& settings() const = 0;
+    /** Modules of the supported aircraft (for the options of the settings) */
+    [[nodiscard]] virtual const AircraftRegistry& aircraftModules() const = 0;
+    /** Test actions of the active module, empty if none */
+    [[nodiscard]] virtual std::vector<TestAction> testActions() const = 0;
+    /** Fields of the briefing with their default values, empty if no module is active */
+    [[nodiscard]] virtual std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const = 0;
+
+    virtual void addObserver(StatusObserver* observer) = 0;
+    virtual void removeObserver(StatusObserver* observer) = 0;
+};
+
+}  // namespace vc::app

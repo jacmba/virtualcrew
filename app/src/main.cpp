@@ -1,0 +1,110 @@
+// Composition root of virtualcrew.exe: wires the adapters to the session and the UI.
+
+#include <QApplication>
+#include <QCommandLineParser>
+#include <QDesktopServices>
+#include <QDir>
+#include <QFileInfo>
+#include <QLockFile>
+#include <QMessageBox>
+#include <QStandardPaths>
+#include <QTimer>
+#include <QUrl>
+
+#include "aircraft/b38m/B38mModule.h"
+#include "application/AircraftRegistry.h"
+#include "application/CrewSession.h"
+#include "infrastructure/audio/QtVoicePlayer.h"
+#include "infrastructure/clock/SteadyClock.h"
+#include "infrastructure/persistence/JsonSettingsRepository.h"
+#include "infrastructure/simconnect/SimConnectSimulator.h"
+#include "infrastructure/web/WebPanelServer.h"
+#include "presentation/MainWindow.h"
+#include "presentation/TrayIcon.h"
+
+namespace {
+
+constexpr int TICK_MS = 100;
+
+/** Voices: --voices, then <exe>/voices, then the development voice pack */
+QString voicesFolder(const QCommandLineParser& parser) {
+    if (parser.isSet("voices")) {
+        return parser.value("voices");
+    }
+    const QString bundled = QCoreApplication::applicationDirPath() + "/voices";
+    if (QFileInfo(bundled).isDir()) {
+        return bundled;
+    }
+    return QStringLiteral(VC_VOICES_DIR);
+}
+
+}  // namespace
+
+int main(int argc, char* argv[]) {
+    QApplication application(argc, argv);
+    QApplication::setOrganizationName("VirtualCrew");
+    QApplication::setApplicationName("VirtualCrew");
+    QApplication::setQuitOnLastWindowClosed(false);  // lives in the tray
+
+    QCommandLineParser parser;
+    parser.setApplicationDescription("Virtual crew for Microsoft Flight Simulator 2024");
+    parser.addHelpOption();
+    parser.addOption({"voices", "Folder of the voices (male/, female/).", "dir"});
+    parser.addOption({"minimized", "Start in the tray (used when started with the simulator)."});
+    parser.process(application);
+
+    // one instance: the simulator starts it, the user may start it too
+    QLockFile lock(QDir::temp().absoluteFilePath("virtualcrew.lock"));
+    if (!lock.tryLock(100)) {
+        return 0;
+    }
+
+    vc::infra::SteadyClock clock;
+    vc::infra::SimConnectSimulator simulator;
+    vc::infra::QtVoicePlayer voices(voicesFolder(parser));
+    vc::infra::JsonSettingsRepository settings(vc::infra::JsonSettingsRepository::defaultPath());
+
+    vc::app::AircraftRegistry registry;
+    registry.add(std::make_unique<vc::b38m::B38mModule>());
+
+    vc::app::CrewSession session(simulator, voices, settings, clock, registry);
+
+    vc::infra::WebPanelServer webPanel(session, session);
+    if (!webPanel.listen()) {
+        qWarning("The web panel of the toolbar could not listen on port %d", vc::infra::WebPanelServer::kDefaultPort);
+    }
+
+    QTimer ticker;
+    QObject::connect(&ticker, &QTimer::timeout, [&session] { session.tick(); });
+    ticker.start(TICK_MS);
+
+    int exitCode = 0;
+    {
+        // the UI unregisters from the session when destroyed: it must go before the session
+        vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices());
+        session.setWindowRequestObserver(&window);
+        window.setDumpInputEventsHandler([&simulator, &window] {
+            const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/VirtualCrew";
+            QDir().mkpath(folder);
+            const QString file = folder + "/input-events.txt";
+            if (simulator.dumpInputEvents(file)) {
+                QDesktopServices::openUrl(QUrl::fromLocalFile(file));
+            } else {
+                QMessageBox::information(&window, "Virtual Crew",
+                                         "No input events known yet: load the aircraft in a flight first.");
+            }
+        });
+
+        vc::ui::TrayIcon tray(window, session);
+        QObject::connect(&tray, &vc::ui::TrayIcon::quitRequested, &window, &vc::ui::MainWindow::quit);
+        tray.show();
+
+        if (!parser.isSet("minimized")) {
+            window.show();
+        }
+        exitCode = QApplication::exec();
+        ticker.stop();
+        session.setWindowRequestObserver(nullptr);
+    }
+    return exitCode;
+}

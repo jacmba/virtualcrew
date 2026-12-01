@@ -1,0 +1,151 @@
+#include "SimulatedAircraft.h"
+
+#include <algorithm>
+#include <cmath>
+#include <utility>
+
+namespace vc::testbench {
+
+namespace {
+
+constexpr const char* GEAR_HANDLE = "A:GEAR HANDLE POSITION";
+constexpr const char* FLAPS_INDEX = "A:FLAPS HANDLE INDEX";
+constexpr int FLAPS_POSITIONS = 8;
+constexpr double FLAPS_SET_MAX = 16383.0;
+
+QString describe(const domain::CockpitAction& action) {
+    using Kind = domain::CockpitAction::Kind;
+    const QString name = QString::fromStdString(action.name);
+    switch (action.kind) {
+        case Kind::SetVariable: return QStringLiteral("SET %1 = %2").arg(name).arg(action.value);
+        case Kind::InputEvent: return QStringLiteral("INPUT B:%1 = %2").arg(name).arg(action.value);
+        case Kind::KeyEvent: break;
+    }
+    QString text = QStringLiteral("KEY %1").arg(name);
+    if (action.value != 0.0 || action.value2 != 0.0) {
+        text += QStringLiteral(" (%1, %2)").arg(action.value).arg(action.value2);
+    }
+    return text;
+}
+
+}  // namespace
+
+SimulatedAircraft::SimulatedAircraft(QObject* parent) : QObject(parent) {}
+
+const std::vector<AircraftPreset>& SimulatedAircraft::presets() {
+    static const std::vector<AircraftPreset> list = {
+        {QStringLiteral("Boeing 737 MAX 8"), app::AircraftIdentity{"B38M", "Boeing 737 MAX 8", "Boeing 737 MAX 8"}},
+        {QStringLiteral("Airbus A320neo"), app::AircraftIdentity{"A20N", "Airbus A320neo", "Airbus A320neo"}},
+        {QStringLiteral("None (menus)"), std::nullopt},
+    };
+    return list;
+}
+
+void SimulatedAircraft::setConnectionState(app::ConnectionState state) {
+    if (connection_ != state) {
+        connection_ = state;
+        emit connectionChanged();
+    }
+}
+
+void SimulatedAircraft::setPreset(int index) {
+    if (index < 0 || index >= static_cast<int>(presets().size()) || index == presetIndex_) {
+        return;
+    }
+    presetIndex_ = index;
+    emit aircraftChanged();
+}
+
+void SimulatedAircraft::setSimulationRunning(bool running) {
+    if (running_ != running) {
+        running_ = running;
+        emit runningChanged();
+    }
+}
+
+void SimulatedAircraft::setValue(const std::string& name, double value) {
+    const double old = snapshot_.read(name);
+    if (!std::isnan(old) && old == value) {
+        return;
+    }
+    snapshot_.set(name, value);
+    emit valueChanged(QString::fromStdString(name), value);
+}
+
+void SimulatedAircraft::injectRequest(app::SimulatorRequest request) {
+    requests_.push_back(request);
+}
+
+std::optional<app::AircraftIdentity> SimulatedAircraft::aircraft() const {
+    if (connection_ != app::ConnectionState::Connected) {
+        return std::nullopt;
+    }
+    return presets()[static_cast<std::size_t>(presetIndex_)].identity;
+}
+
+void SimulatedAircraft::subscribe(const std::vector<app::VariableSpec>& variables) {
+    subscribed_ = variables;
+    for (const auto& spec : variables) {
+        if (std::isnan(snapshot_.read(spec.name))) {
+            setValue(spec.name, 0.0);  // a plausible parked aircraft rather than NaN
+        }
+    }
+    emit subscriptionChanged();
+}
+
+void SimulatedAircraft::execute(const domain::CockpitActions& actions) {
+    for (const auto& action : actions) {
+        executed_.push_back(action);
+        if (executed_.size() > MAX_LOGGED) {
+            executed_.erase(executed_.begin());
+        }
+        emit actionExecuted(describe(action));
+        apply(action);
+    }
+}
+
+void SimulatedAircraft::bindButtons(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) {
+    primary_ = primary;
+    secondary_ = secondary;
+}
+
+std::vector<app::SimulatorRequest> SimulatedAircraft::takeRequests() {
+    return std::exchange(requests_, {});
+}
+
+void SimulatedAircraft::apply(const domain::CockpitAction& action) {
+    using Kind = domain::CockpitAction::Kind;
+    switch (action.kind) {
+        case Kind::SetVariable: setValue(action.name, action.value); break;
+        case Kind::InputEvent: setValue("B:" + action.name, action.value); break;
+        case Kind::KeyEvent: applyKeyEvent(action); break;
+    }
+}
+
+void SimulatedAircraft::applyKeyEvent(const domain::CockpitAction& action) {
+    const std::string& name = action.name;
+    const int flaps = static_cast<int>(std::lround(value(FLAPS_INDEX)));
+    if (name == "GEAR_UP") {
+        setValue(GEAR_HANDLE, 0.0);
+    } else if (name == "GEAR_DOWN") {
+        setValue(GEAR_HANDLE, 1.0);
+    } else if (name == "GEAR_TOGGLE") {
+        setValue(GEAR_HANDLE, value(GEAR_HANDLE) >= 0.5 ? 0.0 : 1.0);
+    } else if (name == "FLAPS_UP") {
+        setFlaps(0);
+    } else if (name == "FLAPS_DOWN") {
+        setFlaps(FLAPS_POSITIONS);
+    } else if (name == "FLAPS_INCR") {
+        setFlaps(flaps + 1);
+    } else if (name == "FLAPS_DECR") {
+        setFlaps(flaps - 1);
+    } else if (name == "FLAPS_SET") {
+        setFlaps(static_cast<int>(std::lround(action.value / FLAPS_SET_MAX * FLAPS_POSITIONS)));
+    }
+}
+
+void SimulatedAircraft::setFlaps(int index) {
+    setValue(FLAPS_INDEX, std::clamp(index, 0, FLAPS_POSITIONS));
+}
+
+}  // namespace vc::testbench

@@ -1,0 +1,60 @@
+ingame-ui#VirtualCrewPanel {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    height: 100% !important;
+    width: 100% !important;
+}
+
+ingame-ui#VirtualCrewPanel #VcWrap {
+    display: flex;
+    flex-direction: column;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0;
+    min-width: 0;
+    overflow: hidden;
+    align-items: stretch;
+    flex: 1 1 auto;
+}
+
+ingame-ui#VirtualCrewPanel #VcBar {
+    flex: 0 0 auto;
+    padding: 4px;
+}
+
+ingame-ui#VirtualCrewPanel #VcMessage {
+    flex: 0 0 auto;
+    padding: 12px;
+    text-align: center;
+    color: #ffb300;
+    font-size: 1.1em;
+}
+
+ingame-ui#VirtualCrewPanel #VcMessage.vc-hidden {
+    display: none;
+}
+
+ingame-ui#VirtualCrewPanel #VcFrame {
+    flex: 1 1 auto;
+    border: 0;
+    min-height: 0;
+    background-color: #0b0f14;
+}
+
+ingame-ui#VirtualCrewPanel #VcFrame.vc-hidden {
+    display: none;
+}
+
+ingame-ui#VirtualCrewPanel .ingameUiContent,
+ingame-ui#VirtualCrewPanel .ingameUiWrapper {
+    display: flex !important;
+    flex-direction: column !important;
+    width: 100% !important;
+    height: 100% !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    overflow: hidden !important;
+    align-items: stretch !important;
+    flex: 1 1 auto !important;
+}

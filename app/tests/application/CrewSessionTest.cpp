@@ -1,0 +1,100 @@
+#include <gtest/gtest.h>
+
+#include "aircraft/b38m/B38mModule.h"
+#include "aircraft/b38m/B38mVariables.h"
+#include "application/CrewSession.h"
+#include "fakes/Fakes.h"
+
+using namespace vc;
+namespace var = vc::b38m::var;
+
+namespace {
+
+class CrewSessionTest : public ::testing::Test {
+protected:
+    CrewSessionTest() {
+        registry.add(std::make_unique<b38m::B38mModule>());
+        session = std::make_unique<app::CrewSession>(simulator, voices, settings, clock, registry);
+    }
+
+    void tick(domain::TimeMs advanceMs = 100) {
+        clock.now += advanceMs;
+        session->tick();
+    }
+
+    test::FakeSimulator simulator;
+    test::FakeVoices voices;
+    test::MemorySettings settings;
+    test::FakeClock clock;
+    app::AircraftRegistry registry;
+    std::unique_ptr<app::CrewSession> session;
+};
+
+}  // namespace
+
+TEST_F(CrewSessionTest, UnsupportedAircraftKeepsTheCrewInactive) {
+    simulator.identity = app::AircraftIdentity{"A20N", "AIRBUS", "Airbus A320neo"};
+    tick();
+
+    EXPECT_TRUE(session->status().moduleId.empty());
+    EXPECT_TRUE(simulator.subscriptions.empty());
+}
+
+TEST_F(CrewSessionTest, The737MaxActivatesItsModuleAndSubscribesItsVariables) {
+    simulator.identity = app::AircraftIdentity{"TT:ATCCOM.AC_MODEL_B38M.0.text", "BOEING", "Boeing 737 MAX 8"};
+    tick();
+
+    EXPECT_EQ(session->status().moduleId, "b38m");
+    EXPECT_FALSE(simulator.subscriptions.empty());
+}
+
+TEST_F(CrewSessionTest, TakeoffIsAnnouncedAndCalloutsArePlayedWithTheVoiceOfEachSeat) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    simulator.set(var::OnGround, 1);
+    simulator.set(var::ParkingBrake, 0);
+    simulator.set(var::GroundSpeed, 10);
+    simulator.set(var::IndicatedAirspeed, 0);
+    simulator.set(var::V1, 140);
+    simulator.set(var::VR, 145);
+    tick();
+
+    session->startFlight();
+    tick();
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Taxi);
+    EXPECT_EQ(session->status().nextAction, "Takeoff");
+
+    session->pressPrimary();
+    tick();
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Takeoff);
+
+    simulator.set(var::IndicatedAirspeed, 82);
+    simulator.set(var::GroundSpeed, 82);
+    tick(2000);
+    tick(2000);
+
+    // the user (captain, PF) has the male voice, the virtual first officer (PM) the female voice
+    EXPECT_EQ(voices.played, (std::vector<std::string>{"male:takeoff", "female:eightyKnots"}));
+}
+
+TEST_F(CrewSessionTest, SettingsAreSavedAndButtonsRebound) {
+    auto updated = session->settings();
+    updated.primaryButton = app::ButtonBinding{app::ButtonBinding::Kind::LocalVariable, "L:VCREW_PRIMARY"};
+    session->updateSettings(updated);
+    tick();
+
+    EXPECT_EQ(settings.saves, 1);
+    EXPECT_EQ(simulator.primaryBinding.value, "L:VCREW_PRIMARY");
+}
+
+TEST_F(CrewSessionTest, SimulatorButtonRequestsArePressed) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    simulator.set(var::OnGround, 1);
+    simulator.set(var::GroundSpeed, 10);
+    tick();
+    session->startFlight();
+    tick();
+
+    simulator.requests.push_back(app::SimulatorRequest::PrimaryButton);
+    tick();
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Takeoff);
+}

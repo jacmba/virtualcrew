@@ -1,0 +1,61 @@
+#pragma once
+
+#include <QDialog>
+#include <QStringList>
+#include <functional>
+#include <map>
+
+#include "application/CrewCommands.h"
+
+class QComboBox;
+class QLabel;
+class QLineEdit;
+class QSlider;
+
+namespace vc::ui {
+
+/** Edits a copy of the settings and applies it with CrewCommands::updateSettings; lists the cockpit tests */
+class SettingsDialog final : public QDialog {
+    Q_OBJECT
+public:
+    SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
+                   QStringList availableVoices = {"male", "female"}, QWidget* parent = nullptr);
+
+    /** Shows a "Dump input events" button calling the handler (diagnostic); no button if the handler is empty */
+    void setDumpInputEventsHandler(std::function<void()> handler);
+
+private slots:
+    void apply();
+
+private:
+    struct BindingEditor {
+        QComboBox* kind = nullptr;
+        QLineEdit* value = nullptr;
+        QLabel* hint = nullptr;
+    };
+
+    QComboBox* makeVoiceCombo(const std::string& current);
+    void buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
+                            BindingEditor& editor);
+    void buildAircraftOptions(QLayout* parent, const app::Settings& settings);
+    void buildTestActions(QLayout* parent);
+    [[nodiscard]] app::ButtonBinding bindingOf(const BindingEditor& editor) const;
+    [[nodiscard]] app::Settings collect() const;
+
+    app::CrewCommands& commands_;
+    const app::CrewQueries& queries_;
+    QStringList voices_;
+    app::Settings settings_;
+
+    QLayout* contentLayout_ = nullptr;
+    QComboBox* seat_ = nullptr;
+    QComboBox* captainVoice_ = nullptr;
+    QComboBox* officerVoice_ = nullptr;
+    QSlider* volume_ = nullptr;
+    BindingEditor primary_;
+    BindingEditor secondary_;
+    /** module id → option key → combo */
+    std::map<std::string, std::map<std::string, QComboBox*>> optionCombos_;
+};
+
+}  // namespace vc::ui

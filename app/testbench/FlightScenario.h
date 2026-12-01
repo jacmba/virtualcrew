@@ -1,0 +1,85 @@
+#pragma once
+
+#include <QObject>
+#include <QString>
+#include <QtGlobal>
+
+namespace vc::testbench {
+
+class SimulatedAircraft;
+
+/**
+ * Scripted flight driving the kinematic variables of a SimulatedAircraft (on ground, speeds, vertical speed, altitudes,
+ * parking brake, engines, throttles, V speeds). The gear and the flaps are never moved: they follow the crew's orders.
+ *
+ * Steps run one after the other when auto advance is on (Parked and Taxi wait for the user: the pilot does the
+ * checklists there); each step can also be started on its own. The altitude jumps at the start of Cruise and Approach to
+ * keep the flight short. Deterministic: driven only by tick(elapsedMs).
+ */
+class FlightScenario final : public QObject {
+    Q_OBJECT
+public:
+    enum class Step { Parked, Taxi, TakeoffRoll, InitialClimb, Cruise, Approach, Landing, TaxiIn };
+    static constexpr int STEP_COUNT = 8;
+
+    /** Field elevation, feet */
+    static constexpr double FIELD_ELEVATION = 500.0;
+    static constexpr double V1 = 140.0;
+    static constexpr double VR = 145.0;
+    static constexpr double V2 = 150.0;
+    static constexpr double TAKEOFF_ROLL_SECONDS = 35.0;
+    static constexpr double TAKEOFF_ROLL_FINAL_IAS = 160.0;
+    static constexpr double TAXI_SPEED = 15.0;
+    static constexpr double CRUISE_ALTITUDE = 35000.0;
+    static constexpr double CRUISE_SECONDS = 60.0;
+    static constexpr double APPROACH_START_ALTITUDE = 10000.0;
+    /** Radio altitude at which the approach hands over to the landing, feet */
+    static constexpr double LANDING_START_RA = 1500.0;
+    /** Radio altitude at which the initial climb hands over to the cruise, feet */
+    static constexpr double CLIMB_END_RA = 3000.0;
+    static constexpr double TAXI_IN_SECONDS = 20.0;
+
+    explicit FlightScenario(SimulatedAircraft& aircraft, QObject* parent = nullptr);
+
+    [[nodiscard]] static QString stepName(Step step);
+
+    /** Starts a step from its canonical initial state */
+    void start(Step step);
+    [[nodiscard]] Step step() const { return step_; }
+
+    void setSpeedFactor(double factor) { speedFactor_ = qMax(0.0, factor); }
+    [[nodiscard]] double speedFactor() const { return speedFactor_; }
+    void setAutoAdvance(bool enabled) { autoAdvance_ = enabled; }
+    [[nodiscard]] bool autoAdvance() const { return autoAdvance_; }
+
+    /** Advances the scenario by elapsedMs of real time (multiplied by the speed factor) */
+    void tick(qint64 elapsedMs);
+
+signals:
+    void stepChanged(Step step);
+
+private:
+    void enter(Step step);
+    void advance(Step next);
+    void publish();
+
+    SimulatedAircraft& aircraft_;
+    Step step_ = Step::Parked;
+    double speedFactor_ = 1.0;
+    bool autoAdvance_ = true;
+    /** Seconds in the current step (simulated time) */
+    double elapsed_ = 0.0;
+
+    bool onGround_ = true;
+    bool parkingBrake_ = true;
+    bool engines_ = false;
+    double throttle_ = 0.0;
+    double ias_ = 0.0;
+    double groundSpeed_ = 0.0;
+    double verticalSpeed_ = 0.0;
+    /** Radio altitude, feet */
+    double radioAltitude_ = 0.0;
+    bool speedsSet_ = false;
+};
+
+}  // namespace vc::testbench

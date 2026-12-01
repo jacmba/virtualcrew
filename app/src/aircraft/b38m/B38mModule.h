@@ -1,0 +1,18 @@
+#pragma once
+
+#include "application/AircraftModule.h"
+
+namespace vc::b38m {
+
+/** Asobo Boeing 737 MAX 8, Boeing 737 MAX SOP */
+class B38mModule final : public app::AircraftModule {
+public:
+    [[nodiscard]] std::string id() const override { return "b38m"; }
+    [[nodiscard]] std::string displayName() const override { return "Boeing 737 MAX 8 (Asobo)"; }
+    [[nodiscard]] bool matches(const app::AircraftIdentity& aircraft) const override;
+    [[nodiscard]] std::vector<app::VariableSpec> variables() const override;
+    [[nodiscard]] std::unique_ptr<domain::Sop> createSop() const override;
+    [[nodiscard]] std::vector<app::AircraftOption> options() const override;
+};
+
+}  // namespace vc::b38m

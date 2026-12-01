@@ -1,0 +1,19 @@
+build/
+out/
+.vs/
+.vscode/
+*.user
+CMakeUserPresets.json
+toolbar/**/node_modules/
+toolbar/Packages/
+toolbar/_PackageInt/
+toolbar/PackagesMetadata/
+voices/.venv/
+voices/build/
+__pycache__/
+.idea/
+cmake-build-*/
+*.log
+installer/Output/
+# diagnostic dumps of the simulator adapter
+input-events*.txt

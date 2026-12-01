@@ -1,0 +1,111 @@
+# Layers (see docs/ARCHITECTURE.md): domain <- application <- aircraft modules, infrastructure, presentation
+
+# --- Pure layers: standard C++ only -----------------------------------------------------------------------------------
+
+file(GLOB_RECURSE VC_DOMAIN_SOURCES CONFIGURE_DEPENDS src/domain/*.cpp src/domain/*.h)
+add_library(vc_domain STATIC ${VC_DOMAIN_SOURCES})
+target_include_directories(vc_domain PUBLIC src)
+
+file(GLOB_RECURSE VC_APPLICATION_SOURCES CONFIGURE_DEPENDS src/application/*.cpp src/application/*.h)
+add_library(vc_application STATIC ${VC_APPLICATION_SOURCES})
+target_link_libraries(vc_application PUBLIC vc_domain)
+
+file(GLOB_RECURSE VC_B38M_SOURCES CONFIGURE_DEPENDS src/aircraft/b38m/*.cpp src/aircraft/b38m/*.h)
+add_library(vc_b38m STATIC ${VC_B38M_SOURCES})
+target_link_libraries(vc_b38m PUBLIC vc_application)
+
+# --- Qt layers ------------------------------------------------------------------------------------------------------
+
+if(VC_BUILD_QT)
+    find_package(Qt6 6.8 REQUIRED COMPONENTS Core Gui Widgets Multimedia Network HttpServer WebSockets)
+    qt_standard_project_setup()
+
+    # SimConnect of the MSFS 2024 SDK
+    set(VC_SIMCONNECT_DIR "$ENV{MSFS2024_SDK}/SimConnect SDK" CACHE PATH "SimConnect SDK folder")
+    if(NOT EXISTS "${VC_SIMCONNECT_DIR}/include/SimConnect.h")
+        set(VC_SIMCONNECT_DIR "C:/MSFS 2024 SDK/SimConnect SDK" CACHE PATH "SimConnect SDK folder" FORCE)
+    endif()
+    add_library(SimConnect SHARED IMPORTED)
+    set_target_properties(SimConnect PROPERTIES
+        IMPORTED_LOCATION "${VC_SIMCONNECT_DIR}/lib/SimConnect.dll"
+        IMPORTED_IMPLIB "${VC_SIMCONNECT_DIR}/lib/SimConnect.lib"
+        INTERFACE_INCLUDE_DIRECTORIES "${VC_SIMCONNECT_DIR}/include")
+
+    # One library per adapter: src/infrastructure/<adapter>/ → vc_infra_<adapter>
+    set(VC_INFRA_TARGETS)
+    file(GLOB VC_INFRA_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS src/infrastructure/*)
+    foreach(dir IN LISTS VC_INFRA_DIRS)
+        if(IS_DIRECTORY "${dir}")
+            get_filename_component(adapter "${dir}" NAME)
+            file(GLOB_RECURSE adapter_sources CONFIGURE_DEPENDS "${dir}/*.cpp" "${dir}/*.h")
+            if(adapter_sources)
+                add_library(vc_infra_${adapter} STATIC ${adapter_sources})
+                target_link_libraries(vc_infra_${adapter} PUBLIC vc_application Qt6::Core)
+                list(APPEND VC_INFRA_TARGETS vc_infra_${adapter})
+            endif()
+        endif()
+    endforeach()
+    if(TARGET vc_infra_simconnect)
+        target_link_libraries(vc_infra_simconnect PUBLIC SimConnect)
+    endif()
+    if(TARGET vc_infra_audio)
+        target_link_libraries(vc_infra_audio PUBLIC Qt6::Multimedia)
+    endif()
+    if(TARGET vc_infra_web)
+        target_link_libraries(vc_infra_web PUBLIC Qt6::Network Qt6::HttpServer Qt6::WebSockets)
+    endif()
+
+    file(GLOB_RECURSE VC_PRESENTATION_SOURCES CONFIGURE_DEPENDS src/presentation/*.cpp src/presentation/*.h)
+    if(VC_PRESENTATION_SOURCES)
+        add_library(vc_presentation STATIC ${VC_PRESENTATION_SOURCES})
+        target_link_libraries(vc_presentation PUBLIC vc_application Qt6::Widgets)
+    endif()
+
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp" AND TARGET vc_presentation)
+        qt_add_executable(virtualcrew WIN32 src/main.cpp)
+        target_link_libraries(virtualcrew PRIVATE vc_b38m ${VC_INFRA_TARGETS} vc_presentation)
+        set(VC_VOICES_DIR "D:/projects/virtual-crew-voices" CACHE PATH "Voice pack used when not bundled")
+        target_compile_definitions(virtualcrew PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
+        add_custom_command(TARGET virtualcrew POST_BUILD
+            COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VC_SIMCONNECT_DIR}/lib/SimConnect.dll"
+                    "$<TARGET_FILE_DIR:virtualcrew>")
+    endif()
+
+endif()
+
+# --- Tests ----------------------------------------------------------------------------------------------------------
+
+if(VC_BUILD_TESTS)
+    include(FetchContent)
+    FetchContent_Declare(googletest
+        URL https://github.com/google/googletest/archive/refs/tags/v1.15.2.zip
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+    set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
+    set(INSTALL_GTEST OFF CACHE BOOL "" FORCE)
+    FetchContent_MakeAvailable(googletest)
+
+    enable_testing()
+    file(GLOB_RECURSE VC_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
+    add_executable(vc_tests ${VC_TEST_SOURCES})
+    target_include_directories(vc_tests PRIVATE tests)
+    target_link_libraries(vc_tests PRIVATE vc_b38m GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(vc_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
+
+    # Tests of the Qt adapters: tests_qt/<adapter>/*.cpp, linked with every adapter library
+    if(VC_BUILD_QT)
+        file(GLOB_RECURSE VC_QT_TEST_SOURCES CONFIGURE_DEPENDS tests_qt/*.cpp tests_qt/*.h)
+        if(VC_QT_TEST_SOURCES AND VC_INFRA_TARGETS)
+            add_executable(vc_qt_tests ${VC_QT_TEST_SOURCES})
+            target_include_directories(vc_qt_tests PRIVATE tests tests_qt)
+            target_link_libraries(vc_qt_tests PRIVATE vc_b38m ${VC_INFRA_TARGETS} GTest::gtest_main)
+            gtest_discover_tests(vc_qt_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
+        endif()
+    endif()
+endif()
+
+# --- Testbench (after the tests, it adds its own) -------------------------------------------------------------------
+
+if(VC_BUILD_QT AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/testbench/CMakeLists.txt")
+    add_subdirectory(testbench)
+endif()

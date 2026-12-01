@@ -1,0 +1,26 @@
+# Testbench: the real crew, audio and UI driven by a simulated aircraft instead of SimConnect.
+
+set(VC_VOICES_DIR "D:/projects/virtual-crew-voices" CACHE PATH "Folder of the voices (male/, female/)")
+
+# Simulated aircraft and flight scenario: pure Qt Core
+add_library(vc_testbench_core STATIC
+    SimulatedAircraft.cpp SimulatedAircraft.h
+    FlightScenario.cpp FlightScenario.h)
+target_include_directories(vc_testbench_core PUBLIC ..)
+target_link_libraries(vc_testbench_core PUBLIC vc_application Qt6::Core)
+
+qt_add_executable(virtualcrew-testbench WIN32
+    main.cpp
+    ControlPanel.cpp ControlPanel.h)
+target_include_directories(virtualcrew-testbench PRIVATE ..)
+target_compile_definitions(virtualcrew-testbench PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
+target_link_libraries(virtualcrew-testbench PRIVATE
+    vc_testbench_core vc_b38m vc_infra_audio vc_infra_persistence vc_infra_clock vc_presentation Qt6::Widgets)
+
+# Tests of the simulated aircraft (the GoogleTest targets are declared before this folder is added)
+if(TARGET GTest::gtest_main)
+    add_executable(vc_testbench_tests SimulatedAircraftTests.cpp FlightScenarioTests.cpp)
+    target_link_libraries(vc_testbench_tests PRIVATE vc_testbench_core GTest::gtest_main)
+    include(GoogleTest)
+    gtest_discover_tests(vc_testbench_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
+endif()

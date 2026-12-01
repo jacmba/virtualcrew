@@ -1,0 +1,93 @@
+#pragma once
+
+#include <map>
+#include <string>
+#include <vector>
+
+#include "application/ports/Clock.h"
+#include "application/ports/SettingsRepository.h"
+#include "application/ports/SimulatorPort.h"
+#include "application/ports/VoicePort.h"
+#include "domain/VariableReader.h"
+
+namespace vc::test {
+
+/** A simulator whose variables are set by the test */
+class FakeSimulator final : public app::SimulatorPort {
+public:
+    void poll() override {}
+    [[nodiscard]] app::ConnectionState connectionState() const override { return connection; }
+    [[nodiscard]] std::optional<app::AircraftIdentity> aircraft() const override { return identity; }
+    [[nodiscard]] bool simulationRunning() const override { return running; }
+    void subscribe(const std::vector<app::VariableSpec>& variables) override { subscriptions = variables; }
+    [[nodiscard]] const domain::VariableReader& variables() const override { return state; }
+    void execute(const domain::CockpitActions& actions) override {
+        executed.insert(executed.end(), actions.begin(), actions.end());
+    }
+    void bindButtons(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override {
+        primaryBinding = primary;
+        secondaryBinding = secondary;
+    }
+    std::vector<app::SimulatorRequest> takeRequests() override {
+        auto taken = std::move(requests);
+        requests.clear();
+        return taken;
+    }
+
+    void set(std::string_view name, double value) { state.set(name, value); }
+
+    app::ConnectionState connection = app::ConnectionState::Connected;
+    std::optional<app::AircraftIdentity> identity;
+    bool running = true;
+    domain::VariableSnapshot state;
+    std::vector<app::VariableSpec> subscriptions;
+    domain::CockpitActions executed;
+    app::ButtonBinding primaryBinding;
+    app::ButtonBinding secondaryBinding;
+    std::vector<app::SimulatorRequest> requests;
+};
+
+/** Records the phrases played; every phrase lasts one second */
+class FakeVoices final : public app::VoicePort {
+public:
+    void play(const std::string& voice, const domain::PhraseId& phrase) override {
+        played.push_back(voice + ":" + phrase);
+    }
+    [[nodiscard]] std::optional<int> durationMs(const std::string&, const domain::PhraseId&) const override {
+        return 1000;
+    }
+    void stop() override { ++stops; }
+    void setVolume(double value) override { volume = value; }
+
+    std::vector<std::string> played;
+    int stops = 0;
+    double volume = 1.0;
+};
+
+class FakeClock final : public app::Clock {
+public:
+    [[nodiscard]] domain::TimeMs nowMs() const override { return now; }
+    domain::TimeMs now = 0;
+};
+
+class MemorySettings final : public app::SettingsRepository {
+public:
+    [[nodiscard]] app::Settings load() const override { return stored; }
+    void save(const app::Settings& settings) override {
+        stored = settings;
+        ++saves;
+    }
+    app::Settings stored;
+    int saves = 0;
+};
+
+/** Phrases of the utterances, "PF:phrase" / "PM:phrase" */
+inline std::vector<std::string> phrases(const domain::Utterances& speech) {
+    std::vector<std::string> result;
+    for (const auto& utterance : speech) {
+        result.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
+    }
+    return result;
+}
+
+}  // namespace vc::test

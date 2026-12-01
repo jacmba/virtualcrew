@@ -1,0 +1,182 @@
+# Virtual Crew – Architecture
+
+A virtual crew for Microsoft Flight Simulator 2024: the user is the pilot flying (PF), the virtual crew member is the
+pilot monitoring (PM). The PM performs the flows of the SOP, reads the checklists, makes the callouts and executes the
+orders of the PF, given with a **primary** and a **secondary** button.
+
+The application is generic: it detects the aircraft and activates its **aircraft module**. The first module is the
+Asobo Boeing 737 MAX 8 (`B38M`), following the Boeing 737 MAX SOP. The behaviour reference is the FBW A380X virtual crew
+(`fbw-a380x/src/systems/extras-host/modules/virtual_crew` of the FBW aircraft repository); the same concepts are kept
+(phases, flows, checklists, procedures with callouts and orders, briefings, speech queue).
+
+## Why an external application
+
+* EFB apps and toolbar panels run in Coherent GT: no audio.
+* WASM modules have no audio API.
+* Custom Wwise sounds need the `sound.xml` of the aircraft, which is encrypted for the Asobo aircraft.
+
+So the crew is a native Windows application (C++20, Qt 6) talking to the simulator with SimConnect, playing the voices
+with Qt Multimedia. It starts with MSFS (`exe.xml`), stays in the system tray and is shown from a toolbar panel, like
+FS2Crew. It can also be tested without the simulator (`testbench`).
+
+## Repository layout
+
+```
+virtualcrew/
+├─ CMakeLists.txt         # super build: app, testbench, tests
+├─ CMakePresets.json      # MSVC + Ninja + Qt 6.8.1 msvc2022_64
+├─ app/
+│  ├─ src/
+│  │  ├─ domain/          # vc_domain: pure C++20, no Qt, no SimConnect
+│  │  ├─ application/     # vc_application: use cases, ports, aircraft registry (pure C++20)
+│  │  ├─ aircraft/b38m/   # vc_b38m: the 737 MAX module (pure C++20)
+│  │  ├─ infrastructure/  # one library per adapter: <adapter>/ → vc_infra_<adapter> (simconnect, audio, persistence, web)
+│  │  ├─ presentation/    # vc_presentation: Qt Widgets UI, tray icon
+│  │  └─ main.cpp         # virtualcrew.exe composition root
+│  ├─ testbench/          # virtualcrew-testbench.exe: same core, simulated aircraft with a manual control panel
+│  ├─ tests/              # GoogleTest unit tests of domain, application and aircraft modules (vc_tests, no Qt)
+│  └─ tests_qt/           # GoogleTest tests of the Qt adapters (vc_qt_tests)
+├─ toolbar/               # MSFS Community package: toolbar panel (shows the app, iframe of the web panel)
+├─ installer/             # distribution (later)
+├─ voices/                # phrase catalogue and voice generation (Piper), reuses the A380 voice pack WAVs
+└─ docs/
+```
+
+## Architectural style
+
+Hexagonal architecture (ports and adapters), Domain-Driven Design, CQRS for the interaction with the crew, SOLID.
+
+```
+          driving adapters                                   driven adapters
+  ┌──────────────────────────┐                        ┌────────────────────────────┐
+  │ Qt UI (main + settings)  │                        │ SimConnect (SimulatorPort) │
+  │ Web panel (toolbar)      │──► commands ──┐        │ Qt Multimedia (VoicePort)  │
+  │ Buttons (InputSource)    │               ▼        │ JSON (SettingsRepository)  │
+  │ Testbench control panel  │       ┌──────────────┐ │ Fake simulator (testbench) │
+  └──────────────────────────┘       │ application  │─┤                            │
+             ▲                       │  CrewSession │ └────────────────────────────┘
+             └──── queries ◄──────── │  registry    │
+                (CrewStatusView)     └──────┬───────┘
+                                            ▼
+                                     ┌──────────────┐     ┌──────────────────────┐
+                                     │ domain: Crew │ ◄── │ aircraft/b38m: Sop,  │
+                                     │ (aggregate)  │     │ checklists, controls │
+                                     └──────────────┘     └──────────────────────┘
+```
+
+Dependency rule: `domain` ← `application` ← (`aircraft/*`, `infrastructure`, `presentation`) ← `main`/`testbench`.
+`domain`, `application` and `aircraft/*` do not depend on Qt or SimConnect, and are unit tested.
+
+### Bounded contexts
+
+* **Crew** (`domain`): generic crew behaviour. Knows nothing about a specific aircraft.
+* **Aircraft modules** (`aircraft/<icao>`): one per aircraft. Each provides the SOP of the aircraft (phases, flows,
+  checklists, procedures, callout monitors), how the aircraft is detected and how its state is read and its controls
+  operated. Adding an aircraft does not change the core (open/closed).
+* **Session** (`application`): connection to the simulator, aircraft detection, settings, the speech queue, the read
+  model for the UIs.
+
+## Domain (`vc::domain`)
+
+| Concept | Kind | Purpose |
+|---|---|---|
+| `FlightPhase` | value | Generic SOP phases (Idle, Preflight, BeforeStart, EngineStart, AfterStart, Taxi, BeforeTakeoff, Takeoff, AfterTakeoff, Climb, Cruise, Descent, Approach, Landing, GoAround, AfterLanding, Parking, Securing) |
+| `CrewRole`, `Seat`, `CrewInput` | value | PF/PM, CAPT/FO, PRIMARY/SECONDARY |
+| `VariableReader` | interface | Reads a simulator variable by name (`A:`, `L:`, `B:` and module specific names). The aircraft state as perceived by the crew |
+| `CockpitAction` | value | A primitive action on the aircraft: set a variable, trigger a key event, trigger an input event |
+| `Utterance` | value | A phrase (`PhraseId`) said by a role, with the actions executed when it starts (e.g. the PM moves the gear lever when saying "gear up") |
+| `CrewOutput` | value | Utterances and actions produced by an update or an input |
+| `Procedure` / `ProcedureRunner` | entity | Sequence of callouts (PM, when a condition is met) and orders (PF, with the primary button) – takeoff, approach, go-around |
+| `Flow` / `FlowRunner` | entity | Items performed by the PM at a human pace (each item takes time), e.g. after start flow |
+| `Checklist` / `ChecklistRunner` | entity | Challenge (PM) and response (by the responder of the item: PF, PM, both), verification and discrepancy handling |
+| `InteractiveCheck` | interface | A check started by the PF and watched by the PM, e.g. flight control check |
+| `CalloutMonitor` | interface | Callouts made in the background, e.g. engine start, "one thousand to go", rollout |
+| `Sop` | interface (domain service) | The aircraft SOP: phase transitions, available primary action, flows and their triggers, checklists, procedures, monitors |
+| `Crew` | aggregate root | Holds the flight state of the crew (phase, runners, done checklists and flows), handles the inputs and the updates, emits `CrewEvent`s |
+
+The crew is deterministic: the time (`now`, milliseconds) and the aircraft state are inputs of `Crew::update`. It is
+tested by replaying flights.
+
+### The primary button
+
+`Sop::primaryAction(context)` returns what the next press does (respond to the checklist, request a checklist, start a
+flow or a check, give the next order of the active procedure). The policy is aircraft specific, the execution is
+generic. The secondary button stops the checklist or check, rejects the takeoff before V1, or skips the pending order.
+
+## Application (`vc::app`)
+
+**Driving side (CQRS)**
+
+* Commands (`CrewCommands`): `PressPrimary`, `PressSecondary`, `StartPreflight`, `CompleteBriefing`, `ResetFlight`,
+  `UpdateSettings`. A command only changes the state; it returns success or a refusal reason.
+* Queries (`CrewQueries`): `status()` returns `CrewStatusView` (connection, aircraft, active module, phase, next primary
+  action, checklist being read, last utterances, event log), `settings()`. The view is a projection updated after each
+  tick; the UIs observe it (`StatusObserver`).
+
+**Driven ports**
+
+| Port | Adapter (app) | Adapter (testbench) |
+|---|---|---|
+| `SimulatorPort` – connection, aircraft identity, variable subscriptions, snapshot, cockpit actions | SimConnect | Fake simulator (manual panel) |
+| `VoicePort` – play a phrase with a voice, phrase duration | Qt Multimedia (WAV) | same, or silent |
+| `SettingsRepository` | JSON file in `%APPDATA%/VirtualCrew` | in memory or same |
+| `Clock` | steady clock | steady clock, accelerable |
+
+**Aircraft registry**: `AircraftModule` (factory: `matches(identity)`, `variables()`, `createSop()`, `controls()`),
+registered at start-up in the composition root. On connection, `CrewSession` detects the aircraft (`ATC MODEL`,
+`TITLE`) and activates the matching module, or stays idle ("aircraft not supported").
+
+**Speech**: `SpeechQueue` plays the utterances one after the other (duration of the phrase + pause), maps the role to a
+seat and the seat to the voice set in the settings (male/female), executes the actions attached to an utterance when
+it starts.
+
+**Tick**: `CrewSession::tick()` (about 10 Hz) reads the snapshot, updates the crew, sends the actions, enqueues the
+speech and updates the read model. Inputs (buttons, UI) are queued and handled at the next tick with a consistent
+state.
+
+## Infrastructure adapters
+
+* **SimConnect**: variables `A:`/`L:` through data definitions, `B:` (input events) through
+  `EnumerateInputEvents`/`SubscribeInputEvent`/`SetInputEvent`, key events through `MapClientEventToSimEvent`.
+  Custom client event `VirtualCrew.SHOW` from the toolbar panel to show the window. A diagnostic command dumps the input
+  events of the loaded aircraft (to build the controls of a module).
+* **Audio**: Qt Multimedia `QSoundEffect`/`QMediaPlayer` with the WAVs of `voices/<voice>/vcrew_<voice>_<phrase>.wav`,
+  duration read from the WAV header.
+* **Inputs**: buttons bound to a simulator event (SimConnect client event mapped to a joystick button in the MSFS
+  controls), a keyboard shortcut or a joystick button (later), the UI and the web panel.
+* **Web panel**: `QHttpServer` + WebSocket serving a compact panel for the toolbar iframe (Coherent GT: conservative
+  HTML/CSS/JS).
+* **Settings**: JSON.
+
+## Presentation
+
+Qt Widgets. Main view: aircraft and connection, phase, next action, primary and secondary buttons, checklist being read,
+crew log, briefings. A gear button opens the settings view (voices, user seat, buttons, SSR policy, volume, test of the
+cockpit actions). Tray icon: show, hide, quit. Closing the window hides it.
+
+## Toolbar package
+
+Community package `virtualcrew-toolbar`: in-game panel (`InGamePanels/*.spb`, HTML/JS in `html_ui/InGamePanels`). Its
+button triggers `K:VirtualCrew.SHOW` (shows the app window) and it embeds the web panel
+(`http://localhost:<port>`, port published in `L:VCREW_WEB_PORT`).
+
+## Building
+
+`scripts/build.ps1 -Preset debug|release|core` configures, builds and tests inside the MSVC environment. The preset
+`core` builds the pure layers and their tests without Qt. To build one target in a separate build folder:
+
+```
+cmake --preset debug -B build/<name>
+cmake --build build/<name> --target <target>
+```
+
+## Conventions
+
+* C++20, MSVC, CMake + Ninja (`CMakePresets.json`). Namespaces `vc::domain`, `vc::app`, `vc::b38m`, `vc::infra`,
+  `vc::ui`.
+* Code, comments and docs in English. One class per file, file named as the class.
+* Pure layers use the standard library only; Qt types only in infrastructure and presentation.
+* Interfaces are abstract classes named after the role (`VoicePort`, `Sop`), implementations after the technology
+  (`QtVoicePlayer`, `SimConnectSimulator`).
+* Unit tests with GoogleTest for domain, application and aircraft modules; a complete flight is replayed for each
+  aircraft module.

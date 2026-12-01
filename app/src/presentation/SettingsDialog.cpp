@@ -1,0 +1,259 @@
+#include "presentation/SettingsDialog.h"
+
+#include <QComboBox>
+#include <QDialogButtonBox>
+#include <QFormLayout>
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QLineEdit>
+#include <QPushButton>
+#include <QScrollArea>
+#include <QSlider>
+#include <QVBoxLayout>
+#include <algorithm>
+
+namespace vc::ui {
+
+namespace {
+
+using Kind = app::ButtonBinding::Kind;
+
+QString hintOf(Kind kind) {
+    switch (kind) {
+        case Kind::None: return QObject::tr("Button not bound.");
+        case Kind::SimEvent:
+            return QObject::tr("Simulator event, e.g. VirtualCrew.PRIMARY. Bind it to a button in the MSFS controls.");
+        case Kind::LocalVariable:
+            return QObject::tr("Local variable name, set to 1 by another tool (e.g. a StreamDeck).");
+        case Kind::Keyboard: return QObject::tr("Global shortcut, e.g. Ctrl+Shift+F1.");
+        case Kind::Joystick: return QObject::tr("Game controller button, as <device>/<button>.");
+    }
+    return {};
+}
+
+QString kindName(Kind kind) {
+    switch (kind) {
+        case Kind::None: return QObject::tr("None");
+        case Kind::SimEvent: return QObject::tr("Simulator event");
+        case Kind::LocalVariable: return QObject::tr("Local variable");
+        case Kind::Keyboard: return QObject::tr("Keyboard shortcut");
+        case Kind::Joystick: return QObject::tr("Game controller");
+    }
+    return {};
+}
+
+QString percent(int value) {
+    return QString::number(value) + QStringLiteral(" %");
+}
+
+}  // namespace
+
+SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
+                               QStringList availableVoices, QWidget* parent)
+    : QDialog(parent),
+      commands_(commands),
+      queries_(queries),
+      voices_(std::move(availableVoices)),
+      settings_(queries.settings()) {
+    setWindowTitle(tr("Settings"));
+    resize(440, 620);
+
+    auto* outer = new QVBoxLayout(this);
+    auto* scroll = new QScrollArea(this);
+    scroll->setWidgetResizable(true);
+    scroll->setHorizontalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
+    auto* content = new QWidget(scroll);
+    auto* layout = new QVBoxLayout(content);
+    contentLayout_ = layout;
+    scroll->setWidget(content);
+    outer->addWidget(scroll, 1);
+
+    // Crew
+    auto* crew = new QGroupBox(tr("Crew"), content);
+    auto* crewForm = new QFormLayout(crew);
+    crewForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    seat_ = new QComboBox(crew);
+    seat_->addItem(tr("Captain (left seat)"), static_cast<int>(domain::Seat::Captain));
+    seat_->addItem(tr("First officer (right seat)"), static_cast<int>(domain::Seat::FirstOfficer));
+    seat_->setCurrentIndex(settings_.userSeat == domain::Seat::Captain ? 0 : 1);
+    crewForm->addRow(tr("Your seat"), seat_);
+    auto* seatNote = new QLabel(tr("The virtual crew member takes the other seat."), crew);
+    seatNote->setProperty("role", "muted");
+    seatNote->setWordWrap(true);
+    crewForm->addRow(seatNote);
+    captainVoice_ = makeVoiceCombo(settings_.captainVoice);
+    officerVoice_ = makeVoiceCombo(settings_.firstOfficerVoice);
+    crewForm->addRow(tr("Captain voice"), captainVoice_);
+    crewForm->addRow(tr("First officer voice"), officerVoice_);
+    volume_ = new QSlider(Qt::Horizontal, crew);
+    volume_->setRange(0, 100);
+    volume_->setValue(static_cast<int>(settings_.volume * 100.0 + 0.5));
+    auto* volumeLabel = new QLabel(percent(volume_->value()), crew);
+    volumeLabel->setMinimumWidth(44);
+    connect(volume_, &QSlider::valueChanged, volumeLabel, [volumeLabel](int value) { volumeLabel->setText(percent(value)); });
+    auto* volumeRow = new QHBoxLayout();
+    volumeRow->addWidget(volume_, 1);
+    volumeRow->addWidget(volumeLabel);
+    crewForm->addRow(tr("Volume"), volumeRow);
+    layout->addWidget(crew);
+
+    // Buttons
+    auto* buttons = new QGroupBox(tr("Buttons"), content);
+    auto* buttonsLayout = new QVBoxLayout(buttons);
+    buildBindingEditor(buttonsLayout, tr("Primary button"), settings_.primaryButton, primary_);
+    buildBindingEditor(buttonsLayout, tr("Secondary button"), settings_.secondaryButton, secondary_);
+    layout->addWidget(buttons);
+
+    buildAircraftOptions(layout, settings_);
+    buildTestActions(layout);
+    layout->addStretch(1);
+
+    auto* box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this);
+    connect(box, &QDialogButtonBox::accepted, this, [this] {
+        apply();
+        accept();
+    });
+    connect(box->button(QDialogButtonBox::Apply), &QPushButton::clicked, this, &SettingsDialog::apply);
+    connect(box, &QDialogButtonBox::rejected, this, &QDialog::reject);
+    outer->addWidget(box);
+}
+
+void SettingsDialog::setDumpInputEventsHandler(std::function<void()> handler) {
+    if (!handler) {
+        return;
+    }
+    auto* button = new QPushButton(tr("Dump input events"), this);
+    button->setToolTip(tr("Writes the input events of the loaded aircraft to the log (diagnostic)"));
+    connect(button, &QPushButton::clicked, this, [handler = std::move(handler)] { handler(); });
+    // Before the trailing stretch of the content
+    auto* box = static_cast<QBoxLayout*>(contentLayout_);
+    box->insertWidget(box->count() - 1, button);
+}
+
+QComboBox* SettingsDialog::makeVoiceCombo(const std::string& current) {
+    auto* combo = new QComboBox(this);
+    combo->addItems(voices_);
+    const auto name = QString::fromStdString(current);
+    if (combo->findText(name) < 0) {
+        combo->addItem(name);
+    }
+    combo->setCurrentText(name);
+    return combo;
+}
+
+void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
+                                        BindingEditor& editor) {
+    auto* heading = new QLabel(title, this);
+    heading->setProperty("role", "title");
+    editor.kind = new QComboBox(this);
+    for (auto kind : {Kind::None, Kind::SimEvent, Kind::LocalVariable, Kind::Keyboard, Kind::Joystick}) {
+        editor.kind->addItem(kindName(kind), static_cast<int>(kind));
+    }
+    editor.kind->setCurrentIndex(editor.kind->findData(static_cast<int>(binding.kind)));
+    editor.value = new QLineEdit(QString::fromStdString(binding.value), this);
+    editor.hint = new QLabel(hintOf(binding.kind), this);
+    editor.hint->setProperty("role", "muted");
+    editor.hint->setWordWrap(true);
+
+    auto* row = new QHBoxLayout();
+    row->addWidget(editor.kind, 1);
+    row->addWidget(editor.value, 2);
+    parent->addWidget(heading);
+    static_cast<QBoxLayout*>(parent)->addLayout(row);
+    parent->addWidget(editor.hint);
+
+    // The editor lives in this dialog (member), so the pointer stays valid
+    auto update = [&editor] {
+        const auto kind = static_cast<Kind>(editor.kind->currentData().toInt());
+        editor.hint->setText(hintOf(kind));
+        editor.value->setEnabled(kind != Kind::None);
+    };
+    connect(editor.kind, &QComboBox::currentIndexChanged, this, update);
+    update();
+}
+
+void SettingsDialog::buildAircraftOptions(QLayout* parent, const app::Settings& settings) {
+    for (const auto& module : queries_.aircraftModules().modules()) {
+        const auto options = module->options();
+        if (options.empty()) {
+            continue;
+        }
+        auto* group = new QGroupBox(QString::fromStdString(module->displayName()), this);
+        auto* form = new QFormLayout(group);
+        form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+        for (const auto& option : options) {
+            auto* combo = new QComboBox(group);
+            for (const auto& choice : option.choices) {
+                combo->addItem(QString::fromStdString(choice.label), QString::fromStdString(choice.key));
+            }
+            std::string current = option.defaultChoice;
+            if (const auto m = settings.aircraftOptions.find(module->id()); m != settings.aircraftOptions.end()) {
+                if (const auto o = m->second.find(option.key); o != m->second.end()) {
+                    current = o->second;
+                }
+            }
+            combo->setCurrentIndex(std::max(0, combo->findData(QString::fromStdString(current))));
+            form->addRow(QString::fromStdString(option.label), combo);
+            optionCombos_[module->id()][option.key] = combo;
+        }
+        parent->addWidget(group);
+    }
+}
+
+void SettingsDialog::buildTestActions(QLayout* parent) {
+    const auto actions = queries_.testActions();
+    auto* group = new QGroupBox(tr("Cockpit tests"), this);
+    auto* box = new QVBoxLayout(group);
+    if (actions.empty()) {
+        auto* none = new QLabel(tr("No test actions: no supported aircraft is loaded."), group);
+        none->setProperty("role", "muted");
+        none->setWordWrap(true);
+        box->addWidget(none);
+    } else {
+        auto* module = new QLabel(QString::fromStdString(queries_.status().moduleName), group);
+        module->setProperty("role", "muted");
+        box->addWidget(module);
+        for (const auto& action : actions) {
+            auto* row = new QHBoxLayout();
+            auto* label = new QLabel(QString::fromStdString(action.label), group);
+            label->setWordWrap(true);
+            auto* run = new QPushButton(tr("Run"), group);
+            connect(run, &QPushButton::clicked, this, [this, id = action.id] { commands_.runTestAction(id); });
+            row->addWidget(label, 1);
+            row->addWidget(run);
+            box->addLayout(row);
+        }
+    }
+    parent->addWidget(group);
+}
+
+app::ButtonBinding SettingsDialog::bindingOf(const BindingEditor& editor) const {
+    app::ButtonBinding binding;
+    binding.kind = static_cast<Kind>(editor.kind->currentData().toInt());
+    binding.value = binding.kind == Kind::None ? std::string{} : editor.value->text().trimmed().toStdString();
+    return binding;
+}
+
+app::Settings SettingsDialog::collect() const {
+    app::Settings settings = settings_;
+    settings.userSeat = static_cast<domain::Seat>(seat_->currentData().toInt());
+    settings.captainVoice = captainVoice_->currentText().toStdString();
+    settings.firstOfficerVoice = officerVoice_->currentText().toStdString();
+    settings.volume = volume_->value() / 100.0;
+    settings.primaryButton = bindingOf(primary_);
+    settings.secondaryButton = bindingOf(secondary_);
+    for (const auto& [moduleId, combos] : optionCombos_) {
+        for (const auto& [key, combo] : combos) {
+            settings.aircraftOptions[moduleId][key] = combo->currentData().toString().toStdString();
+        }
+    }
+    return settings;
+}
+
+void SettingsDialog::apply() {
+    settings_ = collect();
+    commands_.updateSettings(settings_);
+}
+
+}  // namespace vc::ui

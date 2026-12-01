@@ -1,0 +1,74 @@
+#pragma once
+
+#include <memory>
+#include <string>
+#include <vector>
+
+#include "application/ports/SimulatorPort.h"
+#include "domain/Sop.h"
+
+namespace vc::app {
+
+/** An option of an aircraft module shown in the settings, e.g. the SSR policy */
+struct AircraftOption {
+    struct Choice {
+        std::string key;
+        std::string label;
+    };
+
+    std::string key;
+    std::string label;
+    std::vector<Choice> choices;
+    /** Key of the default choice */
+    std::string defaultChoice;
+};
+
+/** A cockpit action that can be tested from the settings, e.g. "Landing lights ON" */
+struct TestAction {
+    std::string id;
+    std::string label;
+    domain::CockpitActions actions;
+};
+
+/** A field of a briefing form, e.g. {"runway", "Runway", "27L"} */
+struct BriefingField {
+    std::string key;
+    std::string label;
+    /** Default value, may come from the aircraft (FMS) */
+    std::string defaultValue;
+};
+
+/**
+ * Support of one aircraft (factory of its bounded context): how it is detected, what is read, its SOP and its options.
+ * Registered in the composition root; adding an aircraft does not change the core.
+ */
+class AircraftModule {
+public:
+    virtual ~AircraftModule() = default;
+
+    /** e.g. "b38m" */
+    [[nodiscard]] virtual std::string id() const = 0;
+    /** e.g. "Boeing 737 MAX 8 (Asobo)" */
+    [[nodiscard]] virtual std::string displayName() const = 0;
+    [[nodiscard]] virtual bool matches(const AircraftIdentity& aircraft) const = 0;
+
+    /** Variables read by the SOP */
+    [[nodiscard]] virtual std::vector<VariableSpec> variables() const = 0;
+    [[nodiscard]] virtual std::unique_ptr<domain::Sop> createSop() const = 0;
+
+    [[nodiscard]] virtual std::vector<AircraftOption> options() const { return {}; }
+    [[nodiscard]] virtual std::vector<TestAction> testActions() const { return {}; }
+    [[nodiscard]] virtual std::vector<BriefingField> briefingFields(domain::BriefingKind kind,
+                                                                    const domain::VariableReader& aircraft) const {
+        (void)kind;
+        (void)aircraft;
+        return {};
+    }
+};
+
+/** Name under which the SOP reads an option: the index of the selected choice, e.g. "VC:OPTION:ssrPolicy" */
+inline std::string optionVariable(const std::string& key) {
+    return "VC:OPTION:" + key;
+}
+
+}  // namespace vc::app
