@@ -16,11 +16,14 @@
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/clock/SteadyClock.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
+#include "infrastructure/web/WebPanelServer.h"
 #include "presentation/MainWindow.h"
 
 namespace {
 
 constexpr int TICK_MS = 100;
+/** Port of the web panel of the testbench, next to the one of the app (47820) so that both can run together */
+constexpr quint16 WEB_PANEL_PORT = 47821;
 
 QString settingsPath() {
     const QString folder = QStandardPaths::writableLocation(QStandardPaths::AppConfigLocation);
@@ -53,6 +56,11 @@ int main(int argc, char* argv[]) {
 
     vc::app::CrewSession session(simulator, voices, settings, clock, registry);
 
+    vc::infra::WebPanelServer webPanel(session, session);
+    if (!webPanel.listen(WEB_PANEL_PORT)) {
+        qWarning("The web panel of the testbench could not listen on port %d", WEB_PANEL_PORT);
+    }
+
     QElapsedTimer sinceLastTick;
     sinceLastTick.start();
     QTimer ticker;
@@ -66,6 +74,7 @@ int main(int argc, char* argv[]) {
     {
         // the UI unregisters from the session when destroyed: it must go before the session
         vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices());
+        window.setWindowTitle(QStringLiteral("Virtual Crew — Testbench"));
         session.setWindowRequestObserver(&window);
         vc::testbench::ControlPanel panel(simulator, scenario);
         QObject::connect(&panel, &vc::testbench::ControlPanel::closeRequested, &window, &vc::ui::MainWindow::quit);

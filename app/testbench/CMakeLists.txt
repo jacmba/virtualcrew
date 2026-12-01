@@ -15,7 +15,8 @@ qt_add_executable(virtualcrew-testbench WIN32
 target_include_directories(virtualcrew-testbench PRIVATE ..)
 target_compile_definitions(virtualcrew-testbench PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
 target_link_libraries(virtualcrew-testbench PRIVATE
-    vc_testbench_core vc_b38m vc_infra_audio vc_infra_persistence vc_infra_clock vc_presentation Qt6::Widgets)
+    vc_testbench_core vc_b38m vc_infra_audio vc_infra_persistence vc_infra_clock vc_infra_web vc_presentation
+    Qt6::Widgets)
 
 # Tests of the simulated aircraft (the GoogleTest targets are declared before this folder is added)
 if(TARGET GTest::gtest_main)

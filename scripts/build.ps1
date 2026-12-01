@@ -16,7 +16,8 @@ $vswhere = Join-Path $installer "vswhere.exe"
 $vs = & $vswhere -latest -products * -property installationPath
 $vcvars = Join-Path $vs "VC\Auxiliary\Build\vcvars64.bat"
 # cmd expands %PATH% when parsing the whole line, before vcvars runs: the tools are added here
-$env:PATH = "C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;$env:PATH"
+# Qt bin: the Qt DLLs needed to run the test executables
+$env:PATH = "C:\Qt\Tools\CMake_64\bin;C:\Qt\Tools\Ninja;C:\Qt\6.8.1\msvc2022_64\bin;$env:PATH"
 
 if ($BuildDir -ne "") {
     $configure = "cmake --preset $Preset -B `"$BuildDir`""
