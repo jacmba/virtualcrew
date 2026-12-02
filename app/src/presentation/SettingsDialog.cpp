@@ -107,6 +107,9 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     startMinimized_ = new QCheckBox(tr("Start minimized in the system tray"), application);
     startMinimized_->setChecked(settings_.startMinimized);
     applicationLayout->addWidget(startMinimized_);
+    closeWithSimulator_ = new QCheckBox(tr("Close when the simulator exits"), application);
+    closeWithSimulator_->setChecked(settings_.closeWithSimulator);
+    applicationLayout->addWidget(closeWithSimulator_);
     layout->addWidget(application);
 
     // Buttons
@@ -269,6 +272,7 @@ app::Settings SettingsDialog::collect() const {
     settings.firstOfficerVoice = officerVoice_->currentText().toStdString();
     settings.volume = volume_->value() / 100.0;
     settings.startMinimized = startMinimized_->isChecked();
+    settings.closeWithSimulator = closeWithSimulator_->isChecked();
     settings.primaryButton = bindingOf(primary_);
     settings.secondaryButton = bindingOf(secondary_);
     for (const auto& [moduleId, combos] : optionCombos_) {

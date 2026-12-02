@@ -264,3 +264,31 @@ TEST_F(CrewSessionTest, InputFocusIsResetWithTheFlightAndOnDisconnect) {
     tick();
     EXPECT_EQ(focusWrites(simulator), (std::vector<double>{0}));
 }
+
+namespace {
+
+class QuitObserver final : public app::WindowRequestObserver {
+public:
+    void showWindowRequested() override {}
+    void quitRequested() override { ++quits; }
+    int quits = 0;
+};
+
+}  // namespace
+
+TEST_F(CrewSessionTest, TheApplicationClosesWithTheSimulatorIfSet) {
+    QuitObserver observer;
+    session->setWindowRequestObserver(&observer);
+    simulator.requests.push_back(app::SimulatorRequest::SimulatorQuit);
+    tick();
+    EXPECT_EQ(observer.quits, 1);
+
+    auto updated = session->settings();
+    updated.closeWithSimulator = false;
+    session->updateSettings(updated);
+    tick();
+    simulator.requests.push_back(app::SimulatorRequest::SimulatorQuit);
+    tick();
+    EXPECT_EQ(observer.quits, 1);
+    session->setWindowRequestObserver(nullptr);
+}

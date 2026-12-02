@@ -22,6 +22,8 @@ class WindowRequestObserver {
 public:
     virtual ~WindowRequestObserver() = default;
     virtual void showWindowRequested() = 0;
+    /** The application should close (the simulator exited) */
+    virtual void quitRequested() {}
 };
 
 /**

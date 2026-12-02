@@ -37,6 +37,7 @@ public:
     void statusChanged(const app::CrewStatusView& status) override;
     // app::WindowRequestObserver
     void showWindowRequested() override;
+    void quitRequested() override;
 
 public slots:
     /** Really quits: lets the window close and ends the application */

@@ -41,6 +41,8 @@ struct Settings {
     double volume = 1.0;
     /** The application starts hidden in the system tray */
     bool startMinimized = true;
+    /** The application closes when the simulator exits (as the add-ons started by exe.xml) */
+    bool closeWithSimulator = true;
     ButtonBinding primaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.PRIMARY"};
     ButtonBinding secondaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.SECONDARY"};
     /** Options of the aircraft modules, by module id then option key, value = choice key */

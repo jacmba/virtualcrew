@@ -33,7 +33,8 @@ struct VariableSpec {
 };
 
 /** A request of the user received through the simulator */
-enum class SimulatorRequest { PrimaryButton, SecondaryButton, ShowWindow };
+/** Requests from the simulator. SimulatorQuit: the simulator is closing (the application may close with it) */
+enum class SimulatorRequest { PrimaryButton, SecondaryButton, ShowWindow, SimulatorQuit };
 
 /**
  * The simulator (driven port). Implemented with SimConnect, and by a simulated aircraft in the testbench. All calls are

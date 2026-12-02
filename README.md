@@ -35,9 +35,13 @@ The toolbar package is in [toolbar/](toolbar/README.md).
 ## Package
 
 ```powershell
-powershell -ExecutionPolicy Bypass -File scripts\package.ps1
+powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-NoBuild] [-NoInstaller] [-Sign]
 ```
 
-Builds the release and writes `dist\VirtualCrew-<version>-<commit>.zip`: the application with its Qt DLLs and voices,
-the toolbar package (built if `toolbar\Packages` exists, sources otherwise) and
-[installer/INSTALL.txt](installer/INSTALL.txt) with the manual installation.
+Builds the release and writes `dist\VirtualCrew-<version>-<commit>.zip`: the application with its Qt DLLs, the
+app-local VC++ runtime and voices, the toolbar package (built if `toolbar\Packages` exists, sources otherwise), the EFB
+app (if built) and [installer/INSTALL.txt](installer/INSTALL.txt) with the manual installation. It then builds the
+installer ([installer/](installer/README.md)) with that zip embedded, runs its tests and writes the single file
+`dist\VirtualCrewSetup-<version>-<commit>.exe` (`-Sign` signs it with signtool). It also refreshes a fixed copy of the
+application in `dist\VirtualCrew` (skipped with a warning if it is running from there), so the `exe.xml` of the
+simulator can point to `dist\VirtualCrew\virtualcrew.exe` for good.

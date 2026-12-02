@@ -265,6 +265,7 @@ void SimConnectSimulator::dispatch(const void* raw) {
         case SIMCONNECT_RECV_ID_QUIT:
             qInfo("SimConnect: the simulator quit");
             closeConnection();
+            requests_.push_back(app::SimulatorRequest::SimulatorQuit);
             break;
         case SIMCONNECT_RECV_ID_EXCEPTION:
             onException(raw);

@@ -62,6 +62,7 @@ private:
     QComboBox* officerVoice_ = nullptr;
     QSlider* volume_ = nullptr;
     QCheckBox* startMinimized_ = nullptr;
+    QCheckBox* closeWithSimulator_ = nullptr;
     BindingEditor primary_;
     BindingEditor secondary_;
     /** module id → option key → combo */

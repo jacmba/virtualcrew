@@ -1,0 +1,30 @@
+#pragma once
+// Win32 wizard (install) and confirmation dialogs (uninstall), plus helpers shared with the silent mode.
+#include "core/Args.h"
+#include "engine/Engine.h"
+
+#include <windows.h>
+
+#include <filesystem>
+#include <string>
+
+namespace vcsetup::ui {
+
+// The zip to install: the RCDATA resource, or the file given with /payload=.
+struct Payload {
+    const void* data = nullptr;
+    size_t size = 0;
+    std::string storage; // holds the bytes of a /payload= file
+    std::wstring error;
+};
+Payload loadPayload(const CommandLine& cl);
+
+std::filesystem::path defaultInstallDir();
+std::filesystem::path startMenuShortcutPath();
+// Folder to uninstall: /dir, the folder of this executable if it has install.ini, or the registry entry.
+std::filesystem::path resolveUninstallDir(const CommandLine& cl);
+
+int runWizard(HINSTANCE instance, const CommandLine& cl);
+int runUninstallInteractive(const CommandLine& cl);
+
+} // namespace vcsetup::ui

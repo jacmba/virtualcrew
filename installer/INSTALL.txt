@@ -1,10 +1,20 @@
 VIRTUAL CREW PARA MSFS 2024 - INSTALACIÓN MANUAL
 =================================================
 
+Instalador (recomendado)
+------------------------
+  Ejecuta VirtualCrewSetup-<versión>.exe: instala la app para tu usuario (sin permisos de administrador),
+  copia el panel del toolbar y la app EFB a la carpeta Community, y puede arrancar Virtual Crew con el simulador
+  (exe.xml) y crear un acceso en el menú Inicio. Detecta MSFS 2024 (Microsoft Store o Steam). Se desinstala desde
+  "Aplicaciones instaladas" de Windows; los ajustes en %LOCALAPPDATA%\VirtualCrew se conservan.
+  Modo silencioso: VirtualCrewSetup.exe /S (ver installer\README.md).
+
+  Lo que sigue es la instalación manual, como alternativa.
+
 Contenido del zip
 -----------------
   VirtualCrew\            la aplicación (virtualcrew.exe, DLL de Qt, SimConnect.dll y voces)
-  Community\              el paquete del toolbar ya compilado (si viene incluido)
+  Community\              los paquetes del toolbar y de la app EFB ya compilados (si vienen incluidos)
   toolbar-source\         o bien las fuentes del paquete del toolbar, para compilarlo (ver paso 2)
   exe.xml.example         ejemplo para arrancar la app junto con el simulador
   INSTALL.txt             este archivo
@@ -12,8 +22,7 @@ Contenido del zip
 Requisitos
 ----------
   - Windows 10/11 de 64 bits y MSFS 2024.
-  - Microsoft Visual C++ Redistributable 2015-2022 x64 (ya está instalado si tienes Visual Studio 2022;
-    si no: https://aka.ms/vs/17/release/vc_redist.x64.exe).
+  - El runtime de Visual C++ ya va junto a virtualcrew.exe (no hace falta instalar nada más).
 
 
 1. Instalar la aplicación

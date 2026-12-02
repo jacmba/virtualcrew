@@ -1,0 +1,3 @@
+#pragma once
+#define VC_VERSION_STR "@VC_VERSION_STR@"
+#define VC_VERSION_NUM @VC_V1@,@VC_V2@,@VC_V3@,@VC_V4@

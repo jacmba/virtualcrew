@@ -458,6 +458,10 @@ void MainWindow::showWindowRequested() {
     activateWindow();
 }
 
+void MainWindow::quitRequested() {
+    quit();
+}
+
 void MainWindow::quit() {
     quitting_ = true;
     close();

@@ -345,6 +345,11 @@ void CrewSession::handleRequest(SimulatorRequest request) {
                 windowObserver_->showWindowRequested();
             }
             break;
+        case SimulatorRequest::SimulatorQuit:
+            if (settings_.closeWithSimulator && windowObserver_ != nullptr) {
+                windowObserver_->quitRequested();
+            }
+            break;
     }
 }
 
