@@ -220,7 +220,13 @@ TEST(Engine, UpgradeRemovesStaleFiles)
     ZipBuilder z2;
     z2.add("VirtualCrew/virtualcrew.exe", "EXE2");
     z2.finish();
-    ASSERT_TRUE(runInstall(z2.buf, z2.size, f.options()).ok);
+    const OperationResult upgraded = runInstall(z2.buf, z2.size, f.options());
+    ASSERT_TRUE(upgraded.ok);
+    bool replaced = false;
+    for (const auto& n : upgraded.notes) {
+        replaced = replaced || n.find(L"Replaced the previous version") != std::wstring::npos;
+    }
+    EXPECT_TRUE(replaced);
     EXPECT_EQ(read(f.app / L"virtualcrew.exe"), "EXE2");
     EXPECT_FALSE(fs::exists(f.app / L"old.dll"));
     EXPECT_TRUE(fs::exists(f.app / L"mine.txt"));

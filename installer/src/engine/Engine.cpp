@@ -221,7 +221,8 @@ OperationResult runInstall(const void* payload, size_t payloadSize, const Instal
     if (!extractAll(appItems, L"Copying", 5, 80)) {
         return result;
     }
-    result.notes.push_back(L"Installed the application in " + installDir.wstring());
+    result.notes.push_back((hasPrevious ? L"Replaced the previous version in " : L"Installed the application in ") +
+                           installDir.wstring());
 
     // Community packages: replace the folders of the same name
     std::vector<std::wstring> installedFolders;

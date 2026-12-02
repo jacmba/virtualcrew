@@ -1,7 +1,7 @@
 # Virtual Crew installer
 
 One self-contained `VirtualCrewSetup-<version>.exe`: pure C++20 + Win32 (no Qt), static CRT (`/MT`), no administrator
-rights. The package (the zip staged by `scripts\package.ps1`) is embedded as an `RCDATA` resource and decompressed with
+rights. The package (a zip built in a temp folder by `scripts\package.ps1`) is embedded as an `RCDATA` resource and decompressed with
 [miniz](https://github.com/richgel999/miniz) 3.0.2 (fetched by CMake).
 
 ## What it does
@@ -9,9 +9,11 @@ rights. The package (the zip staged by `scripts\package.ps1`) is embedded as an 
 1. Detects MSFS 2024 from `UserCfg.opt` (Microsoft Store: `%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache`,
    Steam: `%APPDATA%\Microsoft Flight Simulator 2024`). `InstalledPackagesPath` + `\Community` is the Community folder;
    `exe.xml` is next to `UserCfg.opt`. Store is preferred when both exist; the wizard lets you choose or browse.
-2. Installs `VirtualCrew\*` in `%LOCALAPPDATA%\Programs\VirtualCrew` (editable) and copies `Community\virtualcrew-toolbar`
-   and `Community\virtualcrew-efb` (whichever the package has) into Community, replacing the folders of the same name.
-   If the package only has `toolbar-source\` it is skipped and the finish page says so.
+2. Installs `VirtualCrew\*` in the existing install folder (from the uninstall registry entry) or
+   `%LOCALAPPDATA%\Programs\VirtualCrew`, replacing the previous files listed in `install.ini`. It copies
+   `Community\virtualcrew-toolbar` and `Community\virtualcrew-efb` into Community, replacing the folders of the same name.
+   No uninstall is required; settings in `%LOCALAPPDATA%\VirtualCrew` are kept. A leftover `toolbar-source\` in an old zip
+   is still skipped and the finish page says so.
 3. Optionally merges a `<Launch.Addon>` "Virtual Crew" (`--minimized`) into `exe.xml`: the rest of the file stays
    byte-identical (other add-ons, comments, line endings, encoding), `exe.xml.virtualcrew.bak` is written before the first
    change, a missing file is created.
@@ -88,11 +90,11 @@ installer/
 
 ## Build
 
-`scripts\package.ps1` builds the whole thing. To work on the installer alone:
+`scripts\package.ps1` builds the application, Community packages and this installer. To work on the installer alone:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build.ps1                 # dev build + tests
-powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload dist\VirtualCrew-0.1.0-abc1234.zip -Version 0.1.0
+powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload <payload.zip> -Version 0.1.0
 ```
 
 The wizard cannot be exercised by the unit tests (the logic it calls is); check the look with `/preview`.

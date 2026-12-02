@@ -1,7 +1,7 @@
 # Configures, builds and tests the installer on its own (Release, Ninja, MSVC x64) into build\installer.
 # Usage:
 #   installer\build.ps1                                   dev installer with an empty payload (for the unit tests)
-#   installer\build.ps1 -Payload dist\VirtualCrew-0.1.0-abc1234.zip -Version 0.1.0
+#   installer\build.ps1 -Payload <payload.zip> -Version 0.1.0
 #   installer\build.ps1 -Config Debug -NoTest
 # The result is build\installer\VirtualCrewSetup.exe
 param(

@@ -28,6 +28,7 @@ so you can see which path works.
 
 ```
 toolbar/
+├─ build.ps1                               # runs fspackagetool and checks the Community package
 ├─ VirtualCrewToolbar.xml                  # project for the MSFS package builder
 ├─ PackageDefinitions/virtualcrew-toolbar.xml   # asset groups: SPB (panel definition) + Copy (html_ui)
 └─ PackageSources/
@@ -40,13 +41,14 @@ toolbar/
 
 ## Build
 
-Option A, command line (MSFS 2024 SDK installed):
+Requires the MSFS 2024 SDK (`C:\MSFS 2024 SDK`, or `$env:MSFS2024_SDK`). `scripts\package.ps1` runs this script. It
+calls `fspackagetool.exe` (close MSFS if the build hangs).
 
-```
-"C:\MSFS 2024 SDK\Tools\bin\fspackagetool.exe" -nopause "D:\projects\virtualcrew\toolbar\VirtualCrewToolbar.xml"
+```powershell
+powershell -ExecutionPolicy Bypass -File toolbar\build.ps1
 ```
 
-Option B: MSFS in developer mode, Project Editor, open `VirtualCrewToolbar.xml`, Build All.
+Alternatively: MSFS in developer mode, Project Editor, open `VirtualCrewToolbar.xml`, Build All.
 
 The result is `toolbar\Packages\virtualcrew-toolbar\` with `InGamePanels\virtualcrew-toolbar.spb`, `html_ui\...`,
 `layout.json` and `manifest.json`.

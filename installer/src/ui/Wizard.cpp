@@ -804,6 +804,8 @@ std::wstring welcomeText()
     return L"This wizard installs Virtual Crew " + versionText() +
            L", the virtual flight crew for MSFS 2024: the application for your user (no administrator rights) and the toolbar "
            L"panel and EFB app in the simulator's Community folder.\r\n\r\n"
+           L"If Virtual Crew is already installed, this setup replaces it in place: you do not need to uninstall first. "
+           L"Your settings in %LOCALAPPDATA%\\VirtualCrew are kept.\r\n\r\n"
            L"Close the simulator and Virtual Crew before continuing.";
 }
 
@@ -1310,6 +1312,12 @@ Payload loadPayload(const CommandLine& cl)
 
 fs::path defaultInstallDir()
 {
+    if (const auto location = platform::readInstallLocation()) {
+        const fs::path p(*location);
+        if (!p.empty() && p.has_relative_path()) {
+            return p;
+        }
+    }
     return platform::knownFolder(platform::KnownFolder::LocalAppData) / L"Programs" / L"VirtualCrew";
 }
 

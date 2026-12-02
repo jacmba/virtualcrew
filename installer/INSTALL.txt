@@ -5,7 +5,8 @@ Instalador (recomendado)
 ------------------------
   Ejecuta VirtualCrewSetup-<versión>.exe: instala la app para tu usuario (sin permisos de administrador),
   copia el panel del toolbar y la app EFB a la carpeta Community, y puede arrancar Virtual Crew con el simulador
-  (exe.xml) y crear un acceso en el menú Inicio. Detecta MSFS 2024 (Microsoft Store o Steam). Se desinstala desde
+  (exe.xml) y crear un acceso en el menú Inicio. Detecta MSFS 2024 (Microsoft Store o Steam). Si ya hay una
+  instalación, la sustituye en el mismo sitio (no hace falta desinstalar). Se desinstala desde
   "Aplicaciones instaladas" de Windows; los ajustes en %LOCALAPPDATA%\VirtualCrew se conservan.
   Modo silencioso: VirtualCrewSetup.exe /S (ver installer\README.md).
 
@@ -14,8 +15,7 @@ Instalador (recomendado)
 Contenido del zip
 -----------------
   VirtualCrew\            la aplicación (virtualcrew.exe, DLL de Qt, SimConnect.dll y voces)
-  Community\              los paquetes del toolbar y de la app EFB ya compilados (si vienen incluidos)
-  toolbar-source\         o bien las fuentes del paquete del toolbar, para compilarlo (ver paso 2)
+  Community\              los paquetes del toolbar y de la app EFB ya compilados
   exe.xml.example         ejemplo para arrancar la app junto con el simulador
   INSTALL.txt             este archivo
 
@@ -37,16 +37,10 @@ Requisitos
   Se guardan en %LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json.
 
 
-2. Instalar el panel del toolbar (opcional, recomendado)
---------------------------------------------------------
-  Si el zip trae la carpeta Community\virtualcrew-toolbar:
-    Cópiala a tu carpeta Community de MSFS 2024 y reinicia el simulador.
-
-  Si solo trae toolbar-source\, hay que compilarlo una vez con el SDK de MSFS 2024:
-    a) Línea de comandos (con el simulador cerrado):
-         "C:\MSFS 2024 SDK\Tools\bin\fspackagetool.exe" -nopause "<ruta>\toolbar-source\VirtualCrewToolbar.xml"
-    b) O en MSFS con el modo desarrollador: Project Editor > Open > VirtualCrewToolbar.xml > Build All.
-    El resultado queda en toolbar-source\Packages\virtualcrew-toolbar: cópialo a la carpeta Community.
+2. Instalar el panel del toolbar y la app EFB
+---------------------------------------------
+  Copia las carpetas de Community\ (virtualcrew-toolbar y virtualcrew-efb) a tu carpeta Community de
+  MSFS 2024 y reinicia el simulador.
 
   Dónde está la carpeta Community:
     - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
