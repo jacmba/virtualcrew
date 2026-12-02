@@ -2,7 +2,8 @@
 # packages, then installer\ with the payload embedded as dist\VirtualCrewSetup-<version>-<commit>.exe.
 # The application carries the VC++ runtime next to the exe (app-local deployment), so a clean machine needs nothing.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Sign]
-#   -Sign  sign the setup exe with signtool (SHA-256, DigiCert timestamp, certificate from the store)
+#   -Sign  sign virtualcrew.exe (in the payload) and the setup exe with signtool
+#          (SHA-256, DigiCert timestamp, certificate from the store)
 param(
     [switch]$Sign
 )
@@ -11,6 +12,21 @@ $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $qtBin = "C:\Qt\6.8.1\msvc2022_64\bin"
 $buildApp = Join-Path $root "build\release\app"
+
+function Find-SignTool {
+    $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+    if (-not (Test-Path $kits)) { return $null }
+    Get-ChildItem $kits -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+        Where-Object { $_.FullName -like "*\x64\signtool.exe" } |
+        Sort-Object FullName -Descending |
+        Select-Object -First 1
+}
+
+function Sign-File([string]$path, $tool) {
+    if (-not $tool) { return }
+    & $tool.FullName sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $path
+    if ($LASTEXITCODE -ne 0) { Write-Error "signtool failed: $path"; exit 1 }
+}
 
 & powershell -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot "build.ps1") -Preset release
 if ($LASTEXITCODE -ne 0) { Write-Error "Release build failed"; exit 1 }
@@ -66,6 +82,16 @@ try {
         Copy-Item (Join-Path $root "voices\$voice\*.wav") $target
     }
 
+    $signtool = $null
+    if ($Sign) {
+        $signtool = Find-SignTool
+        if (-not $signtool) {
+            Write-Warning "signtool.exe not found (Windows SDK): executables are not signed"
+        } else {
+            Sign-File (Join-Path $app "virtualcrew.exe") $signtool
+        }
+    }
+
     Copy-Item -Recurse $toolbar (Join-Path $stage "Community\virtualcrew-toolbar")
     Copy-Item -Recurse $efb (Join-Path $stage "Community\virtualcrew-efb")
     Copy-Item (Join-Path $root "installer\INSTALL.txt") $stage
@@ -81,18 +107,7 @@ try {
     $setup = Join-Path $dist "VirtualCrewSetup-$version-$commit.exe"
     Copy-Item (Join-Path $root "build\installer\VirtualCrewSetup.exe") $setup -Force
     if ($Sign) {
-        $signtool = $null
-        $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
-        if (Test-Path $kits) {
-            $signtool = Get-ChildItem $kits -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
-                Where-Object { $_.FullName -like "*\x64\signtool.exe" } | Sort-Object FullName -Descending | Select-Object -First 1
-        }
-        if (-not $signtool) {
-            Write-Warning "signtool.exe not found (Windows SDK): the installer is not signed"
-        } else {
-            & $signtool.FullName sign /fd sha256 /tr http://timestamp.digicert.com /td sha256 /a $setup
-            if ($LASTEXITCODE -ne 0) { Write-Error "signtool failed"; exit 1 }
-        }
+        Sign-File $setup $signtool
     }
     Write-Host "Installer: $setup"
 } finally {

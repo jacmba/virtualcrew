@@ -40,4 +40,4 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Sign]
 
 Builds the release application, the toolbar package ([toolbar/build.ps1](toolbar/build.ps1)), the EFB app
 ([efb/build.ps1](efb/build.ps1)) and the installer ([installer/](installer/README.md)) in one step. The only output is
-`dist\VirtualCrewSetup-<version>-<commit>.exe` (`-Sign` signs it with signtool).
+`dist\VirtualCrewSetup-<version>-<commit>.exe` (`-Sign` signs `virtualcrew.exe` and the setup with signtool).
