@@ -1,6 +1,9 @@
 #include "presentation/SettingsDialog.h"
 
 #include <QCheckBox>
+#include <QCoreApplication>
+#include <QDir>
+#include <QFileInfo>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QFormLayout>
@@ -12,6 +15,7 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSlider>
+#include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
 
@@ -22,6 +26,18 @@ namespace vc::ui {
 namespace {
 
 using Kind = app::ButtonBinding::Kind;
+
+constexpr auto COPYRIGHT_YEAR = "2026";
+constexpr auto REPOSITORY_URL = "https://github.com/jacmba/virtualcrew/blob/master/";
+
+/** Link to a document shipped next to the executable, or to the repository when it is not there (development) */
+QString documentUrl(const QString& shippedName, const QString& repositoryName) {
+    const QString local = QDir(QCoreApplication::applicationDirPath()).filePath(shippedName);
+    if (QFileInfo::exists(local)) {
+        return QUrl::fromLocalFile(local).toString();
+    }
+    return QString::fromLatin1(REPOSITORY_URL) + repositoryName;
+}
 
 QString hintOf(Kind kind) {
     switch (kind) {
@@ -130,12 +146,28 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     auto* logo = new QLabel(this);
     logo->setPixmap(QPixmap(QStringLiteral(":/brand/jacinsoft-white-256.png"))
                         .scaled(20, 20, Qt::KeepAspectRatio, Qt::SmoothTransformation));
-    auto* aboutText = new QLabel(tr("Virtual Crew %1 — by Jacinsoft").arg(QStringLiteral(VC_VERSION)), this);
+    auto* aboutText = new QLabel(tr("Virtual Crew %1 — by Jacinsoft, %2")
+                                     .arg(QStringLiteral(VC_VERSION), QString::fromLatin1(COPYRIGHT_YEAR)),
+                                 this);
     aboutText->setStyleSheet(QStringLiteral("color: #6f7f90; font-size: 11px;"));
     about->addWidget(logo);
     about->addWidget(aboutText);
     about->addStretch(1);
     outer->addLayout(about);
+
+    const QString linkStyle = QStringLiteral("color: #42A5F5;");
+    auto* license = new QLabel(
+        tr("Free software under the <a href=\"%1\" style=\"%3\">GNU GPL v3 or later</a>, without any warranty. "
+           "<a href=\"%2\" style=\"%3\">Third-party notices</a>")
+            .arg(documentUrl(QStringLiteral("LICENSE.txt"), QStringLiteral("LICENSE")),
+                 documentUrl(QStringLiteral("THIRD-PARTY-NOTICES.txt"), QStringLiteral("THIRD-PARTY-NOTICES.txt")),
+                 linkStyle),
+        this);
+    license->setTextFormat(Qt::RichText);
+    license->setOpenExternalLinks(true);
+    license->setAlignment(Qt::AlignCenter);
+    license->setStyleSheet(QStringLiteral("color: #6f7f90; font-size: 11px;"));
+    outer->addWidget(license);
 
     auto* box = new QDialogButtonBox(QDialogButtonBox::Ok | QDialogButtonBox::Apply | QDialogButtonBox::Cancel, this);
     connect(box, &QDialogButtonBox::accepted, this, [this] {
