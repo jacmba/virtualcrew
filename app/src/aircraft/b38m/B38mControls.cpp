@@ -134,6 +134,14 @@ CockpitActions battery(bool on) {
     return actions;
 }
 
+CockpitActions emergencyExitLights(int position) {
+    CockpitActions actions{set(var::EmergencyExitLightsCover, cover::Open), set(var::EmergencyExitLights, position)};
+    if (position == exitLights::Armed) {
+        actions.push_back(set(var::EmergencyExitLightsCover, cover::Closed));
+    }
+    return actions;
+}
+
 CockpitActions groundPowerOn() {
     return selector(var::GroundPower, groundPower::On);
 }
@@ -175,7 +183,8 @@ CockpitActions autobrake(int position) {
 
 CockpitActions transponderTaRa(bool on) {
     if (!on) {
-        return selector(var::XpdrMode, xpdr::Standby);
+        // the TCAS leaves TA/RA too: XPNDR, ready to be set to TA/RA again
+        return {set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::Xpndr)};
     }
     return {set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)};
 }
@@ -183,6 +192,20 @@ CockpitActions transponderTaRa(bool on) {
 CockpitActions transponderPreflight() {
     return {set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
             set(var::XpdrOperatingMode, xpdr::TaRa)};
+}
+
+CockpitActions mcpAltitude(int feet) {
+    return {CockpitAction::keyEvent("AP_ALT_VAR_SET_ENGLISH", feet)};
+}
+
+CockpitActions headingBug(int degrees) {
+    return {CockpitAction::keyEvent("HEADING_BUG_SET", degrees)};
+}
+
+CockpitActions altimeters(double hectopascals) {
+    // KOHLSMAN_SET takes millibars * 16, the second parameter is the index of the altimeter
+    const double value = std::round(hectopascals * 16.0);
+    return {CockpitAction::keyEvent("KOHLSMAN_SET", value, 1.0), CockpitAction::keyEvent("KOHLSMAN_SET", value, 2.0)};
 }
 
 CockpitActions fmcLegsPage(domain::Seat seat) {
@@ -245,6 +268,47 @@ bool hasValue(const VariableReader& aircraft, std::string_view name) {
 
 bool ssrPolicyIvao(const VariableReader& aircraft) {
     return aircraft.read(var::SsrPolicy) == 1.0;
+}
+
+std::optional<int> briefedInitialAltitude(const VariableReader& aircraft) {
+    const double value =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::InitialAltitude));
+    return std::isnan(value) || value <= 0.0 ? std::nullopt : std::optional(static_cast<int>(std::lround(value)));
+}
+
+std::optional<int> briefedRunwayHeading(const VariableReader& aircraft) {
+    const double value =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::RunwayHeading));
+    return std::isnan(value) || value <= 0.0 ? std::nullopt : std::optional(static_cast<int>(std::lround(value)));
+}
+
+std::optional<double> briefedQnh(const VariableReader& aircraft) {
+    const double value = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::Qnh));
+    return std::isnan(value) || value <= 0.0 ? std::nullopt : std::optional(value);
+}
+
+bool mcpAltitudeSet(const VariableReader& aircraft) {
+    const auto altitude = briefedInitialAltitude(aircraft);
+    return !altitude || std::abs(aircraft.read(var::SelectedAltitude) - *altitude) < 1.0;
+}
+
+bool headingBugSet(const VariableReader& aircraft) {
+    const auto heading = briefedRunwayHeading(aircraft);
+    if (!heading) {
+        return true;
+    }
+    const double difference = std::fmod(std::abs(aircraft.read(var::HeadingBug) - *heading), 360.0);
+    return difference < 1.0 || difference > 359.0;
+}
+
+bool altimetersSet(const VariableReader& aircraft) {
+    const auto qnh = briefedQnh(aircraft);
+    return !qnh || (std::abs(aircraft.read(var::Qnh) - *qnh) < 0.5 &&
+                    std::abs(aircraft.read(var::QnhFirstOfficer) - *qnh) < 0.5);
+}
+
+bool lastFlight(const VariableReader& aircraft) {
+    return aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::LastFlight)) > 0.5;
 }
 
 int briefedTakeoffFlaps(const VariableReader& aircraft) {
@@ -369,6 +433,19 @@ bool pressurizationSet(const VariableReader& aircraft) {
 bool apuOn(const VariableReader& aircraft) {
     const double value = aircraft.read(var::ApuSwitch);
     return value == apu::On || value == apu::Start;
+}
+
+bool night(const VariableReader& aircraft) {
+    const double time = aircraft.read(var::TimeOfDay);
+    return time == 2.0 || time == 3.0;
+}
+
+bool wingLightsOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::WingLight});
+}
+
+bool wheelWellLightsOn(const VariableReader& aircraft) {
+    return switchesOn(aircraft, {var::WheelWellLight});
 }
 
 bool runwayTurnoffLightsOn(const VariableReader& aircraft) {

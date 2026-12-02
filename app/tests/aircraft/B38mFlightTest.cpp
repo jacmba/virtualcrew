@@ -119,6 +119,13 @@ private:
                 set(var::GearHandleDown, 1);
             } else if (action.name == "FLAPS_SET") {
                 set(var::FlapsHandleIndex, std::round(action.value / 16383.0 * 8.0));
+            } else if (action.name == "AP_ALT_VAR_SET_ENGLISH") {
+                set(var::SelectedAltitude, action.value);
+            } else if (action.name == "HEADING_BUG_SET") {
+                set(var::HeadingBug, action.value);
+            } else if (action.name == "KOHLSMAN_SET") {
+                // millibars * 16, for the altimeter of the index given
+                set(action.value2 == 2.0 ? var::QnhFirstOfficer : var::Qnh, action.value / 16.0);
             }
         }
     }
@@ -163,7 +170,7 @@ TEST(B38mFlight, PreflightCountdownEndsWithTheBeforeStartPhase) {
     EXPECT_TRUE(flight.said("PM:walkaroundBack"));
 }
 
-TEST(B38mFlight, CompleteFlight) {
+static void completeFlight(bool lastFlight) {
     Flight flight;
     ASSERT_TRUE(flight.crew().startFlight(0));
     flight.set(var::BeaconLight, 0);
@@ -173,6 +180,8 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_FALSE(flight.crew().briefingAvailable(domain::BriefingKind::Approach));
     flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"},
                                                  {"flaps", "5"},
+                                                 {"initialAltitude", "FL070"},
+                                                 {"qnh", "1020"},
                                                  {"v1", "140"},
                                                  {"cruiseAltitude", "FL350"},
                                                  {"antiIce", "eng"},
@@ -183,6 +192,8 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value("B:FMC_EV_LEGS_2"), 1.0);
     EXPECT_TRUE(flight.said("PF:rwyLeft"));
     EXPECT_FALSE(flight.crew().briefingAvailable(domain::BriefingKind::Takeoff));
+    // the QNH is not spoken
+    EXPECT_FALSE(flight.said("PF:brQnh"));
 
     // before start: the preflight is skipped by accelerating it
     for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
@@ -196,6 +207,8 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_TRUE(flight.said("PF:letsGetStarted"));
     EXPECT_TRUE(flight.said("PM:okay"));
     EXPECT_EQ(flight.value(var::Battery), 0.0);
+    EXPECT_EQ(flight.value(var::EmergencyExitLights), b38m::exitLights::Armed);
+    EXPECT_EQ(flight.value(var::EmergencyExitLightsCover), b38m::cover::Closed);
     // the test switches have been pushed and released
     EXPECT_EQ(flight.value(var::FireDetectionTest), b38m::test::FireNeutral);
     EXPECT_EQ(flight.value(var::ExtinguisherTest), b38m::test::ExtinguisherNeutral);
@@ -216,6 +229,11 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value(var::LandingAltitude), 1200.0);
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
     EXPECT_EQ(flight.value(var::TcasOrientation), b38m::xpdr::Normal);
+    // MCP altitude, heading bug and altimeters as briefed (runway 27L, FL070, QNH 1020)
+    EXPECT_EQ(flight.value(var::SelectedAltitude), 7000.0);
+    EXPECT_EQ(flight.value(var::HeadingBug), 270.0);
+    EXPECT_EQ(flight.value(var::Qnh), 1020.0);
+    EXPECT_EQ(flight.value(var::QnhFirstOfficer), 1020.0);
     EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
     flight.readChecklist();
     EXPECT_TRUE(flight.said("PM:beforeStartChecklistComplete"));
@@ -289,6 +307,9 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
 
+    flight.set(var::WheelWellLight, 0);
+    flight.set(var::WingLight, 0);
+    flight.set(var::TimeOfDay, 3);
     flight.set(var::Throttle1, 95);
     flight.set(var::Throttle2, 95);
     for (const double speed : {50.0, 85.0, 141.0, 146.0}) {
@@ -321,6 +342,8 @@ TEST(B38mFlight, CompleteFlight) {
 
     flight.settle();
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Off);
+    EXPECT_EQ(flight.value(var::WheelWellLight), 1.0);
+    EXPECT_EQ(flight.value(var::WingLight), 0.0);
     EXPECT_EQ(flight.nextAction(), "AFTER TAKEOFF checklist");
     flight.readChecklist();
     flight.run(500);
@@ -335,6 +358,7 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value(var::LandingLightRight), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 1.0);
+    EXPECT_EQ(flight.value(var::WingLight), 1.0);
     flight.set(var::IndicatedAltitude, 34100);
     flight.run(500);
     EXPECT_TRUE(flight.said("PM:oneThousandToGo"));
@@ -347,7 +371,7 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_TRUE(flight.crew().briefingAvailable(domain::BriefingKind::Approach));
     flight.brief(domain::BriefingKind::Approach,
                  {{"runway", "09"}, {"approach", "ILS"}, {"flaps", "30"}, {"autobrake", "max"}, {"vref", "142"},
-                  {"minimums", "200"}});
+                  {"minimums", "200"}, {"lastFlight", lastFlight ? "YES" : "NO"}});
     flight.run(500);
     EXPECT_EQ(flight.phase(), FlightPhase::DescentPreparation);
     // descent preparation flow: autobrake as briefed, then the descent checklist
@@ -372,6 +396,8 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    // night: the wing lights come on with the landing lights
+    EXPECT_EQ(flight.value(var::WingLight), 0.0);
     EXPECT_TRUE(flight.said("PM:paSeatsForLanding"));
     EXPECT_EQ(flight.nextAction(), "APPROACH checklist");
     flight.readChecklist();
@@ -440,7 +466,9 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.value(var::FlapsHandleIndex), 0.0);
     EXPECT_EQ(flight.value(var::PositionLight), b38m::positionLight::Steady);
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Off);
-    EXPECT_EQ(flight.value(var::ApuSwitch), b38m::apu::Start);
+    // the APU was started (held at START) and the switch is back to ON
+    EXPECT_EQ(flight.value(var::ApuSwitch), b38m::apu::On);
+    EXPECT_EQ(flight.value(var::WingLight), 1.0);
 
     // taxi lights off on request, once clear of the runway
     EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
@@ -458,10 +486,13 @@ TEST(B38mFlight, CompleteFlight) {
     flight.set(var::ParkingBrake, 1);
     flight.run(500);
     ASSERT_EQ(flight.phase(), FlightPhase::Parking);
+    flight.set(var::IrsLeft, b38m::irs::Nav);
+    flight.set(var::IrsRight, b38m::irs::Nav);
     flight.set(var::Engine1Combustion, 0);
     flight.set(var::Engine2Combustion, 0);
     flight.settle();
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);
     EXPECT_EQ(flight.value(var::HydElectric1Pump), 1.0);
     EXPECT_EQ(flight.value(var::TaxiLight), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
@@ -469,10 +500,20 @@ TEST(B38mFlight, CompleteFlight) {
     EXPECT_EQ(flight.nextAction(), "SHUTDOWN checklist");
     flight.readChecklist();
     flight.run(500);
+    if (!lastFlight) {
+        // not the last flight of the day: the flight ends without the secure flow and checklist
+        EXPECT_EQ(flight.phase(), FlightPhase::Idle);
+        flight.settle();
+        EXPECT_EQ(flight.value(var::IrsLeft), b38m::irs::Nav);
+        EXPECT_EQ(flight.value(var::IrsRight), b38m::irs::Nav);
+        EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::Secure));
+        return;
+    }
     ASSERT_EQ(flight.phase(), FlightPhase::Securing);
     // secure flow, then the secure checklist
     flight.settle();
     EXPECT_EQ(flight.value(var::IrsLeft), b38m::irs::Off);
+    EXPECT_EQ(flight.value(var::EmergencyExitLights), b38m::exitLights::Off);
     EXPECT_EQ(flight.value(var::WindowHeatRightSide), 1.0);
     EXPECT_EQ(flight.nextAction(), "SECURE checklist");
     flight.readChecklist();
@@ -599,4 +640,56 @@ TEST(B38mFlight, ForcedPhaseDoesNothingInIdleAndAtTheEnds) {
     // everything before the securing is done
     EXPECT_TRUE(flight.crew().doneChecklists().contains(b38m::checklist::Shutdown));
     EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::Secure));
+}
+
+TEST(B38mFlight, CompleteFlightSecuresTheAircraftOnTheLastFlightOfTheDay) {
+    completeFlight(true);
+}
+
+TEST(B38mFlight, CompleteFlightEndsAtTheParkingWhenNotTheLastFlight) {
+    completeFlight(false);
+}
+
+namespace {
+
+/** A flight in the climb with the takeoff briefed for FL350 */
+void climbBriefedForFl350(Flight& flight) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}, {"initialAltitude", "FL070"},
+                                                 {"qnh", "1013"}, {"v1", "140"}, {"cruiseAltitude", "FL350"},
+                                                 {"antiIce", "off"}, {"landingElevation", "1200"}});
+    for (int i = 0; i < 20 && flight.phase() != FlightPhase::Climb; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::Climb);
+    flight.set(var::OnGround, 0);
+    flight.set(var::SelectedAltitude, 0);  // the MCP variable is not driven by the aircraft
+    flight.set(var::VerticalSpeed, 1800);
+    flight.set(var::IndicatedAltitude, 30000);
+    flight.set(var::PressureAltitude, 30000);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Climb);
+}
+
+}  // namespace
+
+TEST(B38mFlight, CruiseIsDetectedAtTheBriefedAltitudeWithoutTheSelectedAltitude) {
+    Flight flight;
+    climbBriefedForFl350(flight);
+    // the indicated altitude depends on the altimeter setting, the pressure altitude does not
+    flight.set(var::IndicatedAltitude, 34800);
+    flight.set(var::PressureAltitude, 35050);
+    flight.set(var::VerticalSpeed, 100);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::Cruise);
+}
+
+TEST(B38mFlight, LevelOffBelowTheBriefedCruiseAltitudeIsNotCruise) {
+    Flight flight;
+    climbBriefedForFl350(flight);
+    flight.set(var::IndicatedAltitude, 15000);
+    flight.set(var::PressureAltitude, 15000);
+    flight.set(var::VerticalSpeed, 0);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::Climb);
 }

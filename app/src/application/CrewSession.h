@@ -31,6 +31,8 @@ public:
 class CrewSession final : public CrewCommands, public CrewQueries {
 public:
     static constexpr std::size_t MAX_LOG_ENTRIES = 200;
+    static constexpr domain::TimeMs INPUT_FOCUS_TIMEOUT_MS = 60000;
+    static constexpr const char* INPUT_FOCUS_VARIABLE = "L:VCREW_INPUT_FOCUS";
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
                 const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons = nullptr);
@@ -50,6 +52,7 @@ public:
     void previousPhase() override;
     void nextPhase() override;
     void showWindow() override;
+    void setInputFocus(bool focused, bool numeric) override;
     void updateSettings(Settings settings) override;
     void runTestAction(const std::string& id) override;
 
@@ -58,6 +61,8 @@ public:
     [[nodiscard]] const Settings& settings() const override { return settings_; }
     [[nodiscard]] const AircraftRegistry& aircraftModules() const override { return registry_; }
     [[nodiscard]] std::vector<TestAction> testActions() const override;
+    /** The "B:" variables of the active module that are not input events of the aircraft; nullopt if not known yet */
+    [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents() const;
     [[nodiscard]] std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const override;
     void addObserver(StatusObserver* observer) override;
     void removeObserver(StatusObserver* observer) override;
@@ -74,6 +79,7 @@ private:
     };
 
     void detectAircraft();
+    void checkInputEvents(domain::TimeMs now);
     void activate(const AircraftModule* module);
     void bindButtons();
     void handleSimulatorRequests();
@@ -84,6 +90,7 @@ private:
     void updateStatus(domain::TimeMs now);
     void log(domain::TimeMs now, LogEntry::Kind kind, std::string text);
     void notify();
+    void writeInputFocus(int value, domain::TimeMs now);
 
     SimulatorPort& simulator_;
     ButtonInputPort* buttons_;
@@ -107,6 +114,11 @@ private:
     WindowRequestObserver* windowObserver_ = nullptr;
     /** Last state of the simulation, to log the pauses */
     bool simulationRunning_ = false;
+    /** The input events of the module were compared with the aircraft's (logged once per activation) */
+    bool inputEventsChecked_ = false;
+    /** Value of L:VCREW_INPUT_FOCUS last written (0 none, 1 text, 2 numeric) and when */
+    int inputFocus_ = 0;
+    domain::TimeMs inputFocusMs_ = 0;
 };
 
 }  // namespace vc::app

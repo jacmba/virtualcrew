@@ -60,6 +60,15 @@ void WebPanelServer::setupRoutes() {
         return QHttpServerResponse("application/json", QByteArrayLiteral("{\"ok\":true}"));
     });
 
+    // Focus of a briefing input of the page: {"focused": bool, "numeric": bool}
+    server_.route("/api/input-focus", Method::Post, [this](const QHttpServerRequest& request) {
+        const QJsonDocument body = QJsonDocument::fromJson(request.body());
+        if (!body.isObject()) return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        const QJsonObject json = body.object();
+        commands_.setInputFocus(json["focused"].toBool(), json["numeric"].toBool());
+        return QHttpServerResponse("application/json", QByteArrayLiteral("{\"ok\":true}"));
+    });
+
     // Commands are only queued by the crew, the outcome is visible in the next status
     const auto command = [this](const char* path, auto action) {
         server_.route(path, Method::Post, [action] {

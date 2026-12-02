@@ -3,7 +3,9 @@
 //
 // The page in the iframe talks to this panel with window.parent.postMessage:
 //   { source: "virtualcrew", type: "minimize" }                    closes the panel (reopened from the toolbar)
-//   { source: "virtualcrew", type: "inputFocus", focused: bool }   keys typed in a field do not reach the sim bindings
+//   { source: "virtualcrew", type: "inputFocus", focused: bool, numeric: bool }   keys typed in a field do not reach the sim bindings
+// The same state also arrives through the app (the page POSTs /api/input-focus, the app writes L:VCREW_INPUT_FOCUS:
+// 0 none, 1 text, 2 numeric), polled every 100 ms, because the cross-origin postMessage may not reach this panel.
 // The window of an in-game panel is managed by the simulator (position, size): it cannot be resized or moved from here.
 var IngamePanelVirtualCrewLoaded = false;
 document.addEventListener('beforeunload', function () {
@@ -19,8 +21,11 @@ class IngamePanelVirtualCrew extends HTMLElement {
         this.m_timer = null;
         this.m_frameLoaded = false;
         this.m_inputFocused = false;
+        this.m_inputNumeric = false;
         this.m_focusId = "VCREW_" + Math.random().toString(36).substr(2, 9) + Date.now();
         this.m_messageHandler = null;
+        this.m_focusPoll = null;
+        this.m_lastLvar = 0;
     }
 
     connectedCallback() {
@@ -31,9 +36,31 @@ class IngamePanelVirtualCrew extends HTMLElement {
         window.addEventListener("message", this.m_messageHandler, false);
         this.setConnected(false);
         this.probe();
+        this.m_lastLvar = 0;
+        this.m_focusPoll = setInterval(function () { self.pollInputFocus(); }, 100);
+    }
+
+    // Input focus from the app (L:VCREW_INPUT_FOCUS); only changes of the variable are applied, so the postMessage path still works
+    pollInputFocus() {
+        var value = 0;
+        try {
+            value = Math.round(SimVar.GetSimVarValue("L:VCREW_INPUT_FOCUS", "number")) || 0;
+        } catch (e) {
+            return;
+        }
+        if (value === this.m_lastLvar) {
+            return;
+        }
+        this.m_lastLvar = value;
+        console.log("VirtualCrew: input focus via lvar " + value);
+        this.setInputFocus(value > 0, value === 2);
     }
 
     disconnectedCallback() {
+        if (this.m_focusPoll) {
+            clearInterval(this.m_focusPoll);
+            this.m_focusPoll = null;
+        }
         this.setInputFocus(false);
         if (this.m_messageHandler) {
             window.removeEventListener("message", this.m_messageHandler, false);
@@ -53,7 +80,8 @@ class IngamePanelVirtualCrew extends HTMLElement {
         if (data.type === "minimize") {
             this.closePanel();
         } else if (data.type === "inputFocus") {
-            this.setInputFocus(data.focused === true);
+            console.log("VirtualCrew: input focus via message " + data.focused + " numeric " + data.numeric);
+            this.setInputFocus(data.focused === true, data.numeric === true);
         }
     }
 
@@ -68,20 +96,24 @@ class IngamePanelVirtualCrew extends HTMLElement {
     }
 
     // While an input of the iframe has focus, keystrokes must not reach the sim bindings
-    setInputFocus(focused) {
-        if (focused === this.m_inputFocused) {
+    setInputFocus(focused, numeric) {
+        numeric = focused && numeric === true;
+        if (focused === this.m_inputFocused && numeric === this.m_inputNumeric) {
             return;
         }
-        this.m_inputFocused = focused;
         try {
-            if (focused) {
-                Coherent.trigger("FOCUS_INPUT_FIELD", this.m_focusId, "", "", "", false);
-            } else {
+            if (this.m_inputFocused) {
+                // unfocus first so that a change of the numeric flag (field to field) is applied
                 Coherent.trigger("UNFOCUS_INPUT_FIELD", this.m_focusId);
+            }
+            if (focused) {
+                Coherent.trigger("FOCUS_INPUT_FIELD", this.m_focusId, "", "", "", numeric);
             }
         } catch (e) {
             // Coherent is not available outside the sim
         }
+        this.m_inputFocused = focused;
+        this.m_inputNumeric = numeric;
     }
 
     // Port of the web panel: L:VCREW_WEB_PORT published by the app when non-zero, default 47820

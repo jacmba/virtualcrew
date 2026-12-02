@@ -97,7 +97,9 @@ void CrewSession::tick() {
         lastConnection_ = connection;
         log(now, LogEntry::Kind::Info,
             connection == ConnectionState::Connected ? "Connected to the simulator" : "Not connected to the simulator");
+        inputFocus_ = 0;
         if (connection == ConnectionState::Connected) {
+            writeInputFocus(0, now);
             // a new connection does not know the subscriptions of the previous one
             bindButtons();
             aircraft_.reset();
@@ -106,8 +108,12 @@ void CrewSession::tick() {
     }
 
     detectAircraft();
+    checkInputEvents(now);
     handleSimulatorRequests();
     runCommands(now);
+    if (inputFocus_ != 0 && now - inputFocusMs_ >= INPUT_FOCUS_TIMEOUT_MS) {
+        writeInputFocus(0, now);
+    }
 
     const bool running = simulator_.simulationRunning();
     if (crew_ && running != simulationRunning_) {
@@ -165,6 +171,7 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
 void CrewSession::resetFlight() {
     pendingCommands_.emplace_back([this](TimeMs now) {
         speech_.clear();
+        writeInputFocus(0, now);
         if (crew_) {
             crew_->reset(now);
         }
@@ -175,6 +182,17 @@ void CrewSession::showWindow() {
     if (windowObserver_ != nullptr) {
         windowObserver_->showWindowRequested();
     }
+}
+
+void CrewSession::setInputFocus(bool focused, bool numeric) {
+    pendingCommands_.emplace_back(
+        [this, value = focused ? (numeric ? 2 : 1) : 0](TimeMs now) { writeInputFocus(value, now); });
+}
+
+void CrewSession::writeInputFocus(int value, TimeMs now) {
+    inputFocus_ = value;
+    inputFocusMs_ = now;
+    simulator_.execute({domain::CockpitAction::setVariable(INPUT_FOCUS_VARIABLE, value)});
 }
 
 void CrewSession::togglePreflightAcceleration() {
@@ -263,11 +281,45 @@ void CrewSession::detectAircraft() {
     }
 }
 
+std::optional<std::vector<std::string>> CrewSession::missingInputEvents() const {
+    if (module_ == nullptr) {
+        return std::nullopt;
+    }
+    std::vector<std::string> names;
+    for (const auto& spec : module_->variables()) {
+        if (spec.name.starts_with("B:")) {
+            names.push_back(spec.name);
+        }
+    }
+    return simulator_.missingInputEvents(names);
+}
+
+void CrewSession::checkInputEvents(TimeMs now) {
+    if (inputEventsChecked_ || module_ == nullptr || !crew_) {
+        return;
+    }
+    const auto missing = missingInputEvents();
+    if (!missing) {
+        return;  // not enumerated yet
+    }
+    inputEventsChecked_ = true;
+    if (missing->empty()) {
+        log(now, LogEntry::Kind::Info, "All the input events of the aircraft were found");
+        return;
+    }
+    std::string text = "Input events not found in the aircraft: ";
+    for (std::size_t i = 0; i < missing->size(); ++i) {
+        text += (i > 0 ? ", " : "") + (*missing)[i];
+    }
+    log(now, LogEntry::Kind::Info, text);
+}
+
 void CrewSession::activate(const AircraftModule* module) {
     if (module == module_ && (module == nullptr || crew_)) {
         return;
     }
     speech_.clear();
+    inputEventsChecked_ = false;
     module_ = module;
     crew_ = module != nullptr ? std::make_unique<domain::Crew>(module->createSop()) : nullptr;
     simulator_.subscribe(module != nullptr ? module->variables() : std::vector<VariableSpec>{});

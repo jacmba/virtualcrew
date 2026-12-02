@@ -41,7 +41,10 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::RadioAltitude, "feet"),
         spec(var::IndicatedAltitude, "feet"),
         spec(var::SelectedAltitude, "feet"),
+        spec(var::PressureAltitude, "feet"),
+        spec(var::TimeOfDay, "enum"),
         spec(var::Heading, "degrees"),
+        spec(var::HeadingBug, "degrees"),
         spec(var::GearHandleDown, "bool"),
         spec(var::FlapsHandleIndex, "number"),
         spec(var::SpeedbrakeArmed, "bool"),
@@ -63,6 +66,8 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::LandingLightLeft, "number"),
         spec(var::LandingLightRight, "number"),
         spec(var::ApuSwitch, "number"),
+        spec(var::EmergencyExitLights, "number"),
+        spec(var::EmergencyExitLightsCover, "number"),
         spec(var::TaxiLight, "number"),
         spec(var::WingLight, "number"),
         spec(var::WheelWellLight, "number"),
@@ -100,6 +105,7 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::SeatBelts, "bool"),
         spec(var::FuelQuantity, "kilograms"),
         spec(var::Qnh, "millibars"),
+        spec(var::QnhFirstOfficer, "millibars"),
         spec(var::YokeY, "position"),
         spec(var::YokeX, "position"),
         spec(var::RudderPedal, "position"),
@@ -176,8 +182,15 @@ std::vector<app::TestAction> B38mModule::testActions() const {
         {"speedbrakeDisarm", "Speedbrake DOWN", controls::speedbrakeArm(false)},
         {"transponderTaRa", "Transponder TA/RA", controls::transponderTaRa(true)},
         {"transponderStby", "Transponder STBY", controls::transponderTaRa(false)},
+        // the flows hold START for 3 s: the spring-loaded switch returns to ON in the simulator, one action set
+        // cannot hold it
         {"apuStart", "APU START", controls::apuStart()},
         {"apuOff", "APU OFF", controls::apuOff()},
+        {"exitLightsArmed", "Emergency exit lights ARMED (guard closed)", controls::emergencyExitLights(exitLights::Armed)},
+        {"exitLightsOff", "Emergency exit lights OFF (guard open)", controls::emergencyExitLights(exitLights::Off)},
+        {"mcpAltitude", "MCP altitude 5000", controls::mcpAltitude(5000)},
+        {"headingBug", "Heading bug 270", controls::headingBug(270)},
+        {"altimeters", "Altimeters 1013 hPa", controls::altimeters(1013.0)},
     };
 }
 

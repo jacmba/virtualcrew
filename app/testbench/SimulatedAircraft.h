@@ -59,6 +59,11 @@ public:
     [[nodiscard]] const domain::VariableReader& variables() const override { return snapshot_; }
     void execute(const domain::CockpitActions& actions) override;
     void bindButtons(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override;
+    /** The simulated aircraft has every input event */
+    [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents(
+        const std::vector<std::string>&) const override {
+        return std::vector<std::string>{};
+    }
     std::vector<app::SimulatorRequest> takeRequests() override;
 
 signals:

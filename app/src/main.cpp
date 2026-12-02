@@ -88,11 +88,20 @@ int main(int argc, char* argv[]) {
         // the UI unregisters from the session when destroyed: it must go before the session
         vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices(), &controllerCapture);
         session.setWindowRequestObserver(&window);
-        window.setDumpInputEventsHandler([&simulator, &window] {
+        window.setDumpInputEventsHandler([&simulator, &session, &window] {
             const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/VirtualCrew";
             QDir().mkpath(folder);
             const QString file = folder + "/input-events.txt";
-            if (simulator.dumpInputEvents(file)) {
+            QStringList header;
+            if (const auto missing = session.missingInputEvents()) {
+                QString names;
+                for (const auto& name : *missing) {
+                    names += (names.isEmpty() ? "" : ", ") + QString::fromStdString(name);
+                }
+                header << (missing->empty() ? QString("All the input events of the module were found")
+                                            : "Input events of the module not found in the aircraft: " + names);
+            }
+            if (simulator.dumpInputEvents(file, header)) {
                 QDesktopServices::openUrl(QUrl::fromLocalFile(file));
             } else {
                 QMessageBox::information(&window, "Virtual Crew",

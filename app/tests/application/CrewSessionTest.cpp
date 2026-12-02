@@ -49,6 +49,45 @@ TEST_F(CrewSessionTest, The737MaxActivatesItsModuleAndSubscribesItsVariables) {
     EXPECT_FALSE(simulator.subscriptions.empty());
 }
 
+TEST_F(CrewSessionTest, MissingInputEventsAreLoggedOnceWhenTheEnumerationIsAvailable) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    tick();
+    const auto countLines = [&](const std::string& text) {
+        int n = 0;
+        for (const auto& entry : session->status().log) {
+            n += entry.text.find(text) != std::string::npos ? 1 : 0;
+        }
+        return n;
+    };
+    EXPECT_EQ(countLines("Input events"), 0);  // not enumerated yet
+
+    simulator.inputEvents = std::vector<std::string>{};  // an aircraft without any input event
+    tick();
+    tick();
+    EXPECT_EQ(countLines("Input events not found in the aircraft: "), 1);
+    const auto missing = session->missingInputEvents();
+    ASSERT_TRUE(missing.has_value());
+    EXPECT_FALSE(missing->empty());
+}
+
+TEST_F(CrewSessionTest, AllTheInputEventsFoundIsLogged) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    std::vector<std::string> all;
+    for (const auto& spec : b38m::B38mModule().variables()) {
+        if (spec.name.starts_with("B:")) {
+            all.push_back(spec.name.substr(2));
+        }
+    }
+    simulator.inputEvents = all;
+    tick();
+    tick();
+    bool found = false;
+    for (const auto& entry : session->status().log) {
+        found = found || entry.text == "All the input events of the aircraft were found";
+    }
+    EXPECT_TRUE(found);
+}
+
 TEST_F(CrewSessionTest, ChecklistIsRequestedAndReadWithTheVoiceOfEachSeat) {
     simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
     simulator.set(var::OnGround, 1);
@@ -150,4 +189,78 @@ TEST_F(CrewSessionTest, ButtonInputIsBoundWithTheSettings) {
 
     EXPECT_EQ(buttons.binds, before + 1);
     EXPECT_EQ(buttons.secondaryBinding.value, "Ctrl+Shift+F2");
+}
+
+namespace {
+std::vector<double> focusWrites(const test::FakeSimulator& simulator) {
+    std::vector<double> values;
+    for (const auto& action : simulator.executed) {
+        if (action.kind == domain::CockpitAction::Kind::SetVariable && action.name == "L:VCREW_INPUT_FOCUS") {
+            values.push_back(action.value);
+        }
+    }
+    return values;
+}
+}  // namespace
+
+TEST_F(CrewSessionTest, InputFocusIsWrittenToTheLocalVariable) {
+    tick();
+    simulator.executed.clear();
+
+    session->setInputFocus(true, false);
+    tick();
+    session->setInputFocus(true, true);
+    tick();
+    session->setInputFocus(false, false);
+    tick();
+
+    EXPECT_EQ(focusWrites(simulator), (std::vector<double>{1, 2, 0}));
+}
+
+TEST_F(CrewSessionTest, InputFocusFallsBackToNoneWithoutUpdates) {
+    tick();
+    session->setInputFocus(true, true);
+    tick();
+    simulator.executed.clear();
+
+    tick(59000);
+    EXPECT_TRUE(focusWrites(simulator).empty());
+    tick(1000);
+    EXPECT_EQ(focusWrites(simulator), (std::vector<double>{0}));
+    tick(1000);
+    EXPECT_EQ(focusWrites(simulator).size(), 1u);
+}
+
+TEST_F(CrewSessionTest, InputFocusIsRefreshedByNewUpdates) {
+    tick();
+    session->setInputFocus(true, false);
+    tick();
+    tick(50000);
+    session->setInputFocus(true, false);
+    tick();
+    simulator.executed.clear();
+
+    tick(50000);
+    EXPECT_TRUE(focusWrites(simulator).empty());
+}
+
+TEST_F(CrewSessionTest, InputFocusIsResetWithTheFlightAndOnDisconnect) {
+    tick();
+    session->setInputFocus(true, false);
+    tick();
+    simulator.executed.clear();
+    session->resetFlight();
+    tick();
+    EXPECT_EQ(focusWrites(simulator), (std::vector<double>{0}));
+
+    session->setInputFocus(true, false);
+    tick();
+    simulator.executed.clear();
+    simulator.connection = app::ConnectionState::Disconnected;
+    tick();
+    tick(61000);
+    EXPECT_TRUE(focusWrites(simulator).empty());
+    simulator.connection = app::ConnectionState::Connected;
+    tick();
+    EXPECT_EQ(focusWrites(simulator), (std::vector<double>{0}));
 }

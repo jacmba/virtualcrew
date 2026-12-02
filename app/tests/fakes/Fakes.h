@@ -1,6 +1,8 @@
 #pragma once
 
+#include <algorithm>
 #include <map>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -29,6 +31,20 @@ public:
         primaryBinding = primary;
         secondaryBinding = secondary;
     }
+    [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents(
+        const std::vector<std::string>& names) const override {
+        if (!inputEvents) {
+            return std::nullopt;
+        }
+        std::vector<std::string> missing;
+        for (const auto& name : names) {
+            const std::string bare = name.starts_with("B:") ? name.substr(2) : name;
+            if (std::find(inputEvents->begin(), inputEvents->end(), bare) == inputEvents->end()) {
+                missing.push_back(bare);
+            }
+        }
+        return missing;
+    }
     std::vector<app::SimulatorRequest> takeRequests() override {
         auto taken = std::move(requests);
         requests.clear();
@@ -46,6 +62,8 @@ public:
     app::ButtonBinding primaryBinding;
     app::ButtonBinding secondaryBinding;
     std::vector<app::SimulatorRequest> requests;
+    /** Names of the input events of the aircraft; nullopt: not enumerated yet */
+    std::optional<std::vector<std::string>> inputEvents;
 };
 
 /** Keyboard / controller buttons pressed by the test */

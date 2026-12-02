@@ -121,7 +121,8 @@ std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::
         return {
             {"runway", "Runway", ""},
             {"sid", "SID", ""},
-            {"initialAltitude", "Initial altitude (e.g. 5000, FL070)", ""},
+            {briefed::InitialAltitude, "Initial altitude (e.g. 5000, FL070)", ""},
+            {briefed::Qnh, "QNH (hPa)", "", Type::Number},
             {briefed::TakeoffFlaps, "Flaps", "5", Type::Choice, {"1", "5", "10", "15", "25"}},
             {"v1", "V1", speedDefault(aircraft, var::V1), Type::Number},
             {"vr", "VR", speedDefault(aircraft, var::VR), Type::Number},
@@ -142,6 +143,7 @@ std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::
         {briefed::Autobrake, "Autobrake", "2", Type::Choice, {"1", "2", "3", "MAX"}},
         {"vref", "VREF", "", Type::Number},
         {"goAroundAltitude", "Go-around altitude", ""},
+        {briefed::LastFlight, "Last flight of the day", "NO", Type::Choice, {"NO", "YES"}},
         {"threats", "Threats", ""},
     };
 }

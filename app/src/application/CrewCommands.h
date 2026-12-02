@@ -32,6 +32,12 @@ public:
     virtual void updateSettings(Settings settings) = 0;
     /** Executes a test action of the active aircraft module */
     virtual void runTestAction(const std::string& id) = 0;
+    /**
+     * A text field of the briefing form has (or no longer has) the focus, in the web panel. Written to the local
+     * variable L:VCREW_INPUT_FOCUS (0 none, 1 text, 2 numeric) so the host panel keeps the keys from the sim bindings.
+     * It falls back to 0 if not refreshed within INPUT_FOCUS_TIMEOUT_MS.
+     */
+    virtual void setInputFocus(bool focused, bool numeric) = 0;
     /** Shows the window of the application (e.g. from the panel in the simulator) */
     virtual void showWindow() = 0;
 };

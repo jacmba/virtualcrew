@@ -41,6 +41,10 @@ constexpr double STOPPED_SPEED = 1.0;
 constexpr double CRUISE_MIN_ALTITUDE = 10000.0;
 constexpr double LEVEL_VS = 300.0;
 constexpr double LEVEL_ALTITUDE_TOLERANCE = 200.0;
+/** Cruise: tolerance around the briefed cruise altitude (pressure altitude), in feet */
+constexpr double BRIEFED_ALTITUDE_TOLERANCE = 300.0;
+/** Cruise without briefed altitude: pressure altitude above the transition altitude, in feet */
+constexpr double CRUISE_FALLBACK_ALTITUDE = 18000.0;
 /** Descent: vertical speed below this value, in ft/min */
 constexpr double DESCENT_VS = -1000.0;
 /** Approach: below this altitude in descent */
@@ -106,6 +110,27 @@ std::optional<FlightPhase> fromGroundBeforeTakeoff(const SopContext& context) {
     return std::nullopt;
 }
 
+/**
+ * At the cruise level: the pressure altitude is at the briefed cruise altitude, or the indicated or pressure altitude is
+ * at the altitude selected on the MCP (which the aircraft may not publish), or, with nothing briefed, the pressure
+ * altitude is above the transition altitude
+ */
+bool atCruiseLevel(const VariableReader& aircraft, double indicatedAltitude) {
+    // unknown pressure altitude: only the indicated altitude can be compared
+    const double known = aircraft.read(var::PressureAltitude);
+    const double pressure = std::isnan(known) ? -1.0e9 : known;
+    if (const auto briefed = state::briefedFlightAltitude(aircraft);
+        briefed && std::abs(pressure - *briefed) < BRIEFED_ALTITUDE_TOLERANCE) {
+        return true;
+    }
+    const double selected = read(aircraft, var::SelectedAltitude);
+    if (std::abs(indicatedAltitude - selected) < LEVEL_ALTITUDE_TOLERANCE ||
+        std::abs(pressure - selected) < LEVEL_ALTITUDE_TOLERANCE) {
+        return true;
+    }
+    return !state::briefedFlightAltitude(aircraft) && pressure >= CRUISE_FALLBACK_ALTITUDE;
+}
+
 }  // namespace
 
 std::optional<FlightPhase> B38mSop::nextPhase(const SopContext& context) const {
@@ -152,8 +177,7 @@ std::optional<FlightPhase> B38mSop::nextPhase(const SopContext& context) const {
                 vs < APPROACH_VS) {
                 return FlightPhase::Approach;  // a new approach after a go-around
             }
-            if (altitude > CRUISE_MIN_ALTITUDE && std::abs(vs) < LEVEL_VS &&
-                std::abs(altitude - read(aircraft, var::SelectedAltitude)) < LEVEL_ALTITUDE_TOLERANCE) {
+            if (altitude > CRUISE_MIN_ALTITUDE && std::abs(vs) < LEVEL_VS && atCruiseLevel(aircraft, altitude)) {
                 return FlightPhase::Cruise;
             }
             return std::nullopt;
@@ -198,7 +222,11 @@ std::optional<FlightPhase> B38mSop::nextPhase(const SopContext& context) const {
                        ? std::optional(FlightPhase::Parking)
                        : std::nullopt;
         case FlightPhase::Parking:
-            return crew.isChecklistDone(checklist::Shutdown) ? std::optional(FlightPhase::Securing) : std::nullopt;
+            if (!crew.isChecklistDone(checklist::Shutdown)) {
+                return std::nullopt;
+            }
+            // the aircraft is secured on the last flight of the day only, otherwise the flight ends at the parking
+            return state::lastFlight(aircraft) ? FlightPhase::Securing : FlightPhase::Idle;
         case FlightPhase::Securing:
             return crew.isChecklistDone(checklist::Secure) ? std::optional(FlightPhase::Idle) : std::nullopt;
         default: return std::nullopt;
@@ -464,6 +492,9 @@ domain::BriefingValues B38mSop::briefingVariables(domain::BriefingKind kind, dom
         return text;
     };
     if (kind == domain::BriefingKind::Approach) {
+        // last flight of the day: YES is 1, otherwise 0
+        const auto last = values.find(briefed::LastFlight);
+        values[briefed::LastFlight] = last != values.end() && upper(last->second) == "YES" ? "1" : "0";
         // the landing autobrake MAX is read as 4 (1, 2, 3 as they are)
         const auto it = values.find(briefed::Autobrake);
         if (it != values.end() && upper(it->second) == "MAX") {
@@ -478,15 +509,30 @@ domain::BriefingValues B38mSop::briefingVariables(domain::BriefingKind kind, dom
                                                                         : antiIce::Off;
             ice->second = std::to_string(setting);
         }
-        // the cruise altitude as a flight level, e.g. FL350 → 35000 feet
-        const auto it = values.find(briefed::CruiseAltitude);
-        if (it != values.end()) {
-            const std::string text = upper(it->second);
-            if (text.starts_with("FL")) {
-                try {
-                    it->second = std::to_string(std::stoi(text.substr(2)) * 100);
-                } catch (const std::exception&) {
-                    it->second.clear();
+        // the initial and cruise altitudes as a flight level, e.g. FL350 → 35000 feet
+        for (const auto* key : {briefed::InitialAltitude, briefed::CruiseAltitude}) {
+            if (const auto it = values.find(key); it != values.end()) {
+                const std::string text = upper(it->second);
+                if (text.starts_with("FL")) {
+                    try {
+                        it->second = std::to_string(std::stoi(text.substr(2)) * 100);
+                    } catch (const std::exception&) {
+                        it->second.clear();
+                    }
+                }
+            }
+        }
+        // the heading bug is the heading of the runway: 27L is 270, 09 is 90, 36 is 360
+        if (const auto runway = values.find("runway"); runway != values.end()) {
+            std::size_t digits = 0;
+            while (digits < runway->second.size() &&
+                   std::isdigit(static_cast<unsigned char>(runway->second[digits]))) {
+                ++digits;
+            }
+            if (digits > 0 && digits <= 2) {
+                const int number = std::stoi(runway->second.substr(0, digits));
+                if (number >= 1 && number <= 36) {
+                    values[briefed::RunwayHeading] = std::to_string(number * 10);
                 }
             }
         }

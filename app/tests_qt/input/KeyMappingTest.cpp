@@ -36,10 +36,26 @@ TEST(JoystickValueTest, ParsesDeviceAndButton) {
     ASSERT_TRUE(ref.has_value());
     EXPECT_EQ(ref->device, "Thrustmaster T.16000M");
     EXPECT_EQ(ref->button, 12u);
+    EXPECT_TRUE(ref->label.empty());
     EXPECT_EQ(joystickValue(ref->device, ref->button), "Thrustmaster T.16000M/12");
     EXPECT_TRUE(parseJoystickValue("0/3").has_value());
     EXPECT_FALSE(parseJoystickValue("stick/0").has_value());
+    EXPECT_FALSE(parseJoystickValue("stick/33").has_value());
     EXPECT_FALSE(parseJoystickValue("stick").has_value());
+    EXPECT_FALSE(parseJoystickValue("/3").has_value());
+}
+
+TEST(JoystickValueTest, ParsesDeviceKeyWithLabel) {
+    const auto ref = parseJoystickValue("VID_294B&PID_1900#0/12|Honeycomb Alpha Flight Controls");
+    ASSERT_TRUE(ref.has_value());
+    EXPECT_EQ(ref->device, "VID_294B&PID_1900#0");
+    EXPECT_EQ(ref->button, 12u);
+    EXPECT_EQ(ref->label, "Honeycomb Alpha Flight Controls");
+    EXPECT_EQ(joystickValue(ref->device, ref->button, ref->label), "VID_294B&PID_1900#0/12|Honeycomb Alpha Flight Controls");
+    EXPECT_EQ(joystickDeviceKey(0x294B, 0x1900, 1), "VID_294B&PID_1900#1");
+    EXPECT_EQ(joystickDisplayText("VID_294B&PID_1900#0/12|Honeycomb Alpha Flight Controls"),
+              "Honeycomb Alpha Flight Controls / 12");
+    EXPECT_EQ(joystickDisplayText("Stick A/3"), "Stick A / 3");
 }
 
 TEST(JoystickValueTest, ResolvesByNameThenByIndex) {
@@ -48,4 +64,28 @@ TEST(JoystickValueTest, ResolvesByNameThenByIndex) {
     EXPECT_FALSE(JoystickReader::isPressed(*parseJoystickValue("Stick A/1"), states));
     EXPECT_TRUE(JoystickReader::isPressed(*parseJoystickValue("1/1"), states));
     EXPECT_FALSE(JoystickReader::isPressed(*parseJoystickValue("Unknown/1"), states));
+}
+
+TEST(JoystickValueTest, ResolvesByVendorProductAndOccurrence) {
+    // Every device shares the generic driver name
+    const std::string generic = "Microsoft PC-joystick driver";
+    const std::vector<JoystickState> states{
+        {0, generic, 0b1, "VID_044F&PID_B10A#0", "Thrustmaster"},
+        {1, generic, 0b10, "VID_294B&PID_1900#0", "Honeycomb Alpha Flight Controls"},
+        {2, generic, 0b100, "VID_294B&PID_1901#0", "Honeycomb Bravo Throttle Quadrant"},
+        {3, generic, 0b1000, "VID_294B&PID_1900#1", "Honeycomb Alpha Flight Controls"},
+    };
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("VID_294B&PID_1900#0/2"), states)->id, 1u);
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("VID_294B&PID_1900#1/4"), states)->id, 3u);
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("VID_294B&PID_1900/2"), states)->id, 1u);  // no occurrence: #0
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("vid_294b&pid_1901#0/3"), states)->id, 2u);
+    EXPECT_TRUE(JoystickReader::isPressed(*parseJoystickValue("VID_294B&PID_1900#0/2"), states));
+    EXPECT_FALSE(JoystickReader::isPressed(*parseJoystickValue("VID_294B&PID_1900#0/4"), states));
+    EXPECT_TRUE(JoystickReader::isPressed(*parseJoystickValue("VID_294B&PID_1900#1/4"), states));
+    // Not connected: no fallback to another device
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("VID_294B&PID_1900#2/1"), states), nullptr);
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue("VID_1234&PID_0001#0/1"), states), nullptr);
+    EXPECT_FALSE(JoystickReader::isPressed(*parseJoystickValue("VID_1234&PID_0001#0/1"), states));
+    // Legacy by name still resolves (first device with that name)
+    EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue(generic + "/1"), states)->id, 0u);
 }

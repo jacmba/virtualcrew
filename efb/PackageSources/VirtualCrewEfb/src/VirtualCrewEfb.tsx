@@ -21,31 +21,69 @@ class VirtualCrewView extends AppView<RequiredProps<AppViewProps, "bus">> {
   private probeTimer: number | undefined;
   private frameLoaded = false;
   private inputFocused = false;
+  private inputNumeric = false;
+  private focusPoll: number | undefined;
+  private lastLvar = 0;
 
   private readonly onMessage = (event: MessageEvent): void => {
-    const data = event.data as { source?: string; type?: string; focused?: boolean } | null;
+    const data = event.data as { source?: string; type?: string; focused?: boolean; numeric?: boolean } | null;
     if (data && typeof data === "object" && data.source === "virtualcrew" && data.type === "inputFocus") {
-      this.setInputFocus(data.focused === true);
+      console.log(`VirtualCrew: input focus via message ${data.focused} numeric ${data.numeric}`);
+      this.setInputFocus(data.focused === true, data.numeric === true);
     }
   };
 
+  /** Input focus from the app (L:VCREW_INPUT_FOCUS: 0 none, 1 text, 2 numeric); only changes are applied */
+  private readonly pollInputFocus = (): void => {
+    let value = 0;
+    try {
+      value = Math.round(SimVar.GetSimVarValue("L:VCREW_INPUT_FOCUS", "number") as number) || 0;
+    } catch {
+      return;
+    }
+    if (value === this.lastLvar) {
+      return;
+    }
+    this.lastLvar = value;
+    console.log(`VirtualCrew: input focus via lvar ${value}`);
+    this.setInputFocus(value > 0, value === 2);
+  };
+
+  private startFocusPoll(): void {
+    if (this.focusPoll === undefined) {
+      this.lastLvar = 0;
+      this.focusPoll = window.setInterval(this.pollInputFocus, 100);
+    }
+  }
+
+  private stopFocusPoll(): void {
+    if (this.focusPoll !== undefined) {
+      window.clearInterval(this.focusPoll);
+      this.focusPoll = undefined;
+    }
+  }
+
   public onOpen(): void {
     window.addEventListener("message", this.onMessage);
+    this.startFocusPoll();
     this.probe();
   }
 
   public onResume(): void {
+    this.startFocusPoll();
     if (this.probeTimer === undefined) {
       this.probe();
     }
   }
 
   public onPause(): void {
+    this.stopFocusPoll();
     this.setInputFocus(false);
   }
 
   public onClose(): void {
     window.removeEventListener("message", this.onMessage);
+    this.stopFocusPoll();
     this.setInputFocus(false);
     if (this.probeTimer !== undefined) {
       window.clearTimeout(this.probeTimer);
@@ -94,20 +132,24 @@ class VirtualCrewView extends AppView<RequiredProps<AppViewProps, "bus">> {
   }
 
   /** While a field of the page has focus, keystrokes must not reach the sim bindings */
-  private setInputFocus(focused: boolean): void {
-    if (focused === this.inputFocused) {
+  private setInputFocus(focused: boolean, numeric = false): void {
+    numeric = focused && numeric;
+    if (focused === this.inputFocused && numeric === this.inputNumeric) {
       return;
     }
-    this.inputFocused = focused;
     try {
-      if (focused) {
-        Coherent.trigger("FOCUS_INPUT_FIELD", this.focusId, "", "", "", false);
-      } else {
+      if (this.inputFocused) {
+        // unfocus first so that a change of the numeric flag (field to field) is applied
         Coherent.trigger("UNFOCUS_INPUT_FIELD", this.focusId);
+      }
+      if (focused) {
+        Coherent.trigger("FOCUS_INPUT_FIELD", this.focusId, "", "", "", numeric);
       }
     } catch {
       // not in the simulator
     }
+    this.inputFocused = focused;
+    this.inputNumeric = numeric;
   }
 
   public render(): VNode {

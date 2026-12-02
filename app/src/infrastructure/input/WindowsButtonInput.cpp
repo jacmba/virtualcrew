@@ -1,5 +1,7 @@
 #include "infrastructure/input/WindowsButtonInput.h"
 
+#include <QDebug>
+
 namespace vc::infra {
 
 using Kind = app::ButtonBinding::Kind;
@@ -14,6 +16,38 @@ WindowsButtonInput::WindowsButtonInput(QObject* parent) : QObject(parent) {
 void WindowsButtonInput::bindJoystick(JoystickButton& button, const app::ButtonBinding& binding) {
     button.ref = binding.kind == Kind::Joystick ? parseJoystickValue(binding.value) : std::nullopt;
     button.wasPressed = false;
+    button.present = false;
+}
+
+bool WindowsButtonInput::update(JoystickButton& button, const std::vector<JoystickState>& states) {
+    const auto* state = JoystickReader::resolve(*button.ref, states);
+    if (state == nullptr) {
+        button.present = false;
+        button.wasPressed = false;
+        return false;
+    }
+    const bool pressed = (state->buttons & (1ul << (button.ref->button - 1))) != 0;
+    // Just appeared (or just bound) with the button held: not a press until released
+    const bool edge = pressed && !button.wasPressed && button.present;
+    button.present = true;
+    button.wasPressed = pressed;
+    return edge;
+}
+
+void WindowsButtonInput::logBinding(const char* name, const JoystickButton& button,
+                                    const std::vector<JoystickState>& states) {
+    if (!button.ref) {
+        return;
+    }
+    const auto* state = JoystickReader::resolve(*button.ref, states);
+    if (state == nullptr) {
+        qWarning().noquote() << "Controller button" << name << "bound to" << QString::fromStdString(button.ref->device)
+                             << "button" << button.ref->button << ": device not found (watching for it)";
+        return;
+    }
+    qInfo().noquote() << "Controller button" << name << "bound to device" << QString::fromStdString(state->key)
+                      << "'" + QString::fromStdString(state->label) + "' (id" << state->id << ") button"
+                      << button.ref->button;
 }
 
 void WindowsButtonInput::bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) {
@@ -24,10 +58,15 @@ void WindowsButtonInput::bind(const app::ButtonBinding& primary, const app::Butt
     bindJoystick(secondary_, secondary);
     if (primary_.ref || secondary_.ref) {
         // the buttons already held do not count as a press
+        joysticks_.rescan();
         const auto states = joysticks_.read();
         for (auto* button : {&primary_, &secondary_}) {
-            button->wasPressed = button->ref && JoystickReader::isPressed(*button->ref, states);
+            if (button->ref) {
+                update(*button, states);
+            }
         }
+        logBinding("primary", primary_, states);
+        logBinding("secondary", secondary_, states);
         timer_.start();
     } else {
         timer_.stop();
@@ -40,11 +79,15 @@ void WindowsButtonInput::pollJoysticks() {
         if (!button->ref) {
             continue;
         }
-        const bool pressed = JoystickReader::isPressed(*button->ref, states);
-        if (pressed && !button->wasPressed) {
+        const bool wasPresent = button->present;
+        if (update(*button, states)) {
             requests_.push_back(button->request);
         }
-        button->wasPressed = pressed;
+        if (wasPresent && !button->present) {
+            qWarning() << "Controller bound to a button disconnected; watching for it";
+        } else if (!wasPresent && button->present) {
+            qInfo() << "Bound controller found:" << QString::fromStdString(button->ref->device);
+        }
     }
 }
 

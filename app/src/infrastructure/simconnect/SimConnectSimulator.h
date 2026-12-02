@@ -39,9 +39,11 @@ public:
     std::vector<app::SimulatorRequest> takeRequests() override;
 
     // --- Diagnostics ---
-    /** Writes the input events of the loaded aircraft (name, hash, type, value) sorted by name; false if none known */
-    bool dumpInputEvents(const QString& filePath) const;
+    /** Writes the input events of the loaded aircraft (name, hash, type, value) sorted by name; false if none known. header: extra comment lines at the top */
+    bool dumpInputEvents(const QString& filePath, const QStringList& header = {}) const;
     [[nodiscard]] QStringList inputEventNames() const { return inputEvents_.names(); }
+    [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents(
+        const std::vector<std::string>& names) const override;
 
 private:
     /** A crew button (primary or secondary) bound to a local variable */
@@ -75,6 +77,7 @@ private:
     // Requests to the simulator
     void applyVariableSubscription();
     void applyInputEventSubscriptions();
+    void warnMissingInputEvent(const std::string& name);
     void enumerateInputEvents();
     void applyBindings();
     void bindVariableButton(VariableButton& button, const app::ButtonBinding& binding);
@@ -108,6 +111,8 @@ private:
 
     // Input events
     InputEventRegistry inputEvents_;
+    bool inputEventsComplete_ = false;       // the whole enumeration was received
+    std::set<std::string> warnedMissing_;    // input events reported as missing, once per name
     QElapsedTimer enumerateTimer_;
     std::set<std::uint64_t> subscribedInputs_;
     std::unordered_map<unsigned, std::uint64_t> pendingGets_;  // GetInputEvent request id -> hash

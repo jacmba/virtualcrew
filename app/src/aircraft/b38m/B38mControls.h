@@ -43,6 +43,11 @@ domain::CockpitActions engineHydraulicPumps(bool on);
 domain::CockpitActions electricHydraulicPumps(bool on);
 /** Battery switch, opening and closing its guard */
 domain::CockpitActions battery(bool on);
+/**
+ * Emergency exit lights switch to a position of exitLights::, opening its guard: the guard is closed again at ARMED
+ * (the closed guard holds the switch there), left open otherwise
+ */
+domain::CockpitActions emergencyExitLights(int position);
 /** Ground power switch to ON (it returns to neutral) */
 domain::CockpitActions groundPowerOn();
 /** CAB/UTIL and IFE/PASS SEATS */
@@ -60,10 +65,16 @@ domain::CockpitActions apuStart();
 domain::CockpitActions apuOff();
 /** Autobrake selector to a position of autobrake:: */
 domain::CockpitActions autobrake(int position);
-/** Transponder TA/RA (mode ON, TA/RA) or standby (mode STBY) */
+/** Transponder TA/RA (mode ON, TCAS TA/RA) or standby (mode STBY, TCAS XPNDR) */
 domain::CockpitActions transponderTaRa(bool on);
 /** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
 domain::CockpitActions transponderPreflight();
+/** Altitude selected on the MCP, in feet */
+domain::CockpitActions mcpAltitude(int feet);
+/** Heading bug of the MCP, in degrees */
+domain::CockpitActions headingBug(int degrees);
+/** Both altimeters (captain and first officer) to a setting in hectopascals */
+domain::CockpitActions altimeters(double hectopascals);
 /** LEGS key of the CDU of a seat */
 domain::CockpitActions fmcLegsPage(domain::Seat seat);
 
@@ -87,6 +98,18 @@ bool takeoffThrust(const domain::VariableReader& aircraft);
 bool hasValue(const domain::VariableReader& aircraft, std::string_view name);
 /** The SSR policy of IVAO: TA/RA at the line-up, STBY after landing (VATSIM: before start, at the parking) */
 bool ssrPolicyIvao(const domain::VariableReader& aircraft);
+/** Initial altitude (feet), runway heading (degrees) and QNH (hPa) of the takeoff briefing, nullopt if not briefed */
+std::optional<int> briefedInitialAltitude(const domain::VariableReader& aircraft);
+std::optional<int> briefedRunwayHeading(const domain::VariableReader& aircraft);
+std::optional<double> briefedQnh(const domain::VariableReader& aircraft);
+/** The MCP altitude is the briefed initial altitude (true if not briefed) */
+bool mcpAltitudeSet(const domain::VariableReader& aircraft);
+/** The heading bug is the heading of the briefed runway (true if not briefed) */
+bool headingBugSet(const domain::VariableReader& aircraft);
+/** Both altimeters show the briefed QNH (true if not briefed) */
+bool altimetersSet(const domain::VariableReader& aircraft);
+/** Last flight of the day as briefed in the approach briefing: the aircraft is secured only then */
+bool lastFlight(const domain::VariableReader& aircraft);
 /** Flaps index for the takeoff as briefed (5 by default) */
 int briefedTakeoffFlaps(const domain::VariableReader& aircraft);
 /** Flaps index for the landing as briefed (30 by default) */
@@ -125,6 +148,10 @@ bool pressurizationSet(const domain::VariableReader& aircraft);
 bool landingLightsOn(const domain::VariableReader& aircraft);
 /** APU running (or starting): its switch is not OFF */
 bool apuOn(const domain::VariableReader& aircraft);
+/** Dusk or night (E:TIME OF DAY 2 or 3) */
+bool night(const domain::VariableReader& aircraft);
+bool wingLightsOn(const domain::VariableReader& aircraft);
+bool wheelWellLightsOn(const domain::VariableReader& aircraft);
 /** Both runway turnoff lights are on */
 bool runwayTurnoffLightsOn(const domain::VariableReader& aircraft);
 /** Position of the autobrake selector, -1 if unknown */

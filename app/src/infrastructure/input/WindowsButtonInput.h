@@ -28,10 +28,15 @@ private:
         std::optional<JoystickButtonRef> ref;
         app::SimulatorRequest request = app::SimulatorRequest::PrimaryButton;
         bool wasPressed = false;
+        /** The device was found at the last poll (a held button on a device that just appeared is not a press) */
+        bool present = false;
     };
 
     void pollJoysticks();
     static void bindJoystick(JoystickButton& button, const app::ButtonBinding& binding);
+    /** Updates present/wasPressed from the states; returns true on a rising edge of a present device */
+    static bool update(JoystickButton& button, const std::vector<JoystickState>& states);
+    static void logBinding(const char* name, const JoystickButton& button, const std::vector<JoystickState>& states);
 
     static constexpr int kPrimaryHotkey = 1;
     static constexpr int kSecondaryHotkey = 2;

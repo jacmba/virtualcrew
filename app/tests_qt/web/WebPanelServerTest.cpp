@@ -65,6 +65,7 @@ public:
     void updateSettings(app::Settings) override {}
     void runTestAction(const std::string&) override {}
     void showWindow() override { ++show; }
+    void setInputFocus(bool focused, bool numeric) override { inputFocus = {focused, numeric}; }
 
     const app::CrewStatusView& status() const override { return view; }
     const app::Settings& settings() const override { return settingsValue; }
@@ -86,6 +87,7 @@ public:
     app::Settings settingsValue;
     app::AircraftRegistry registry;
     int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0, previous = 0, next = 0, show = 0;
+    std::pair<bool, bool> inputFocus{false, false};
     std::optional<domain::BriefingKind> briefedKind;
     domain::BriefingValues briefed;
 };
@@ -242,4 +244,19 @@ TEST(WebPanelServer, ServesAndPerformsTheBriefing) {
 
     EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/cruise"), false).status, 404);
     EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/approach"), true, "not json").status, 400);
+}
+
+TEST(WebPanelServer, ReportsTheFocusOfTheBriefingInputs) {
+    ensureApp();
+    FakeCrew crew;
+    infra::WebPanelServer server(crew, crew);
+    ASSERT_TRUE(server.listen(0));
+    const QString base = QString("http://127.0.0.1:%1").arg(server.port());
+    QNetworkAccessManager nam;
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/input-focus"), true, R"({"focused":true,"numeric":true})").status, 200);
+    EXPECT_EQ(crew.inputFocus, std::make_pair(true, true));
+    EXPECT_EQ(send(nam, QUrl(base + "/api/input-focus"), true, R"({"focused":false,"numeric":false})").status, 200);
+    EXPECT_EQ(crew.inputFocus, std::make_pair(false, false));
+    EXPECT_EQ(send(nam, QUrl(base + "/api/input-focus"), true, "nonsense").status, 400);
 }

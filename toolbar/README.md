@@ -18,6 +18,12 @@ The page in the iframe talks to the panel with `window.parent.postMessage(msg, "
 - `{ source: "virtualcrew", type: "inputFocus", focused: true|false }`: while an input of the page has focus, the panel
   triggers `FOCUS_INPUT_FIELD` / `UNFOCUS_INPUT_FIELD` so keystrokes do not reach the sim bindings.
 
+The cross-origin `postMessage` may not reach the panel in Coherent GT, so the same state also goes through the app: the
+page does `POST /api/input-focus` (`{"focused":true,"numeric":false}`, refreshed every 20 s while focused) and the app
+writes `L:VCREW_INPUT_FOCUS` (0 none, 1 text, 2 numeric; reset to 0 after 60 s without updates). The panel polls it every
+100 ms and applies its changes. The console logs `VirtualCrew: input focus via message|lvar ...` (Coherent GT debugger)
+so you can see which path works.
+
 ## Layout
 
 ```

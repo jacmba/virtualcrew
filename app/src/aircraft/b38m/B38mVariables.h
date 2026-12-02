@@ -16,8 +16,14 @@ inline constexpr std::string_view GroundSpeed = "A:GROUND VELOCITY";
 inline constexpr std::string_view VerticalSpeed = "A:VERTICAL SPEED";
 inline constexpr std::string_view RadioAltitude = "A:PLANE ALT ABOVE GROUND MINUS CG";
 inline constexpr std::string_view IndicatedAltitude = "A:INDICATED ALTITUDE";
+/** Altitude above 1013.25 hPa in feet, independent of the altimeter setting */
+inline constexpr std::string_view PressureAltitude = "A:PRESSURE ALTITUDE";
+/** 0 dawn, 1 day, 2 dusk, 3 night */
+inline constexpr std::string_view TimeOfDay = "E:TIME OF DAY";
 inline constexpr std::string_view SelectedAltitude = "A:AUTOPILOT ALTITUDE LOCK VAR";
 inline constexpr std::string_view Heading = "A:PLANE HEADING DEGREES MAGNETIC";
+/** Heading selected on the MCP, in degrees */
+inline constexpr std::string_view HeadingBug = "A:AUTOPILOT HEADING LOCK DIR";
 
 inline constexpr std::string_view GearHandleDown = "A:GEAR HANDLE POSITION";
 /** 0 UP, 1, 2, 5, 10, 15, 25, 30, 40 → 0 to 8 */
@@ -105,6 +111,10 @@ inline constexpr std::string_view LandingLightLeft = "B:LIGHTING_LANDING_LIGHT_F
 inline constexpr std::string_view LandingLightRight = "B:LIGHTING_LANDING_LIGHT_FIXED_R";
 /** APU switch, input event, see apu:: */
 inline constexpr std::string_view ApuSwitch = "B:ENGINE_APU";
+/** Emergency exit lights switch, input event, see exitLights:: */
+inline constexpr std::string_view EmergencyExitLights = "B:PASSENGER_EXIT_LIGHTS";
+/** Guard of the emergency exit lights switch: 0 closed (holds the switch at ARMED), 1 open, see cover:: */
+inline constexpr std::string_view EmergencyExitLightsCover = "B:COMMON_PASSENGER_EXIT_LIGHTS_COVER";
 /** Runway turnoff light switches, input events: 0 ON, 1 OFF */
 inline constexpr std::string_view RunwayTurnoffLeft = "B:LIGHTING_RUNWAY_TURNOFF_LIGHT_L";
 inline constexpr std::string_view RunwayTurnoffRight = "B:LIGHTING_RUNWAY_TURNOFF_LIGHT_R";
@@ -114,6 +124,8 @@ inline constexpr std::string_view SeatBelts = "A:CABIN SEATBELTS ALERT SWITCH";
 inline constexpr std::string_view FuelQuantity = "A:FUEL TOTAL QUANTITY WEIGHT";
 /** Altimeter setting of the captain, in hectopascals */
 inline constexpr std::string_view Qnh = "A:KOHLSMAN SETTING MB:1";
+/** Altimeter setting of the first officer, in hectopascals */
+inline constexpr std::string_view QnhFirstOfficer = "A:KOHLSMAN SETTING MB:2";
 
 /** Flight controls of the pilot flying, -1 to 1 */
 inline constexpr std::string_view YokeY = "A:YOKE Y POSITION";
@@ -266,6 +278,15 @@ inline constexpr int Armed = 30;
 }  // namespace speedbrake
 
 /** Positions of the APU switch (input event ENGINE_APU) */
+/** Positions of the emergency exit lights switch (input event PASSENGER_EXIT_LIGHTS) */
+namespace exitLights {
+
+inline constexpr int On = 0;
+inline constexpr int Armed = 1;
+inline constexpr int Off = 2;
+
+}  // namespace exitLights
+
 namespace apu {
 
 inline constexpr int On = 0;
@@ -299,6 +320,12 @@ inline constexpr const char* CruiseAltitude = "cruiseAltitude";
 inline constexpr const char* LandingElevation = "landingElevation";
 /** Takeoff briefing: anti-ice after start, OFF, ENG or ENG+WING (read as antiIce::) */
 inline constexpr const char* AntiIce = "antiIce";
+/** Takeoff briefing: initial altitude in feet (FL070 = 7000), QNH in hPa and the heading of the runway */
+inline constexpr const char* InitialAltitude = "initialAltitude";
+inline constexpr const char* Qnh = "qnh";
+inline constexpr const char* RunwayHeading = "runwayHeading";
+/** Approach briefing: last flight of the day, 0 NO or 1 YES (the aircraft is secured only then) */
+inline constexpr const char* LastFlight = "lastFlight";
 
 }  // namespace briefed
 

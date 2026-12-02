@@ -75,9 +75,9 @@ std::string stripPrefix(const std::string& name, std::string_view prefix) {
     return hasPrefix(name, prefix) ? name.substr(prefix.size()) : name;
 }
 
-/** Name of a variable as SimConnect wants it: simvars without prefix, local variables with "L:" */
+/** Name of a variable as SimConnect wants it: simvars ("A:", environment "E:") without prefix, local variables with "L:" */
 std::string simConnectName(const std::string& name) {
-    return hasPrefix(name, "A:") ? name.substr(2) : name;
+    return hasPrefix(name, "A:") || hasPrefix(name, "E:") ? name.substr(2) : name;
 }
 
 std::string unitOrNumber(const std::string& unit) {
@@ -174,6 +174,8 @@ void SimConnectSimulator::setupConnection() {
     subscribedInputs_.clear();
     pendingGets_.clear();
     inputEvents_.clear();
+    inputEventsComplete_ = false;
+    warnedMissing_.clear();
     enumerateTimer_.invalidate();
     nextClientEvent_ = EvtClientFirst;
     nextSetDefine_ = DefSetFirst;
@@ -226,6 +228,8 @@ void SimConnectSimulator::closeConnection() {
     paused_ = false;
     identity_.reset();
     inputEvents_.clear();
+    inputEventsComplete_ = false;
+    warnedMissing_.clear();
     subscribedInputs_.clear();
     pendingGets_.clear();
     retryTimer_.start();
@@ -422,7 +426,36 @@ void SimConnectSimulator::onEnumerateInputEvents(const void* raw) {
         inputEvents_.add(fixedString(descriptor.Name, sizeof(descriptor.Name)), descriptor.Hash,
                          descriptor.eType == SIMCONNECT_INPUT_EVENT_TYPE_DOUBLE);
     }
+    if (m->dwEntryNumber + 1 >= m->dwOutOf) {  // last packet of the list
+        inputEventsComplete_ = true;
+    }
     applyInputEventSubscriptions();
+}
+
+std::optional<std::vector<std::string>> SimConnectSimulator::missingInputEvents(
+    const std::vector<std::string>& names) const {
+    if (!inputEventsComplete_ || inputEvents_.empty()) {
+        return std::nullopt;
+    }
+    std::vector<std::string> missing;
+    for (const auto& name : names) {
+        const std::string bare = hasPrefix(name, "B:") ? name.substr(2) : name;
+        const auto* entry = inputEvents_.findByName(bare);
+        if (entry == nullptr && std::find(missing.begin(), missing.end(), bare) == missing.end()) {
+            missing.push_back(bare);
+        }
+    }
+    return missing;
+}
+
+void SimConnectSimulator::warnMissingInputEvent(const std::string& name) {
+    if (!inputEventsComplete_) {
+        qWarning("SimConnect: unknown input event \"%s\"", name.c_str());
+        return;
+    }
+    if (warnedMissing_.insert(name).second) {
+        qWarning("SimConnect: the aircraft has no input event \"%s\" (ignored)", name.c_str());
+    }
 }
 
 void SimConnectSimulator::onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value) {
@@ -454,6 +487,8 @@ void SimConnectSimulator::onAircraftLoaded() {
     // The identity and the input events belong to the previous aircraft until new ones arrive
     identity_.reset();
     inputEvents_.clear();
+    inputEventsComplete_ = false;
+    warnedMissing_.clear();
     subscribedInputs_.clear();
     pendingGets_.clear();
     enumerateTimer_.invalidate();
@@ -471,6 +506,8 @@ void SimConnectSimulator::updateIdentity(const app::AircraftIdentity& identity) 
     if (replaced) {
         // Another aircraft without AircraftLoaded: start over with the input events
         inputEvents_.clear();
+    inputEventsComplete_ = false;
+    warnedMissing_.clear();
         subscribedInputs_.clear();
         pendingGets_.clear();
         resetInputEventValues();
@@ -534,7 +571,8 @@ void SimConnectSimulator::applyVariableSubscription() {
     for (const auto& spec : specs_) {
         if (hasPrefix(spec.name, "B:")) {
             inputNames_.push_back(spec.name.substr(2));
-        } else if (hasPrefix(spec.name, "A:") || hasPrefix(spec.name, "L:")) {
+        } else if (hasPrefix(spec.name, "A:") || hasPrefix(spec.name, "E:") ||
+                   hasPrefix(spec.name, "L:")) {
             if (std::none_of(dataSpecs.begin(), dataSpecs.end(),
                              [&](const app::VariableSpec* other) { return other->name == spec.name; })) {
                 dataSpecs.push_back(&spec);
@@ -592,6 +630,8 @@ void SimConnectSimulator::applyInputEventSubscriptions() {
     for (const auto& name : inputNames_) {
         if (const auto* entry = inputEvents_.findByName(name); entry != nullptr && entry->isNumber) {
             wanted.insert(entry->hash);
+        } else if (entry == nullptr && inputEventsComplete_) {
+            warnMissingInputEvent(name);
         }
     }
     for (auto it = subscribedInputs_.begin(); it != subscribedInputs_.end();) {
@@ -658,7 +698,7 @@ void SimConnectSimulator::executeAction(const domain::CockpitAction& action) {
         case Kind::InputEvent: {
             const auto* entry = inputEvents_.findByName(stripPrefix(action.name, "B:"));
             if (entry == nullptr || !entry->isNumber) {
-                qWarning("SimConnect: unknown input event \"%s\"", action.name.c_str());
+                warnMissingInputEvent(stripPrefix(action.name, "B:"));
                 return;
             }
             double value = action.value;
@@ -768,7 +808,7 @@ std::vector<app::SimulatorRequest> SimConnectSimulator::takeRequests() {
 
 // --- Diagnostics ------------------------------------------------------------------------------------------------------
 
-bool SimConnectSimulator::dumpInputEvents(const QString& filePath) const {
+bool SimConnectSimulator::dumpInputEvents(const QString& filePath, const QStringList& header) const {
     if (inputEvents_.empty()) {
         return false;
     }
@@ -778,6 +818,9 @@ bool SimConnectSimulator::dumpInputEvents(const QString& filePath) const {
         return false;
     }
     QTextStream out(&file);
+    for (const auto& line : header) {
+        out << "# " << line << '\n';
+    }
     if (identity_) {
         out << "# " << QString::fromStdString(identity_->title) << " (" << QString::fromStdString(identity_->atcModel)
             << ")\n";

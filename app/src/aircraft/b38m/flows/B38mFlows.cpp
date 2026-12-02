@@ -22,6 +22,8 @@ namespace {
 constexpr domain::TimeMs MINUTE_MS = 60 * 1000;
 /** Altitude of the lights and cabin changes in climb and descent, in feet */
 constexpr double TEN_THOUSAND_FEET = 10000.0;
+/** Time the APU switch is held at START, in ms */
+constexpr int APU_START_HOLD_MS = 3000;
 
 FlowItem act(std::string item, int durationMs, std::function<CockpitActions(const VariableReader&)> actions,
              domain::Condition condition = {}) {
@@ -51,6 +53,23 @@ std::vector<FlowItem> holdTest(const std::string& item, std::string_view variabl
     };
     std::vector<FlowItem> items;
     items.push_back(verify(item, 1500));
+    items.push_back(std::move(hold));
+    return items;
+}
+
+/**
+ * Starts the APU when it is off. The switch is spring-loaded from START to ON in the simulator: START is sent
+ * repeatedly while holding, then the switch is set to ON.
+ */
+std::vector<FlowItem> startApu() {
+    const auto apuOff = [](const VariableReader& a) { return !state::apuOn(a); };
+    FlowItem hold = act("APU ... START (hold)", APU_START_HOLD_MS,
+                        [](const VariableReader&) { return controls::selector(var::ApuSwitch, apu::On); },
+                        // evaluated when the hold starts and again at its end, when the switch is at START
+                        [](const VariableReader& a) { return a.read(var::ApuSwitch) != apu::On; });
+    hold.holdActions = [](const VariableReader&) { return controls::apuStart(); };
+    std::vector<FlowItem> items;
+    items.push_back(act("APU ... START", 2500, [](const VariableReader&) { return CockpitActions{}; }, apuOff));
     items.push_back(std::move(hold));
     return items;
 }
@@ -94,7 +113,9 @@ Flow preliminaryPreflight() {
                 act("Position lights ... STEADY", 2000,
                     [](const VariableReader&) { return controls::positionLight(positionLight::Steady); },
                     [](const VariableReader& a) { return state::positionLight(a) != positionLight::Steady; }),
-                verify("Emergency exit lights ... Guard closed", 2500),
+                act("Emergency exit lights ... ARMED, guard closed", 2500,
+                    [](const VariableReader&) { return controls::emergencyExitLights(exitLights::Armed); },
+                    [](const VariableReader& a) { return state::selector(a, var::EmergencyExitLights) != exitLights::Armed; }),
             }};
     append(result.items, fireTests());
     append(result.items, {verify("Flight deck door ... Check", 2500),
@@ -115,6 +136,25 @@ FlowItem setPressurization() {
             return (state::briefedFlightAltitude(a) || state::briefedLandingAltitude(a)) &&
                    !state::pressurizationSet(a);
         });
+}
+
+/** MCP altitude, heading bug and altimeters as briefed in the takeoff briefing, when it has been performed */
+FlowItem setMcpAltitude() {
+    return act("MCP altitude ... Initial altitude", 2000,
+               [](const VariableReader& a) { return controls::mcpAltitude(state::briefedInitialAltitude(a).value_or(0)); },
+               [](const VariableReader& a) { return !state::mcpAltitudeSet(a); });
+}
+
+FlowItem setHeadingBug() {
+    return act("Heading bug ... Runway heading", 2000,
+               [](const VariableReader& a) { return controls::headingBug(state::briefedRunwayHeading(a).value_or(0)); },
+               [](const VariableReader& a) { return !state::headingBugSet(a); });
+}
+
+FlowItem setAltimeters() {
+    return act("Altimeters ... QNH", 2500,
+               [](const VariableReader& a) { return controls::altimeters(state::briefedQnh(a).value_or(1013.0)); },
+               [](const VariableReader& a) { return !state::altimetersSet(a); });
 }
 
 Flow overheadPreflight() {
@@ -183,6 +223,8 @@ Flow forwardPanelPreflight() {
                 verify("Landing gear panel ... Check", 2000),
                 verify("Ground proximity panel ... Check", 2000),
             }};
+    // MCP and altimeters, if the takeoff briefing has already been performed
+    result.items.insert(result.items.begin() + 4, {setMcpAltitude(), setHeadingBug(), setAltimeters()});
     // master lights TEST held, then BRT
     auto lights = holdTest("Master lights ... TEST", var::MasterLights, test::LightsTest, test::LightsBright);
     result.items.insert(result.items.begin(), std::make_move_iterator(lights.begin()),
@@ -233,6 +275,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                                   return !state::switchesOn(a, {var::HydElectric1Pump, var::HydElectric2Pump});
                               }),
                           setPressurization(),
+                          setMcpAltitude(),
+                          setHeadingBug(),
+                          setAltimeters(),
                           act("Transponder ... TA/RA (SSR policy VATSIM)", 2500,
                               [](const VariableReader&) { return controls::transponderTaRa(true); },
                               [](const VariableReader& a) { return !state::ssrPolicyIvao(a) && !state::transponderTaRa(a); }),
@@ -297,6 +342,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           verify("Engine start switches ... As needed", 2000),
                           act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
                               [](const VariableReader& a) { return state::taxiLightOn(a); }),
+                          act("Wheel well lights ... OFF", 1500,
+                              [](const VariableReader&) { return controls::wheelWellLights(false); },
+                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
                       }},
                      [](const SopContext& c) {
                          const auto* takeoff = c.crew.procedure(TAKEOFF_PROCEDURE_ID);
@@ -311,6 +359,8 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return state::landingLightsOn(a); }),
                           act("Runway turnoff lights ... OFF", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(false); },
                               [](const VariableReader& a) { return state::runwayTurnoffLightsOn(a); }),
+                          act("Wing lights ... OFF", 1500, [](const VariableReader&) { return controls::wingLights(false); },
+                              [](const VariableReader& a) { return state::wingLightsOn(a); }),
                       }},
                      [](const SopContext& c) {
                          return inPhase(c, FlightPhase::Climb) &&
@@ -341,6 +391,8 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return !state::landingLightsOn(a); }),
                           act("Runway turnoff lights ... ON", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
                               [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
+                          act("Wing lights ... ON (night)", 1500, [](const VariableReader&) { return controls::wingLights(true); },
+                              [](const VariableReader& a) { return state::night(a) && !state::wingLightsOn(a); }),
                           announce("Cabin ... Notify", 1500, "paSeatsForLanding"),
                       }},
                      [](const SopContext& c) {
@@ -349,7 +401,7 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                                 c.aircraft.read(var::IndicatedAltitude) < TEN_THOUSAND_FEET;
                      }});
 
-    flows.push_back({{flow::AfterLanding,
+    Flow afterLanding{flow::AfterLanding,
                       "After landing",
                       {
                           act("Position lights ... STEADY", 1500,
@@ -361,8 +413,11 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return !state::taxiLightOn(a); }),
                           act("Probe heat ... OFF", 2000, [](const VariableReader&) { return controls::probeHeat(false); },
                               [](const VariableReader& a) { return !state::probeHeatOff(a); }),
-                          act("APU ... START", 2500, [](const VariableReader&) { return controls::apuStart(); },
-                              [](const VariableReader& a) { return !state::apuOn(a); }),
+                          act("Wing lights ... OFF", 1500, [](const VariableReader&) { return controls::wingLights(false); },
+                              [](const VariableReader& a) { return state::wingLightsOn(a); }),
+                      }};
+    append(afterLanding.items, startApu());
+    append(afterLanding.items, {
                           act("Engine start switches ... OFF", 2000,
                               [](const VariableReader&) { return controls::engineStartSwitches(ignition::Off); },
                               [](const VariableReader& a) { return !state::engineStartSwitchesAt(a, ignition::Off); }),
@@ -374,8 +429,8 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader&) { return controls::transponderTaRa(false); },
                               [](const VariableReader& a) { return state::ssrPolicyIvao(a); }),
                           verify("Weather radar ... OFF", 1500),
-                      }},
-                     [](const SopContext& c) { return inPhase(c, FlightPhase::AfterLanding); }});
+                      });
+    flows.push_back({std::move(afterLanding), [](const SopContext& c) { return inPhase(c, FlightPhase::AfterLanding); }});
 
     // taxi lights off: on request of the pilot flying after the after landing flow
     flows.push_back({{flow::TaxiLightsOff,
@@ -385,6 +440,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return !state::switchesOff(a, {var::RunwayTurnoffLeft, var::RunwayTurnoffRight}); }),
                           act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
                               [](const VariableReader& a) { return !state::switchesOff(a, {var::TaxiLight}); }),
+                          act("Wheel well lights ... OFF", 1500,
+                              [](const VariableReader&) { return controls::wheelWellLights(false); },
+                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
                       }},
                      {}});
 
@@ -395,6 +453,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return state::runwayTurnoffLightsOn(a); }),
                           act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
                               [](const VariableReader& a) { return state::taxiLightOn(a); }),
+                          act("Wheel well lights ... OFF", 1500,
+                              [](const VariableReader&) { return controls::wheelWellLights(false); },
+                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
                           act("Transponder ... STBY (SSR policy VATSIM)", 2000,
                               [](const VariableReader&) { return controls::transponderTaRa(false); },
                               [](const VariableReader& a) { return !state::ssrPolicyIvao(a); }),
@@ -417,7 +478,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                       {
                           act("IRS mode selectors ... OFF", 2500, [](const VariableReader&) { return controls::irs(irs::Off); },
                               [](const VariableReader& a) { return !state::irsAt(a, irs::Off); }),
-                          verify("Emergency exit lights ... OFF", 1500),
+                          act("Emergency exit lights ... OFF", 1500,
+                              [](const VariableReader&) { return controls::emergencyExitLights(exitLights::Off); },
+                              [](const VariableReader& a) { return state::selector(a, var::EmergencyExitLights) != exitLights::Off; }),
                           act("Window heat ... OFF", 2000, [](const VariableReader&) { return controls::windowHeat(false); },
                               [](const VariableReader& a) { return !state::windowHeatOff(a); }),
                           verify("Pack switches ... OFF", 1500),

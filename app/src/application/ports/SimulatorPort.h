@@ -68,6 +68,13 @@ public:
      */
     virtual void bindButtons(const ButtonBinding& primary, const ButtonBinding& secondary) = 0;
 
+    /**
+     * Which of the given input event names ("B:" variables, with or without the prefix) are not in the aircraft's input
+     * events. nullopt while the input events of the aircraft are not (completely) enumerated.
+     */
+    [[nodiscard]] virtual std::optional<std::vector<std::string>> missingInputEvents(
+        const std::vector<std::string>& names) const = 0;
+
     /** Requests received from the simulator since the last call */
     virtual std::vector<SimulatorRequest> takeRequests() = 0;
 };

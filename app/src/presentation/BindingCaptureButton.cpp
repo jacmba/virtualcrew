@@ -8,6 +8,18 @@ namespace vc::ui {
 
 namespace {
 
+/** Readable text of a controller value "<device>/<button>[|<label>]": "<label or device> / <button>" */
+QString joystickDisplay(const QString& value) {
+    const int bar = value.indexOf('|');
+    const QString head = value.left(bar);
+    const int slash = head.lastIndexOf('/');
+    if (slash <= 0) {
+        return value;
+    }
+    const QString label = bar >= 0 ? value.mid(bar + 1).trimmed() : QString();
+    return (label.isEmpty() ? head.left(slash) : label) + " / " + head.mid(slash + 1);
+}
+
 bool isModifierKey(int key) {
     switch (key) {
         case Qt::Key_Control:
@@ -71,7 +83,7 @@ void BindingCaptureButton::refreshText() {
     } else if (kind_ == Kind::Joystick && controllers_ == nullptr) {
         setText(tr("No controller support"));
     } else {
-        setText(value_.isEmpty() ? tr("Click to set") : value_);
+        setText(value_.isEmpty() ? tr("Click to set") : (kind_ == Kind::Joystick ? joystickDisplay(value_) : value_));
     }
     setEnabled(!(kind_ == Kind::Joystick && controllers_ == nullptr));
 }

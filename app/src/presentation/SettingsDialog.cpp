@@ -30,7 +30,7 @@ QString hintOf(Kind kind) {
         case Kind::LocalVariable:
             return QObject::tr("Local variable name, set to 1 by another tool (e.g. a StreamDeck).");
         case Kind::Keyboard: return QObject::tr("Global shortcut: click the field, then press the key combination (Esc cancels).");
-        case Kind::Joystick: return QObject::tr("Game controller button: click the field, then press the button (Esc cancels).");
+        case Kind::Joystick: return QObject::tr("Game controller button: click the field, then press the button (Esc cancels). Buttons 1 to 32 of each controller.");
     }
     return {};
 }

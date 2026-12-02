@@ -103,6 +103,7 @@ constexpr const char* kScript = R"HTML(<script>
 (function () {
   var busy = false;
   var briefingKind = '';
+  var focusedInput = null;
   var embedded = window.parent && window.parent !== window;
   function el(id) { return document.getElementById(id); }
   function setText(id, text) { el(id).textContent = text; }
@@ -231,6 +232,37 @@ constexpr const char* kScript = R"HTML(<script>
     setFiltered(this, this.value.toUpperCase());
   }
 
+  // While a field has focus the keys must not reach the sim bindings (numpad keys included)
+  // Also through the app (POST /api/input-focus -> L:VCREW_INPUT_FOCUS), as postMessage may not reach the host panel.
+  // A blur is delayed so moving to the next field sends no "false"; the state is refreshed while focused.
+  var focusTimer = null;
+  var keepAlive = null;
+  function sendFocus(focused, numeric) {
+    request('POST', '/api/input-focus', JSON.stringify({ focused: focused, numeric: numeric }), function () { });
+  }
+  function reportFocus(focused, numeric, immediate) {
+    notifyParent({ type: 'inputFocus', focused: focused, numeric: numeric });
+    if (focusTimer !== null) { clearTimeout(focusTimer); focusTimer = null; }
+    if (keepAlive !== null) { clearInterval(keepAlive); keepAlive = null; }
+    if (focused) {
+      sendFocus(true, numeric);
+      keepAlive = setInterval(function () { sendFocus(true, numeric); }, 20000);
+    } else if (immediate) {
+      sendFocus(false, false);
+    } else {
+      focusTimer = setTimeout(function () { focusTimer = null; sendFocus(false, false); }, 150);
+    }
+  }
+  function focusInput() {
+    focusedInput = this;
+    reportFocus(true, this.getAttribute('inputmode') === 'numeric', false);
+  }
+  function blurInput() {
+    if (focusedInput === this) { focusedInput = null; }
+    reportFocus(false, false, false);
+  }
+  function stopKey(e) { e.stopPropagation(); }
+
   // Briefing mode: the form replaces the main view until it is performed or cancelled
   function openBriefing(kind) {
     if (!kind) { return; }
@@ -274,9 +306,13 @@ constexpr const char* kScript = R"HTML(<script>
             input.className = 'txt';
             input.oninput = upperCase;
           }
-          input.onfocus = function () { notifyParent({ type: 'inputFocus', focused: true }); };
-          input.onblur = function () { notifyParent({ type: 'inputFocus', focused: false }); };
+          input.onfocus = focusInput;
+          input.onblur = blurInput;
           input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
+          // after the own handlers: the keys of a focused field never bubble up to the host page
+          input.addEventListener('keydown', stopKey, false);
+          input.addEventListener('keypress', stopKey, false);
+          input.addEventListener('keyup', stopKey, false);
         }
         input.setAttribute('data-key', f.key);
         wrap.appendChild(label);
@@ -290,7 +326,8 @@ constexpr const char* kScript = R"HTML(<script>
 
   function closeBriefing() {
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
-    notifyParent({ type: 'inputFocus', focused: false });
+    focusedInput = null;
+    reportFocus(false, false, true);
     briefingKind = '';
     show('briefing', false);
     show('main', true);
