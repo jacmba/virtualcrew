@@ -82,6 +82,10 @@ try {
         Copy-Item (Join-Path $root "voices\$voice\*.wav") $target
     }
 
+    # User manual (HTML printed to PDF by Edge/Chrome headless), next to the exe
+    & python (Join-Path $root "docs\manual\build_manual.py") --version $version --output (Join-Path $app "VirtualCrew-Manual.pdf")
+    if ($LASTEXITCODE -ne 0) { Write-Error "User manual (PDF) generation failed"; exit 1 }
+
     $signtool = $null
     if ($Sign) {
         $signtool = Find-SignTool

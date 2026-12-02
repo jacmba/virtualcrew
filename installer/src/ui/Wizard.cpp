@@ -3,6 +3,7 @@
 #include "core/FileIo.h"
 #include "core/Manifest.h"
 #include "core/MsfsDetect.h"
+#include "engine/Engine.h"
 #include "core/Text.h"
 #include "engine/Platform.h"
 #include "Imaging.h"
@@ -116,7 +117,8 @@ struct Wizard {
     UINT dpi = 96;
     bool preview = false; // /preview: off-screen, fixed DPI, no DPI messages
     int progress = 0;                    // percent, drawn by the owner-drawn IDC_PROGRESS
-    bool checks[3] = {true, true, true}; // IDC_CHK_EXEXML, IDC_CHK_SHORTCUT, IDC_CHK_LAUNCH
+    bool checks[4] = {true, true, true, false}; // IDC_CHK_EXEXML, IDC_CHK_SHORTCUT, IDC_CHK_LAUNCH, IDC_CHK_MANUAL
+    bool manualInstalled = false;               // the user manual is in the install folder (IDC_CHK_MANUAL shown)
     std::wstring bodyText;               // text of the welcome and finish pages
     std::wstring bodyPath;               // optional folder shown on one line (shortened in the middle) after bodyText
     std::wstring bodyTail;               // text after the folder
@@ -151,7 +153,7 @@ RECT scaledRectOf(const Wizard& w, int x, int y, int cx, int cy) { return RECT{S
 const int kOptionsControls[] = {IDC_SIM_LABEL, IDC_SIM_COMBO, IDC_DIR_LABEL, IDC_DIR_EDIT, IDC_DIR_BROWSE, IDC_COMM_LABEL,
                                 IDC_COMM_EDIT, IDC_COMM_BROWSE, IDC_DETECT_NOTE, IDC_CHK_EXEXML, IDC_CHK_SHORTCUT};
 const int kProgressControls[] = {IDC_STEP_TEXT, IDC_PROGRESS};
-const int kFinishControls[] = {IDC_CHK_LAUNCH};
+const int kFinishControls[] = {IDC_CHK_LAUNCH, IDC_CHK_MANUAL};
 
 void showControls(HWND hwnd, const int* ids, size_t count, bool show)
 {
@@ -162,12 +164,27 @@ void showControls(HWND hwnd, const int* ids, size_t count, bool show)
 
 #define VC_SHOW(hwnd, arr, show) showControls(hwnd, arr, sizeof(arr) / sizeof(arr[0]), show)
 
-bool isCheckId(int id) { return id == IDC_CHK_EXEXML || id == IDC_CHK_SHORTCUT || id == IDC_CHK_LAUNCH; }
+bool isCheckId(int id)
+{
+    return id == IDC_CHK_EXEXML || id == IDC_CHK_SHORTCUT || id == IDC_CHK_LAUNCH || id == IDC_CHK_MANUAL;
+}
 bool isPushId(int id)
 {
     return id == IDC_NEXT || id == IDC_BACK || id == IDCANCEL || id == IDC_DIR_BROWSE || id == IDC_COMM_BROWSE;
 }
-bool& checkRef(Wizard& w, int id) { return w.checks[id == IDC_CHK_EXEXML ? 0 : (id == IDC_CHK_SHORTCUT ? 1 : 2)]; }
+bool& checkRef(Wizard& w, int id)
+{
+    switch (id) {
+    case IDC_CHK_EXEXML:
+        return w.checks[0];
+    case IDC_CHK_SHORTCUT:
+        return w.checks[1];
+    case IDC_CHK_LAUNCH:
+        return w.checks[2];
+    default:
+        return w.checks[3];
+    }
+}
 bool isChecked(Wizard& w, int id) { return checkRef(w, id); }
 void setChecked(Wizard& w, int id, bool on)
 {
@@ -437,7 +454,7 @@ void paintDecor(Wizard& w, HDC dc)
         fillRect(dc, scaledRect(w, kLeftPanelX, 164, 36, 3), kBlueLight);
         // body: the regular font, or the small one when the text does not fit
         const int top = 180;
-        const int bottom = w.page == PageFinish ? 326 : 352;
+        const int bottom = w.page == PageFinish ? (w.manualInstalled ? 300 : 326) : 352;
         const RECT area = scaledRect(w, kLeftPanelX, top, kLeftPanelW, bottom - top);
         const UINT flags = DT_LEFT | DT_TOP | DT_WORDBREAK;
         auto heightOf = [&](HFONT f, const std::wstring& t) {
@@ -659,7 +676,8 @@ void layout(Wizard& w)
     place(w, IDC_STEP_TEXT, kMargin, 150, 592, 20);
     place(w, IDC_PROGRESS, kMargin, 178, 592, 10);
 
-    place(w, IDC_CHK_LAUNCH, kLeftPanelX - 2, 330, kLeftPanelW, 22);
+    place(w, IDC_CHK_LAUNCH, kLeftPanelX - 2, w.manualInstalled ? 304 : 330, kLeftPanelW, 22);
+    place(w, IDC_CHK_MANUAL, kLeftPanelX - 2, 330, kLeftPanelW + 40, 22);
     layoutButtons(w);
 }
 
@@ -757,6 +775,9 @@ void showPage(Wizard& w, Page page)
     VC_SHOW(w.hwnd, kOptionsControls, page == PageOptions);
     VC_SHOW(w.hwnd, kProgressControls, page == PageProgress);
     VC_SHOW(w.hwnd, kFinishControls, page == PageFinish);
+    if (page == PageFinish && !w.manualInstalled) {
+        ShowWindow(GetDlgItem(w.hwnd, IDC_CHK_MANUAL), SW_HIDE);
+    }
     const HWND back = GetDlgItem(w.hwnd, IDC_BACK);
     const HWND next = GetDlgItem(w.hwnd, IDC_NEXT);
     const HWND cancel = GetDlgItem(w.hwnd, IDCANCEL);
@@ -892,8 +913,12 @@ void onDone(Wizard& w, std::unique_ptr<OperationResult> result)
     w.installing = false;
     if (result->ok) {
         w.installedExe = result->exePath;
+        std::error_code ec;
+        w.manualInstalled = fs::exists(w.installedExe.parent_path() / kManualFileName, ec);
         setFinishText(w, *result);
         setChecked(w, IDC_CHK_LAUNCH, true);
+        setChecked(w, IDC_CHK_MANUAL, false);
+        layout(w);
         showPage(w, PageFinish);
         return;
     }
@@ -924,6 +949,13 @@ void onNext(Wizard& w)
         }
         break;
     case PageFinish:
+        if (w.manualInstalled && isChecked(w, IDC_CHK_MANUAL) && !w.installedExe.empty()) {
+            const OperationResult r = addManualShortcut(w.installedExe.parent_path(), manualShortcutPath());
+            if (!r.ok) {
+                MessageBoxW(w.hwnd, (L"The shortcut to the user manual could not be created:\n" + r.error).c_str(), kTitle,
+                            MB_OK | MB_ICONWARNING);
+            }
+        }
         if (isChecked(w, IDC_CHK_LAUNCH) && !w.installedExe.empty()) {
             if (!platform::launchProgram(w.installedExe, w.installedExe.parent_path())) {
                 MessageBoxW(w.hwnd, L"Virtual Crew could not be started.", kTitle, MB_OK | MB_ICONWARNING);
@@ -1078,6 +1110,7 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         case IDC_CHK_EXEXML:
         case IDC_CHK_SHORTCUT:
         case IDC_CHK_LAUNCH:
+        case IDC_CHK_MANUAL:
             if (HIWORD(wp) == BN_CLICKED) {
                 setChecked(*w, LOWORD(wp), !isChecked(*w, LOWORD(wp)));
             }
@@ -1271,8 +1304,11 @@ int runPreview(HINSTANCE instance, const CommandLine& cl)
         fake.ok = true;
         fake.notes = {L"Added to exe.xml: Virtual Crew starts with the simulator.", L"Start menu shortcut created."};
         w.options.installDir = defaultInstallDir();
+        w.manualInstalled = true;
         setFinishText(w, fake);
         setChecked(w, IDC_CHK_LAUNCH, true);
+        setChecked(w, IDC_CHK_MANUAL, false);
+        layout(w);
         showPage(w, PageFinish);
         shot(L"4-finish");
         DestroyWindow(hwnd);
@@ -1324,6 +1360,11 @@ fs::path defaultInstallDir()
 fs::path startMenuShortcutPath()
 {
     return platform::knownFolder(platform::KnownFolder::StartMenuPrograms) / L"Virtual Crew.lnk";
+}
+
+fs::path manualShortcutPath()
+{
+    return platform::knownFolder(platform::KnownFolder::StartMenuPrograms) / L"Virtual Crew User Manual.lnk";
 }
 
 fs::path resolveUninstallDir(const CommandLine& cl)

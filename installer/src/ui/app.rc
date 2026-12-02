@@ -66,6 +66,7 @@ BEGIN
 
     // finish
     CONTROL         "Launch Virtual Crew",IDC_CHK_LAUNCH,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
+    CONTROL         "Add the user manual to the Start menu",IDC_CHK_MANUAL,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10
 
     // IDC_NEXT is IDOK: Enter activates it (no DEFPUSHBUTTON, which DM_SETDEFID would turn into a native button)
     CONTROL         "< Back",IDC_BACK,"Button",BS_OWNERDRAW | WS_TABSTOP,0,0,10,10

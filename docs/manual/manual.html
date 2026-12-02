@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Virtual Crew for MSFS 2024 - User manual</title>
+<meta name="author" content="Jacinsoft">
+<meta name="description" content="User manual of Virtual Crew for MSFS 2024, version {{VERSION}}">
+<link rel="stylesheet" href="manual.css">
+</head>
+<body>
+<!--FRONT-->
+<div class="cover">
+  <div class="photo"></div>
+  <div class="shade"></div>
+  <div class="content">
+    <img class="logo" src="images/virtualcrew-256.png" alt="Virtual Crew">
+    <div class="eyebrow">User manual</div>
+    <h1 class="title">Virtual Crew<br>for MSFS 2024</h1>
+    <div class="subtitle">Your virtual first officer for the Asobo Boeing 737 MAX 8</div>
+    <div class="rule"></div>
+    <div class="version">Version <span>{{VERSION}}</span></div>
+  </div>
+  <div class="foot">
+    <div>
+      <img src="images/jacinsoft-white-256.png" alt="Jacinsoft">
+      <div class="by">Jacinsoft</div>
+      Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft)<br>
+      Free software, GNU GPL version 3 or later
+    </div>
+    <div style="text-align:right">Flows, checklists, callouts and briefings<br>of the Boeing SOP, driven by two buttons</div>
+  </div>
+</div>
+
+<nav class="toc" id="contents">
+  <h1>Contents</h1>
+  <!--TOC-->
+</nav>
+<!--/FRONT-->
+
+<!-- ============================================================ 1 -->
+<section class="chapter" id="introduction">
+<h1>Introduction</h1>
+
+<h2 id="what-is">What is Virtual Crew</h2>
+<p>Virtual Crew is a program that sits next to Microsoft Flight Simulator 2024 and acts as your <strong>first officer</strong>.
+You fly as the pilot flying (PF); the virtual first officer is the pilot monitoring (PM). He follows the Boeing standard
+operating procedures (SOP): he runs the flows in the cockpit, reads the checklists, makes the callouts, takes part in
+the briefings and carries out your orders (gear, flaps, lights&hellip;). He speaks with recorded voices, and he moves the
+switches of the aircraft himself.</p>
+<p>The first aircraft supported is the <strong>Asobo Boeing 737 MAX 8</strong> that comes with MSFS 2024. You drive the
+whole procedure with <strong>two buttons</strong>, <span class="btn">PRIMARY</span> and <span class="btn sec">SECONDARY</span>,
+which you can bind to a keyboard shortcut, a joystick button or another device.</p>
+
+<div class="note">
+<p>By default you sit in the left seat as captain and the virtual crew member is the first officer. In the settings you can
+swap seats. In this manual &ldquo;the first officer&rdquo; (FO) is the virtual crew member and &ldquo;you&rdquo; are the pilot
+flying.</p>
+</div>
+
+<h2 id="how-it-works">How it works</h2>
+<p>Virtual Crew is an external Windows application. It reads the state of the aircraft through SimConnect, decides in which
+phase of the flight you are, and offers the next action on the <span class="btn">PRIMARY</span> button. It is not an
+add-on of the aircraft and it does not need to be loaded in the simulator. Its voices are played by the application itself,
+not by the simulator.</p>
+<p>The program can be seen in four places, all showing the same information:</p>
+<ul>
+  <li>its own <strong>window</strong> on the desktop, with a <strong>tray icon</strong>;</li>
+  <li>a <strong>toolbar panel</strong> inside MSFS (headset icon);</li>
+  <li>an <strong>EFB app</strong> inside the MSFS electronic flight bag;</li>
+  <li>a <strong>web page</strong>, <span class="mono">http://localhost:47820</span>, usable from any browser on the same PC.</li>
+</ul>
+
+<h2 id="concepts">Concepts</h2>
+<table>
+<thead><tr><th class="w20">Term</th><th>Meaning</th></tr></thead>
+<tbody>
+<tr><td>Phase</td><td>The stage of the flight the crew believes you are in (Preflight, Before start, Taxi, Takeoff, Cruise&hellip;).
+It changes automatically from what the aircraft does, and you can force it by hand (see <a href="#forcing">Forcing the phase</a>).</td></tr>
+<tr><td>Flow</td><td>A sequence of cockpit actions the FO does by himself at his pace: switches moved, panels checked. Flows start
+automatically in their phase, or when you press <span class="btn">PRIMARY</span> for the ones you request (for example the line-up).</td></tr>
+<tr><td>Checklist</td><td>A challenge-and-response list. The FO reads each item; you answer with <span class="btn">PRIMARY</span>
+for the items that are yours. The FO checks the aircraft state while you answer.</td></tr>
+<tr><td>Callout</td><td>A short phrase said at a given moment (&ldquo;Eighty knots&rdquo;, &ldquo;Positive rate&rdquo;, &ldquo;Localizer alive&rdquo;&hellip;).</td></tr>
+<tr><td>Order</td><td>A command you give with <span class="btn">PRIMARY</span>, such as &ldquo;Gear up&rdquo; or &ldquo;Flaps 5&rdquo;. The FO repeats it and does it.</td></tr>
+<tr><td>Briefing</td><td>A form you fill in (runway, speeds, flaps&hellip;). Virtual Crew speaks it as a normal departure or approach briefing and uses the values
+to set the aircraft.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="chapter" id="requirements">
+<h1>Requirements</h1>
+
+<table>
+<thead><tr><th class="w30">Item</th><th>Requirement</th></tr></thead>
+<tbody>
+<tr><td>Operating system</td><td>64-bit Windows 10 or Windows 11.</td></tr>
+<tr><td>Simulator</td><td>Microsoft Flight Simulator 2024, from the Microsoft Store or from Steam.</td></tr>
+<tr><td>Aircraft</td><td>The Asobo Boeing 737 MAX 8 (included in MSFS 2024). Other aircraft are detected and reported as
+&ldquo;Aircraft not supported&rdquo;; the crew stays idle.</td></tr>
+<tr><td>Audio</td><td>Speakers or a headset on the default Windows playback device.</td></tr>
+<tr><td>Controls (optional)</td><td>A keyboard, or a joystick or throttle with spare buttons, for the PRIMARY and SECONDARY buttons.</td></tr>
+<tr><td>Rights</td><td>No administrator rights are needed. The installer installs for the current user.</td></tr>
+<tr><td>Extra software</td><td>None. The Visual C++ runtime, the Qt libraries, SimConnect and the voices come with the application.</td></tr>
+<tr><td>Network</td><td>None. The web panel is served on the local computer, port 47820. No Internet connection is needed.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="chapter" id="installation">
+<h1>Installation</h1>
+<p>There are two ways to install: the installer (recommended) or a manual copy of the files. Both give the same result:
+the application, the toolbar panel and the EFB app in the Community folder, and, optionally, an automatic start together
+with the simulator.</p>
+
+<h2 id="installer">With the installer (recommended)</h2>
+<ol>
+<li>Close MSFS 2024 if it is running and run <span class="mono">VirtualCrewSetup-&lt;version&gt;.exe</span>.</li>
+<li>The wizard detects MSFS 2024 (Microsoft Store or Steam) from its <span class="mono">UserCfg.opt</span> file. If both are found,
+the Store one is preferred, and you can choose the other or browse for the folder.</li>
+<li>On the options page check where the application goes (by default <span class="mono">%LOCALAPPDATA%\Programs\VirtualCrew</span>), the Community
+folder, and whether to <strong>start Virtual Crew with the simulator</strong> (adds an entry to <span class="mono">exe.xml</span>) and to create a
+<strong>Start menu shortcut</strong>.</li>
+<li>Press Install. The wizard copies the application, and the two Community packages (<span class="mono">virtualcrew-toolbar</span> and
+<span class="mono">virtualcrew-efb</span>).</li>
+<li>On the last page, start Virtual Crew or finish.</li>
+</ol>
+<div class="note">
+<p>If you already have an installation, the installer replaces it in place: you do not need to uninstall first, and your settings are
+kept. If <span class="mono">virtualcrew.exe</span> is running from the install folder, the wizard asks you to quit it (tray icon, Quit) and to retry.</p>
+<p>If the <span class="mono">exe.xml</span> option is used, the installer only adds its own entry. The rest of the file, and any other add-on in it, stays as it was;
+a backup copy <span class="mono">exe.xml.virtualcrew.bak</span> is written before the first change.</p>
+</div>
+<p><strong>Silent installation.</strong> For automation, <span class="mono">VirtualCrewSetup.exe /S</span> installs without a user interface, with
+the detected MSFS installation. The options (<span class="mono">/dir=</span>, <span class="mono">/community=</span>, <span class="mono">/exexml=</span>,
+<span class="mono">/noexexml</span>, <span class="mono">/noshortcut</span>) are described in <span class="mono">installer\README.md</span> of the source repository.</p>
+
+<h2 id="manual-install">Manual installation</h2>
+<p>Use this if you prefer to control every step. The distribution zip contains:</p>
+<table>
+<thead><tr><th class="w30">Item</th><th>Contents</th></tr></thead>
+<tbody>
+<tr><td>VirtualCrew\</td><td>The application: <span class="mono">virtualcrew.exe</span>, the Qt libraries, <span class="mono">SimConnect.dll</span> and the voices, together with
+the license (<span class="mono">LICENSE.txt</span>) and <span class="mono">THIRD-PARTY-NOTICES.txt</span>.</td></tr>
+<tr><td>Community\</td><td>The two packages already built: <span class="mono">virtualcrew-toolbar</span> and <span class="mono">virtualcrew-efb</span>.</td></tr>
+<tr><td>exe.xml.example</td><td>An example to start the application with the simulator.</td></tr>
+<tr><td>INSTALL.txt</td><td>A short version of these instructions.</td></tr>
+</tbody>
+</table>
+
+<h3>1. The application</h3>
+<p>Copy the <span class="mono">VirtualCrew</span> folder wherever you want, for example <span class="mono">C:\VirtualCrew</span>. Do not use Program Files: it is not
+needed and only makes permissions harder. Run <span class="mono">virtualcrew.exe</span>. If your antivirus blocks it, add the folder as an exception.</p>
+
+<h3 id="community">2. The toolbar panel and the EFB app (Community folder)</h3>
+<p>Copy the folders <span class="mono">virtualcrew-toolbar</span> and <span class="mono">virtualcrew-efb</span> from <span class="mono">Community\</span> into the
+Community folder of MSFS 2024, then restart the simulator.</p>
+<table>
+<thead><tr><th class="w25">Installation</th><th>Community folder</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Store</td><td><span class="mono">%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community</span></td></tr>
+<tr><td>Steam</td><td><span class="mono">%APPDATA%\Microsoft Flight Simulator 2024\Packages\Community</span></td></tr>
+</tbody>
+</table>
+<p class="small">If you changed the location of the simulator content when you installed it, look for the <span class="mono">InstalledPackagesPath</span> line of
+<span class="mono">UserCfg.opt</span>, in the same <span class="mono">LocalCache</span> or <span class="mono">Microsoft Flight Simulator 2024</span> folder; the Community folder is
+inside that path.</p>
+
+<h3 id="exe-xml">3. Start with the simulator: exe.xml (optional)</h3>
+<p>MSFS 2024 launches the programs listed in <span class="mono">exe.xml</span>:</p>
+<table>
+<thead><tr><th class="w25">Installation</th><th>exe.xml</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Store</td><td><span class="mono">%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\exe.xml</span></td></tr>
+<tr><td>Steam</td><td><span class="mono">%APPDATA%\Microsoft Flight Simulator 2024\exe.xml</span></td></tr>
+</tbody>
+</table>
+<p>If the file does not exist, copy <span class="mono">exe.xml.example</span> as <span class="mono">exe.xml</span>. If it already exists, add only the
+<span class="mono">&lt;Launch.Addon&gt;</span> block inside its <span class="mono">&lt;SimBase.Document&gt;</span>, and set <span class="mono">&lt;Path&gt;</span> to the place where
+you copied <span class="mono">virtualcrew.exe</span>:</p>
+<pre><code>&lt;Launch.Addon&gt;
+  &lt;Name&gt;Virtual Crew&lt;/Name&gt;
+  &lt;Disabled&gt;False&lt;/Disabled&gt;
+  &lt;Path&gt;C:\VirtualCrew\virtualcrew.exe&lt;/Path&gt;
+  &lt;CommandLine&gt;--minimized&lt;/CommandLine&gt;
+&lt;/Launch.Addon&gt;</code></pre>
+<p>With <span class="mono">--minimized</span> the application starts hidden in the system tray.</p>
+
+<h2 id="check-install">Checking the installation</h2>
+<ol>
+<li>Start Virtual Crew (or start the simulator, if you set up <span class="mono">exe.xml</span>). Its icon appears in the system tray.</li>
+<li>Start a flight in MSFS 2024 with the Asobo 737 MAX 8. The status at the top of the window turns green:
+<em>Connected to the simulator</em>, followed by the aircraft title.</li>
+<li>In flight, open the MSFS toolbar and press the Virtual Crew icon: the panel shows the same page as the window.</li>
+</ol>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="chapter" id="first-start">
+<h1>First start and settings</h1>
+
+<h2 id="first-run">First start</h2>
+<p>When you run <span class="mono">virtualcrew.exe</span> by hand, its window opens. When it is launched by the simulator
+(<span class="mono">--minimized</span>) or when the option <em>Start minimized in the system tray</em> is on (the default), it starts hidden and you
+open it from the tray icon. Closing the window does not quit the program: it only hides the window. To quit, use
+<em>Quit</em> in the tray icon menu.</p>
+<p>By default Virtual Crew <strong>closes itself when the simulator exits</strong>, like the add-ons started by <span class="mono">exe.xml</span>.
+If the connection to the simulator is lost, the application keeps running and connects again when the simulator is back.</p>
+
+<h2 id="settings">The settings window</h2>
+<p>Open it with the gear button at the top right of the main window. <em>OK</em> saves and closes, <em>Apply</em> saves and
+leaves the window open, <em>Cancel</em> discards the changes. Settings are saved in
+<span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span> and are kept when you update or uninstall the program.</p>
+
+<h3>Crew</h3>
+<table>
+<thead><tr><th class="w25">Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Your seat</td><td><em>Captain (left seat)</em> or <em>First officer (right seat)</em>. You are always the pilot flying; the virtual crew member
+takes the other seat. Default: captain.</td></tr>
+<tr><td>Captain voice / First officer voice</td><td>The voice of the crew member in each seat: <em>male</em> or <em>female</em>. Default: male captain, female first officer.
+Your own lines (the orders and responses you trigger with PRIMARY) are spoken with the voice of your seat.</td></tr>
+<tr><td>Volume</td><td>0 to 100 %. Default 100 %.</td></tr>
+</tbody>
+</table>
+
+<h3>Application</h3>
+<table>
+<thead><tr><th class="w35">Setting</th><th>Description</th></tr></thead>
+<tbody>
+<tr><td>Start minimized in the system tray</td><td>On by default. The window is not shown when the program starts.</td></tr>
+<tr><td>Close when the simulator exits</td><td>On by default. The program quits by itself when MSFS 2024 is closed.</td></tr>
+</tbody>
+</table>
+
+<h3 id="buttons">Buttons</h3>
+<p>The <em>Primary button</em> and the <em>Secondary button</em> each have a type and a value:</p>
+<table>
+<thead><tr><th class="w25">Type</th><th>How to set it</th></tr></thead>
+<tbody>
+<tr><td>Keyboard shortcut</td><td>Click the field, then press the combination (for example <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F1</kbd>). <kbd>Esc</kbd> cancels.
+It is a global shortcut: it works while the simulator has the focus.</td></tr>
+<tr><td>Game controller</td><td>Click the field, then press the button on your joystick, throttle, yoke or button box. <kbd>Esc</kbd> cancels. Buttons 1 to 32 of each
+controller can be used. The button is stored with the identity of the device (its vendor and product ids, VID/PID) and the button number.</td></tr>
+<tr><td>Simulator event</td><td>The name of a SimConnect event. The default is <span class="mono">VirtualCrew.PRIMARY</span> and <span class="mono">VirtualCrew.SECONDARY</span>, which can be
+bound to a button in the MSFS controls or sent by other tools.</td></tr>
+<tr><td>Local variable</td><td>The name of an <span class="mono">L:</span> variable that another tool (for example a Stream Deck) sets to 1; Virtual Crew resets it to 0.</td></tr>
+<tr><td>None</td><td>The button is not bound. You can still press it in the window, the panel or the EFB.</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<p>The keyboard shortcut and game controller types are the simplest: capture them in the settings window and they work immediately, with no
+binding in the simulator.</p>
+</div>
+
+<h3 id="ssr">Aircraft options: SSR policy</h3>
+<p>The settings window shows one group per supported aircraft. For the 737 MAX 8 there is one option, the <strong>SSR policy</strong>, which says when the FO
+manages the transponder, depending on the online network you fly on:</p>
+<table>
+<thead><tr><th class="w20">Policy</th><th>Behaviour</th></tr></thead>
+<tbody>
+<tr><td>VATSIM (default)</td><td>Transponder to TA/RA in the Before start flow; to STBY in the Shutdown flow at the parking.</td></tr>
+<tr><td>IVAO</td><td>Transponder to TA/RA in the line-up flow (Before takeoff); to STBY in the After landing flow.</td></tr>
+</tbody>
+</table>
+
+<h3 id="cockpit-tests">Cockpit tests</h3>
+<p>At the end of the window there is a list of test actions with a <em>Run</em> button each (landing lights on, flaps 5, APU start, and so on). They are
+useful to check that the FO can really move a switch of your aircraft, for example when a control does not respond during a flight.
+They need the 737 MAX 8 to be loaded.</p>
+
+<p class="small">At the bottom of the window, the version, the license and a link to the third-party notices are shown.</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="chapter" id="interfaces">
+<h1>The interfaces</h1>
+<p>All the interfaces show the same state and send the same commands. You can mix them: for example, fill in a briefing in the
+toolbar panel and press <span class="btn">PRIMARY</span> with a joystick button.</p>
+
+<h2 id="main-window">The main window</h2>
+<table>
+<thead><tr><th class="w25">Area</th><th>What it shows</th></tr></thead>
+<tbody>
+<tr><td>Header</td><td>A coloured dot and the connection state (<em>Connected to the simulator</em>, <em>Connecting&hellip;</em>, <em>Simulator not connected</em>), the title of the
+aircraft and whether it is supported (<em>Aircraft not supported</em>, <em>No aircraft loaded</em>). The gear button opens the settings.</td></tr>
+<tr><td>PHASE</td><td>The current phase of the flight, with the buttons <span class="btn sec">&#9664;</span> and <span class="btn sec">&#9654;</span> to move to the previous or the next phase by hand.</td></tr>
+<tr><td>PREFLIGHT</td><td>Only during the cockpit preparation: the remaining time (mm:ss), a progress bar and the <span class="btn sec">Accelerate &times;30</span> button
+(then <em>Normal speed</em>).</td></tr>
+<tr><td>Primary button</td><td>Large blue button. Its text always says what pressing it will do now: <em>BEFORE START checklist</em>, <em>Line-up</em>, <em>Takeoff</em>, <em>Gear up</em>&hellip;
+Blank when there is nothing to do.</td></tr>
+<tr><td>Secondary</td><td>Cancel or skip, see <a href="#buttons-use">The two buttons</a>.</td></tr>
+<tr><td>CHECKLIST</td><td>The checklist being read, the item waiting for your answer, a note when it is in discrepancy, the checklists already done, and the flow or the check that is running.</td></tr>
+<tr><td>Flight buttons</td><td><span class="btn sec">Start flight</span>, <span class="btn danger">Reset flight</span> (asks for confirmation; the crew goes back to idle and forgets checklists, flows and briefings),
+<span class="btn sec">Takeoff briefing</span> and <span class="btn sec">Approach briefing</span> (they show a &#10003; when done).</td></tr>
+<tr><td>CREW LOG</td><td>What happens, with the time since the flight began. Blue bold text between quotes is speech; grey text is events (flow started, checklist completed&hellip;); amber italics are
+messages for you (for example <em>Simulation paused</em>).</td></tr>
+</tbody>
+</table>
+
+<h2 id="tray">The tray icon</h2>
+<p>The icon in the notification area of Windows has a tooltip with the current phase (<em>Virtual Crew - Taxi</em>). Its menu has <em>Show</em> / <em>Hide</em>
+(to bring the window up or put it away) and <em>Quit</em>. Windows may put the icon in the overflow area (the arrow next to the clock).</p>
+
+<h2 id="web-panel">The web panel</h2>
+<p>The application serves a compact version of the interface at <span class="mono">http://localhost:47820</span>. It is the page shown in the toolbar panel and in the EFB, and you can also open
+it in a browser. It contains the connection state and aircraft, the phase (with the previous/next buttons while a flight is in progress), the preflight countdown, the
+<span class="btn">PRIMARY</span> and <span class="btn sec">SECONDARY</span> buttons, the current checklist item, the crew log and the <span class="btn sec">Start flight</span> and <span class="btn danger">Reset</span> buttons.</p>
+<p>A <strong>Briefing</strong> button appears in the right phase (takeoff briefing during the preparation, approach briefing from the cruise). It replaces the page by the briefing
+form, see <a href="#briefings">Briefings</a>. The buttons at the top right are a window icon (show the Virtual Crew window on the desktop) and, in the toolbar panel, a minimize button.</p>
+
+<h2 id="toolbar">The toolbar panel (MSFS)</h2>
+<p>With the package <span class="mono">virtualcrew-toolbar</span> in the Community folder, the toolbar of MSFS 2024 has a headset icon. Press it in flight to open the panel, which is the
+web panel inside the simulator. The minimize button of the page (<strong>&minus;</strong>) closes the panel; open it again from the toolbar. If the application is not running, the panel
+says <em>Virtual Crew is not running</em> and tries again every 3 seconds, so you can start the application later.</p>
+
+<h2 id="efb">The EFB app</h2>
+<p>With <span class="mono">virtualcrew-efb</span> in the Community folder, <em>Virtual Crew</em> is an application of the electronic flight bag, available in every aircraft. It
+shows the same web page. As in the panel, it says <em>Virtual Crew is not running</em> while the application does not answer.</p>
+
+<h2 id="keyboard-capture">Typing in the briefing forms</h2>
+<p>When a briefing field has the focus, Virtual Crew asks the simulator to stop sending the keys to its own bindings (the same method as the other panels use for text boxes), so that typing
+a number does not move the aircraft controls. Normal behaviour returns when you leave the field, close the form or press Cancel. See <a href="#troubleshooting">Troubleshooting</a> if some keys still
+reach the simulator.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter" id="flying">
+<h1>Flying with Virtual Crew</h1>
+
+<h2 id="buttons-use">The two buttons</h2>
+<p><span class="btn">PRIMARY</span> means &ldquo;go on&rdquo;: call for the next thing, answer, give the order. <span class="btn sec">SECONDARY</span> means &ldquo;no&rdquo;:
+cancel or skip. What each does depends on the moment:</p>
+<table>
+<thead><tr><th class="w30">Situation</th><th class="w35">PRIMARY</th><th>SECONDARY</th></tr></thead>
+<tbody>
+<tr><td>Nothing running</td><td>Starts the action shown on the button: a checklist, the flight control check, the line-up, the taxi lights off flow, or the next order.</td><td>Nothing.</td></tr>
+<tr><td>A checklist waiting for your answer</td><td>You give the response of the item (it is spoken in your voice). The FO checks the aircraft and reads the next item.</td><td>Stops the checklist.</td></tr>
+<tr><td>A checklist item in discrepancy</td><td>You answer the item again.</td><td>Skips the item (use it when the item cannot be verified, for example a switch not read by the simulator).</td></tr>
+<tr><td>Flight control check</td><td>&mdash;</td><td>Ends the check.</td></tr>
+<tr><td>An order is pending (gear, flaps&hellip;)</td><td>Gives the order; the FO repeats it and does it.</td><td>Skips the pending order.</td></tr>
+<tr><td>Takeoff roll below V1</td><td>&mdash;</td><td>Rejects the takeoff: you say &ldquo;Reject!&rdquo;.</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<p>The text on the primary button is the best guide. If it is blank, the crew is busy (a flow is running) or has nothing to offer in the current situation: just fly.</p>
+</div>
+
+<h2 id="overview">The flight at a glance</h2>
+<table>
+<thead><tr><th class="w25">Phase</th><th class="w35">It starts when&hellip;</th><th>Typical use of PRIMARY</th></tr></thead>
+<tbody>
+<tr><td>Preflight</td><td>You press <em>Start flight</em>.</td><td>Nothing; the FO does the preparation. Do the takeoff briefing.</td></tr>
+<tr><td>Before start</td><td>The 30-minute preparation is complete.</td><td>BEFORE START checklist.</td></tr>
+<tr><td>Engine start</td><td>An engine starter is on.</td><td>&mdash;</td></tr>
+<tr><td>After start</td><td>Both engines are running.</td><td>Flight control check, BEFORE TAXI checklist.</td></tr>
+<tr><td>Taxi</td><td>The aircraft moves (over 3 kt, brake released, engines running).</td><td>BEFORE TAKEOFF checklist, then Line-up.</td></tr>
+<tr><td>Before takeoff</td><td>You asked for the line-up.</td><td>Takeoff.</td></tr>
+<tr><td>Takeoff</td><td>Takeoff thrust and over 40 kt.</td><td>Gear up, Flaps 5 / 1 / up.</td></tr>
+<tr><td>After takeoff</td><td>Airborne.</td><td>AFTER TAKEOFF checklist.</td></tr>
+<tr><td>Climb</td><td>After takeoff flow and checklist done.</td><td>&mdash;</td></tr>
+<tr><td>Cruise</td><td>Level at the cruise altitude.</td><td>Approach briefing.</td></tr>
+<tr><td>Descent preparation</td><td>The approach briefing is done.</td><td>DESCENT checklist.</td></tr>
+<tr><td>Descent</td><td>Descending faster than 1000 ft/min.</td><td>APPROACH checklist (below 10000 ft).</td></tr>
+<tr><td>Approach</td><td>Below 10000 ft, descending.</td><td>Flaps and gear orders, LANDING checklist.</td></tr>
+<tr><td>Landing</td><td>Below 50 ft radio altitude or on the ground.</td><td>&mdash;</td></tr>
+<tr><td>Go-around</td><td>Climbing at go-around thrust on the approach.</td><td>Go-around orders.</td></tr>
+<tr><td>After landing</td><td>On the ground, slow, speedbrake stowed.</td><td>Taxi lights off.</td></tr>
+<tr><td>Parking</td><td>Parking brake set and stopped.</td><td>SHUTDOWN checklist.</td></tr>
+<tr><td>Securing</td><td>Last flight of the day only, after the SHUTDOWN checklist.</td><td>SECURE checklist.</td></tr>
+</tbody>
+</table>
+
+<h2 id="walkthrough">Phase by phase</h2>
+
+<div class="phase" id="ph-preflight">
+<h3>Cockpit preparation <small>Phase: Preflight</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd><ul>
+<li>Load the flight cold and dark or at the gate with the Asobo 737 MAX 8; Virtual Crew detects the aircraft.</li>
+<li>Press <span class="btn sec">Start flight</span>. The FO says <em>&ldquo;Well, let&rsquo;s get it started.&rdquo;</em></li>
+<li>Do the <strong>takeoff briefing</strong> (see <a href="#briefings">Briefings</a>) at any time before the engine start.</li>
+</ul></dd>
+<dt>The FO</dt>
+<dd>Works during a <strong>30-minute countdown</strong> (simulation time: it stops while the simulation is paused). Flows start by themselves at these times:
+<ul>
+<li><strong>0:00</strong> preliminary preflight: IRS to NAV, battery on, ground power on, electrical power check, position lights steady, emergency exit lights armed, flight deck door, oxygen and emergency equipment.</li>
+<li><strong>4:00</strong> he announces the exterior inspection and goes out; <strong>12:00</strong> he is back, with no findings.</li>
+<li><strong>13:00</strong> overhead panel, <strong>19:00</strong> forward panel (including the lights test), <strong>24:00</strong> pedestal (transponder STBY, TCAS, radios, FMC check).</li>
+</ul>
+</dd>
+<dt>Tips</dt>
+<dd>Press <span class="btn sec">Accelerate &times;30</span> to run the clock faster between flows. The acceleration drops back to normal speed automatically while the FO is doing something, so he never
+rushes. When the countdown reaches zero and the last flow is finished, the phase becomes Before start.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-before-start">
+<h3>Before start <small>Phase: Before start</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd><ul>
+<li>Press <span class="btn">PRIMARY</span> (<em>BEFORE START checklist</em>) and answer the items that are yours: fuel quantity, parking brake set, fuel control switches CUTOFF&hellip;</li>
+<li>Switch the beacon on when you are ready for the pushback.</li>
+</ul></dd>
+<dt>The FO</dt>
+<dd>Reads the checklist. Once the checklist is done and the beacon is on, he performs the <strong>Before start flow</strong>: doors closed, electric hydraulic pumps on, pressurization,
+MCP altitude, heading bug and altimeters (from the takeoff briefing) and, with the VATSIM policy, the transponder to TA/RA.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-start">
+<h3>Pushback and engine start <small>Phases: Engine start, After start</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd>As captain you always <strong>start the engines</strong> yourself, and handle the pushback with the simulator or with your tool of choice. Virtual Crew has no pushback phase of its own: the phase follows the engines.</dd>
+<dt>The FO</dt>
+<dd><ul>
+<li>Watches the starts. If a starter cuts out normally, he calls <em>&ldquo;Starter cutout.&rdquo;</em></li>
+<li>When both engines are running he starts the <strong>Before taxi flow</strong>: generators, probe heat, engine start switches to CONT, anti-ice as briefed, packs and isolation valve, APU off, takeoff flaps (from the briefing),
+autobrake RTO, recall check.</li>
+<li>Press <span class="btn">PRIMARY</span> (<em>Flight control check</em>): he says <em>&ldquo;Flight control check&rdquo;</em> and you move the controls full forward, full aft, full left, full right (yoke) and
+left and right (rudder). He calls every deflection and <em>&ldquo;Neutral&rdquo;</em> when you centre them. <span class="btn sec">SECONDARY</span> ends the check early.</li>
+<li>Then <span class="btn">PRIMARY</span> (<em>BEFORE TAXI checklist</em>).</li>
+</ul></dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-taxi">
+<h3>Taxi and line-up <small>Phases: Taxi, Before takeoff</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd><ul>
+<li>Taxi. The phase becomes Taxi when the aircraft moves with the parking brake released and both engines running.</li>
+<li>When ready, <span class="btn">PRIMARY</span> for the <em>BEFORE TAKEOFF checklist</em> (flaps, stabilizer trim).</li>
+<li>At the holding point, <span class="btn">PRIMARY</span> (<em>Line-up</em>).</li>
+</ul></dd>
+<dt>The FO</dt>
+<dd>He performs the <strong>Before takeoff flow</strong>: position lights STROBE &amp; STEADY, transponder TA/RA (with the IVAO policy) and the announcement to the cabin,
+<em>&ldquo;Cabin crew, seats for takeoff.&rdquo;</em></dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-takeoff">
+<h3>Takeoff and initial climb <small>Phases: Takeoff, After takeoff, Climb</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd><ul>
+<li><span class="btn">PRIMARY</span> (<em>Takeoff</em>): you say <em>&ldquo;Takeoff.&rdquo;</em> and the FO switches on the landing and runway turnoff lights. Advance the thrust.</li>
+<li>At positive rate, <span class="btn">PRIMARY</span> (<em>Gear up</em>). At the acceleration height (1000 ft above the ground) press it again for <em>Flaps 5</em>, <em>Flaps 1</em> and <em>Flaps up</em>
+as the speed allows.</li>
+<li>A takeoff rejected below V1: <span class="btn sec">SECONDARY</span> (<em>&ldquo;Reject!&rdquo;</em>). When the aircraft slows below 30 kt the phase goes back to Taxi and the line-up and the takeoff are prepared again.</li>
+</ul></dd>
+<dt>The FO</dt>
+<dd>Callouts: <em>&ldquo;Thrust set&rdquo;</em>, <em>&ldquo;Eighty knots&rdquo;</em> (you answer &ldquo;Checked&rdquo;), <em>&ldquo;Vee one&rdquo;</em>, <em>&ldquo;Rotate&rdquo;</em>, <em>&ldquo;Positive rate&rdquo;</em>.
+He repeats and executes each order. When the flaps are up, the <strong>After takeoff flow</strong> runs (gear lever off, autobrake off, taxi and wheel well lights off) and you can call the <em>AFTER TAKEOFF checklist</em>.
+The phase is Climb when flow and checklist are done. Passing 10000 ft he does the <strong>Climb through 10000 ft flow</strong> (landing, runway turnoff and wing lights off).</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-cruise">
+<h3>Cruise <small>Phase: Cruise</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd>Fly. Cruise is detected when you are above 10000 ft and level, at the cruise altitude of the takeoff briefing or at the altitude selected on the MCP (if no cruise altitude was briefed, above 18000 ft).
+Do the <strong>approach briefing</strong> when you are ready.</dd>
+<dt>The FO</dt>
+<dd>Calls <em>&ldquo;One thousand to go&rdquo;</em> when you approach an altitude change selected on the MCP.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-descent">
+<h3>Descent and approach <small>Phases: Descent preparation, Descent, Approach</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd><ul>
+<li>After the approach briefing the FO runs the <strong>Descent preparation flow</strong> (the landing autobrake as briefed). Then <span class="btn">PRIMARY</span> (<em>DESCENT checklist</em>).</li>
+<li>The phase becomes Descent at more than 1000 ft/min down, and Approach below 10000 ft in descent.</li>
+<li>Below 10000 ft <span class="btn">PRIMARY</span> gives you the <em>APPROACH checklist</em> (altimeters).</li>
+<li>Order the configuration: <em>Flaps 1</em>, <em>Flaps 5</em> (below 250 kt), <em>Gear down, flaps 15</em> (below 200 kt), then <em>Flaps 30</em> or <em>Flaps 40</em> as briefed.
+If you are too fast the FO says <em>&ldquo;Check speed&rdquo;</em> and waits.</li>
+<li>With the gear down and the landing flaps set, <span class="btn">PRIMARY</span> for the <em>LANDING checklist</em> (start switches, speedbrake armed, gear down, flaps).</li>
+</ul></dd>
+<dt>The FO</dt>
+<dd>Descending through 10000 ft he does the <strong>Descent through 10000 ft flow</strong>: landing and runway turnoff lights on, wing lights on at night, and the cabin announcement
+<em>&ldquo;Cabin crew, prepare for landing.&rdquo;</em> He calls <em>&ldquo;Localizer alive&rdquo;</em>, <em>&ldquo;Glideslope alive&rdquo;</em> and <em>&ldquo;One thousand&rdquo;</em> (1000 ft above the ground).
+With <em>Gear down, flaps 15</em> he also arms the speedbrake.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-landing">
+<h3>Landing and go-around <small>Phases: Landing, Go-around</small></h3>
+<div class="body"><dl>
+<dt>The FO</dt>
+<dd>After touchdown he calls <em>&ldquo;Speedbrakes up&rdquo;</em> (or <em>&ldquo;Speedbrakes not up&rdquo;</em> if they are not up within 3 seconds), <em>&ldquo;Reversers normal&rdquo;</em> and <em>&ldquo;Sixty knots&rdquo;</em>.</dd>
+<dt>Go-around</dt>
+<dd>If you climb away at go-around thrust, the phase becomes <strong>Go-around</strong>. Give the orders with <span class="btn">PRIMARY</span>: <em>Go-around, flaps 15</em>, positive rate (called by the FO),
+<em>Gear up</em>, <em>Flaps 5</em>, <em>Flaps 1</em>, <em>Flaps up</em>. The APPROACH and LANDING checklists are forgotten so they are read again on the next approach, and the phase goes back to Climb.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-taxi-in">
+<h3>Taxi-in <small>Phase: After landing</small></h3>
+<div class="body"><dl>
+<dt>The FO</dt>
+<dd>When the aircraft is below 30 kt with the speedbrake stowed he performs the <strong>After landing flow</strong>: position lights steady, landing lights off, taxi light on, probe heat off, wing lights off,
+<strong>APU start</strong>, engine start switches off, flaps up, autobrake off, transponder STBY (IVAO policy), weather radar off.</dd>
+<dt>You</dt>
+<dd>Press <span class="btn">PRIMARY</span> (<em>Taxi lights off</em>) when you want the FO to turn off the runway turnoff, taxi and wheel well lights, and he says <em>&ldquo;Taxi lights off.&rdquo;</em> This can be done until the shutdown.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-parking">
+<h3>Parking and shutdown <small>Phase: Parking</small></h3>
+<div class="body"><dl>
+<dt>You</dt>
+<dd>Set the parking brake and shut the engines down (you do it, as captain). The phase becomes Parking when the aircraft is stopped with the brake set.
+Then <span class="btn">PRIMARY</span> (<em>SHUTDOWN checklist</em>).</dd>
+<dt>The FO</dt>
+<dd>With the engines shut down he performs the <strong>Shutdown flow</strong>: runway turnoff, taxi and wheel well lights off, transponder STBY (VATSIM policy), electric hydraulic pumps off, window heat, packs and APU bleed check.</dd>
+<dt>End of the flight</dt>
+<dd>After the SHUTDOWN checklist the flight ends (the phase returns to Idle), unless it was marked as the <strong>last flight of the day</strong> in the approach briefing. In that case it continues with the securing.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-securing">
+<h3>Securing the aircraft <small>Phase: Securing (last flight of the day)</small></h3>
+<div class="body"><dl>
+<dt>The FO</dt>
+<dd>Performs the <strong>Secure flow</strong>: IRS off, emergency exit lights off, window heat off, packs off. After it, <span class="btn">PRIMARY</span> (<em>SECURE checklist</em>). When it is complete the crew returns to Idle and you can
+start another flight.</dd>
+</dl></div>
+</div>
+
+<h2 id="briefings">Briefings</h2>
+<p>Briefings are forms. Virtual Crew speaks them as a real briefing (you, as pilot flying, say each item with its value; the FO answers <em>&ldquo;Go ahead&rdquo;</em> at the start and
+<em>&ldquo;No questions&rdquo;</em> at the end), and uses the values to set the aircraft. The FO also opens the <strong>LEGS page</strong> of his CDU to follow the briefing.</p>
+<ul>
+<li><strong>Takeoff briefing</strong>: available from the start of the preparation until the engine start.</li>
+<li><strong>Approach briefing</strong>: available from the cruise until the approach.</li>
+<li>Each can be done once per flight. It is only possible after <em>Start flight</em> (otherwise the log says <em>Start the flight before the briefing</em>).</li>
+<li>In the web panel (toolbar, EFB, browser) press the green <strong>Briefing</strong> button, fill in the form and press <em>Perform briefing</em> (or <em>Cancel</em>).
+In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</em> buttons.</li>
+</ul>
+
+<h3>Takeoff briefing fields</h3>
+<table>
+<thead><tr><th class="w30">Field</th><th class="w25">Type</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Text (e.g. 27L)</td><td>Spoken. The heading bug is set to the runway heading (27L: 270, 09: 90, 36: 360).</td></tr>
+<tr><td>SID</td><td>Text</td><td>Spoken.</td></tr>
+<tr><td>Initial altitude</td><td>Feet or FLxxx</td><td>Spoken; set on the MCP altitude.</td></tr>
+<tr><td>QNH (hPa)</td><td>Number</td><td>Used to set the altimeters.</td></tr>
+<tr><td>Flaps</td><td>1, 5, 10, 15, 25 (default 5)</td><td>Spoken; the FO sets them in the Before taxi flow and the BEFORE TAKEOFF checklist checks them.</td></tr>
+<tr><td>V1, VR, V2</td><td>Numbers</td><td>Spoken; V1 and VR are used for the callouts. They are filled from the aircraft when it provides them.</td></tr>
+<tr><td>Takeoff thrust</td><td>Text</td><td>Spoken.</td></tr>
+<tr><td>Anti-ice after start</td><td>OFF, ENG, ENG+WING</td><td>Set by the FO in the Before taxi flow.</td></tr>
+<tr><td>Cruise altitude</td><td>Feet or FLxxx</td><td>Pressurization, and detection of the cruise.</td></tr>
+<tr><td>Landing elevation (ft)</td><td>Number (may be negative)</td><td>Pressurization.</td></tr>
+<tr><td>Engine failure procedure, Threats</td><td>Text</td><td>Spoken as &ldquo;as discussed&rdquo;.</td></tr>
+</tbody>
+</table>
+
+<h3>Approach briefing fields</h3>
+<table>
+<thead><tr><th class="w30">Field</th><th class="w25">Type</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Text</td><td>Spoken.</td></tr>
+<tr><td>Approach</td><td>ILS, RNAV, VOR, LOC, NDB, VISUAL</td><td>Spoken.</td></tr>
+<tr><td>Minimums (ft)</td><td>Number</td><td>Spoken; read by the DESCENT checklist.</td></tr>
+<tr><td>Landing flaps</td><td>30 or 40</td><td>Which flaps order the FO expects, and the flaps the LANDING checklist checks.</td></tr>
+<tr><td>Autobrake</td><td>1, 2, 3, MAX</td><td>Set by the FO in the Descent preparation flow.</td></tr>
+<tr><td>VREF</td><td>Number</td><td>Read by the DESCENT checklist.</td></tr>
+<tr><td>Go-around altitude</td><td>Feet or FLxxx</td><td>Spoken.</td></tr>
+<tr><td>Last flight of the day</td><td>NO or YES</td><td>With YES, the securing phase follows the shutdown.</td></tr>
+<tr><td>Threats</td><td>Text</td><td>Spoken as &ldquo;as discussed&rdquo;.</td></tr>
+</tbody>
+</table>
+<p>Fields that you leave empty or that cannot be understood are simply not spoken. Text is converted to capitals as you type, and number fields accept only digits.</p>
+
+<h2 id="forcing">Forcing the phase</h2>
+<p>The crew normally follows the aircraft by itself. But if you start the application in the middle of a flight, or something unexpected happened, you can force the phase with the
+<span class="btn sec">&#9664;</span> (previous) and <span class="btn sec">&#9654;</span> (next) buttons next to the phase name. Moving forward marks as done the flows, checklists and checks that belong to the earlier phases; moving
+backward forgets those of the new phase and the following ones, so the FO will do them again. In the web panel these buttons appear while a flight is in progress.</p>
+<p>To start over, <span class="btn danger">Reset flight</span> sends the crew back to idle and forgets all the checklists, flows and briefings.</p>
+<div class="note">
+<p>The crew only advances while the simulation is running. When you pause the simulator or are in a menu, the log shows <em>Simulation paused</em>, the preflight countdown stops, and everything
+resumes when you are flying again.</p>
+</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="chapter" id="flows">
+<h1>What the first officer does in each flow</h1>
+<p>A flow is a series of cockpit actions the FO performs at the pace of a human: each item takes one to a few seconds. Items marked <em>check</em> are only verified; the others are
+done only if the switch is not already in the right position.</p>
+
+<table>
+<thead><tr><th class="w20">Flow</th><th class="w20">Starts</th><th>Actions of the FO</th></tr></thead>
+<tbody>
+<tr><td>Preliminary preflight</td><td>0:00 of the preparation</td><td>Cockpit preparation start; IRS mode selectors NAV; battery ON; ground power ON; electrical power check; position lights STEADY; emergency exit lights ARMED; flight deck door (check); oxygen and emergency equipment (check); pressurization settings.</td></tr>
+<tr><td>Exterior inspection</td><td>4:00 and 12:00</td><td>He tells you he goes out; later that he is back and there are no findings.</td></tr>
+<tr><td>Overhead panel</td><td>13:00</td><td>Flight control, fuel and electrical panels (check); CAB/UTIL and IFE/PASS SEATS ON; probe heat OFF; window heat ON; wing and engine anti-ice OFF; engine hydraulic pumps ON; electric hydraulic pumps OFF; air conditioning (check); the panel tests (voice recorder, Mach/airspeed warning, stall warning, duct overheat, window heat, TAT, fire detection, extinguishers and cargo fire); lighting, ignition and start switches (check).</td></tr>
+<tr><td>Forward panel</td><td>19:00</td><td>Master lights TEST then BRT; MCP altitude, heading bug and altimeters (if the takeoff briefing is done); oxygen, clock, EFIS panel, MCP, flight instruments, landing gear panel and ground proximity panel (check).</td></tr>
+<tr><td>Pedestal</td><td>24:00</td><td>Weather radar test, radio tuning and audio panels (check); transponder STBY, TCAS N, TA/RA; FMC CDU check and crosscheck.</td></tr>
+<tr><td>Before start</td><td>BEFORE START checklist done and beacon on</td><td>Doors (check); electric hydraulic pumps ON; pressurization FLT ALT and LAND ALT; MCP altitude, heading bug, altimeters (from the briefing); transponder TA/RA (VATSIM policy).</td></tr>
+<tr><td>Before taxi</td><td>Both engines running</td><td>Generators (check); probe heat ON; engine start switches CONT; anti-ice as briefed; pack and isolation valve (check); APU bleed (check); APU switch OFF; takeoff flaps (from the briefing); autobrake RTO; recall (check).</td></tr>
+<tr><td>Before takeoff (line-up)</td><td>You press PRIMARY (Line-up)</td><td>Position lights STROBE &amp; STEADY; transponder TA/RA (IVAO policy); cabin announcement.</td></tr>
+<tr><td>After takeoff</td><td>Flaps up after takeoff</td><td>Landing gear lever OFF (check); autobrake OFF; engine start switches (check); taxi light OFF; wheel well lights OFF.</td></tr>
+<tr><td>Climb through 10000 ft</td><td>Climb, above 10000 ft</td><td>Landing lights OFF; runway turnoff lights OFF; wing lights OFF.</td></tr>
+<tr><td>Descent preparation</td><td>Approach briefing done</td><td>Autobrake set as briefed.</td></tr>
+<tr><td>Descent through 10000 ft</td><td>Descent or approach, below 10000 ft</td><td>Landing lights ON; runway turnoff lights ON; wing lights ON (night); cabin announcement.</td></tr>
+<tr><td>After landing</td><td>After landing phase</td><td>Position lights STEADY; landing lights OFF; taxi light ON; probe heat OFF; wing lights OFF; APU START (held 3 s, then ON); engine start switches OFF; flaps UP; autobrake OFF; transponder STBY (IVAO policy); weather radar OFF (check).</td></tr>
+<tr><td>Taxi lights off</td><td>You press PRIMARY</td><td>Runway turnoff lights OFF; taxi light OFF; wheel well lights OFF.</td></tr>
+<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>Runway turnoff, taxi and wheel well lights OFF; transponder STBY (VATSIM policy); electric hydraulic pumps OFF; window heat (check); packs AUTO (check); APU bleed ON (check).</td></tr>
+<tr><td>Secure</td><td>Securing phase</td><td>IRS OFF; emergency exit lights OFF; window heat OFF; packs OFF (check).</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+<p>The FO acts on the aircraft through its own cockpit inputs, as if he clicked the switches. If you move a switch yourself, the FO notices and does not fight you in a flow once the switch is already in the position he needs.
+Under the SOP, the captain starts the engines and sets the parking brake; Virtual Crew never starts the engines.</p>
+</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="chapter" id="checklists">
+<h1>Checklists</h1>
+<p>The FO reads each item (the <em>challenge</em>). Depending on the item:</p>
+<ul>
+<li>if it is for you, press <span class="btn">PRIMARY</span> to give the response, which is spoken in your voice. The FO then checks the aircraft;</li>
+<li>if it is for the FO (<em>PM</em>), he checks and answers by himself;</li>
+<li>if it is for both (<em>Both</em>), you answer and then he confirms.</li>
+</ul>
+<p>When the aircraft does not agree with the response (for example the parking brake is not set) the FO says so, and the checklist waits in <strong>discrepancy</strong>. Correct the item and the FO goes on by himself; or press <span class="btn">PRIMARY</span> to answer again; or <span class="btn sec">SECONDARY</span> to skip the item if it cannot be verified.
+<span class="btn sec">SECONDARY</span> while the FO is waiting for your answer stops the checklist; call it again with <span class="btn">PRIMARY</span>.</p>
+
+<table class="plain">
+<thead><tr><th class="w25">Checklist</th><th class="w40">Item</th><th class="w15">Answers</th><th>Verified against</th></tr></thead>
+<tbody>
+<tr><td rowspan="6">BEFORE START<br><span class="small">Phase Before start</span></td><td>Flight deck door ... Closed and locked</td><td>FO</td><td></td></tr>
+<tr><td>Fuel ... quantity (kg), pumps ON</td><td>Captain</td><td></td></tr>
+<tr><td>Pressurization mode selector ... AUTO</td><td>FO</td><td></td></tr>
+<tr><td>Flight instruments ... Heading, altimeter</td><td>Both</td><td></td></tr>
+<tr><td>Parking brake ... Set</td><td>Captain</td><td>Parking brake set</td></tr>
+<tr><td>Fuel control switches ... CUTOFF</td><td>Captain</td><td>Engines shut down</td></tr>
+<tr><td rowspan="10">BEFORE TAXI<br><span class="small">After the flight control check</span></td><td>Generators ... On</td><td>Captain</td><td></td></tr>
+<tr><td>Probe heat ... On</td><td>Captain</td><td></td></tr>
+<tr><td>Anti-ice ... On / Off</td><td>Captain</td><td></td></tr>
+<tr><td>Isolation valve ... AUTO</td><td>Captain</td><td></td></tr>
+<tr><td>Engine start switches ... CONT / OFF</td><td>Captain</td><td></td></tr>
+<tr><td>Recall ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Autobrake ... RTO</td><td>Captain</td><td></td></tr>
+<tr><td>Engine start levers ... IDLE detent</td><td>Captain</td><td>Both engines running</td></tr>
+<tr><td>Flight controls ... Checked</td><td>Captain</td><td>Flight control check done</td></tr>
+<tr><td>Ground equipment ... Clear</td><td>Both</td><td></td></tr>
+<tr><td rowspan="2">BEFORE TAKEOFF<br><span class="small">Taxi</span></td><td>Flaps ... as briefed, green light</td><td>Pilot flying</td><td>Flaps at the briefed takeoff flaps</td></tr>
+<tr><td>Stabilizer trim ... units</td><td>Pilot flying</td><td></td></tr>
+<tr><td rowspan="4">AFTER TAKEOFF<br><span class="small">Flaps up</span></td><td>Engine bleeds ... On</td><td>PM</td><td></td></tr>
+<tr><td>Packs ... AUTO</td><td>PM</td><td></td></tr>
+<tr><td>Landing gear ... UP and OFF</td><td>PM</td><td>Gear up</td></tr>
+<tr><td>Flaps ... UP, no lights</td><td>PM</td><td>Flaps up</td></tr>
+<tr><td rowspan="5">DESCENT<br><span class="small">Approach briefed and descent preparation flow done</span></td><td>Pressurization ... LAND ALT</td><td>PM</td><td></td></tr>
+<tr><td>Recall ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Autobrake ... as briefed</td><td>PM</td><td></td></tr>
+<tr><td>Landing data ... VREF, minimums</td><td>Both</td><td></td></tr>
+<tr><td>Approach briefing ... Completed</td><td>Pilot flying</td><td></td></tr>
+<tr><td>APPROACH<br><span class="small">Below 10000 ft</span></td><td>Altimeters ... QNH</td><td>Both</td><td></td></tr>
+<tr><td rowspan="4">LANDING<br><span class="small">Gear down and landing flaps</span></td><td>Engine start switches ... CONT / OFF</td><td>Pilot flying</td><td></td></tr>
+<tr><td>Speedbrake ... ARMED</td><td>Pilot flying</td><td>Speedbrake armed</td></tr>
+<tr><td>Landing gear ... Down</td><td>Pilot flying</td><td>Gear down</td></tr>
+<tr><td>Flaps ... as briefed, green light</td><td>Pilot flying</td><td>Flaps at the briefed landing flaps</td></tr>
+<tr><td rowspan="7">SHUTDOWN<br><span class="small">Parking, engines shut down</span></td><td>Fuel pumps ... Off</td><td>Captain</td><td></td></tr>
+<tr><td>Probe heat ... Off</td><td>Captain</td><td></td></tr>
+<tr><td>Hydraulic panel ... Set</td><td>Captain</td><td></td></tr>
+<tr><td>Flaps ... UP</td><td>Pilot flying</td><td>Flaps up</td></tr>
+<tr><td>Parking brake ... Set / Released</td><td>Captain</td><td></td></tr>
+<tr><td>Engine start levers ... CUTOFF</td><td>Captain</td><td>Engines shut down</td></tr>
+<tr><td>Weather radar ... Off</td><td>Both</td><td></td></tr>
+<tr><td rowspan="4">SECURE<br><span class="small">After the Secure flow</span></td><td>IRSs ... OFF</td><td>Captain</td><td></td></tr>
+<tr><td>Emergency exit lights ... OFF</td><td>Captain</td><td></td></tr>
+<tr><td>Window heat ... Off</td><td>Captain</td><td></td></tr>
+<tr><td>Packs ... OFF</td><td>Captain</td><td></td></tr>
+</tbody>
+</table>
+<p class="small">&ldquo;Captain&rdquo; means the captain&rsquo;s seat and &ldquo;PM&rdquo; the pilot monitoring. With the default seat, you answer the items of the captain and the pilot flying and the FO the ones of the pilot monitoring.
+A blank <em>Verified against</em> means that the response is given without checking the aircraft.</p>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="chapter" id="callouts">
+<h1>Callouts</h1>
+<p>These are the phrases the crew says by itself, in addition to the checklist items and the order confirmations.</p>
+
+<table>
+<thead><tr><th class="w25">Phrase</th><th class="w20">Said by</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Starter cutout.</td><td>FO</td><td>During the preparation or engine start, when an engine starter switches off normally (N2 above 50 %).</td></tr>
+<tr><td>Flight control check. Full forward / full aft / full left / full right / neutral.</td><td>PF, then FO</td><td>During the flight control check, at each deflection of yoke and rudder.</td></tr>
+<tr><td>Takeoff.</td><td>PF (you)</td><td>When you press PRIMARY (<em>Takeoff</em>).</td></tr>
+<tr><td>Thrust set.</td><td>FO</td><td>Takeoff thrust set, before 80 kt.</td></tr>
+<tr><td>Eighty knots. / Checked.</td><td>FO / PF</td><td>At 80 kt.</td></tr>
+<tr><td>Vee one.</td><td>FO</td><td>At V1 (needs the V1 speed, from the briefing or from the aircraft).</td></tr>
+<tr><td>Rotate.</td><td>FO</td><td>At VR.</td></tr>
+<tr><td>Positive rate.</td><td>FO</td><td>Climbing above 20 ft, on takeoff and after a go-around.</td></tr>
+<tr><td>Reject!</td><td>PF</td><td>When you press SECONDARY on the ground below V1 during the takeoff.</td></tr>
+<tr><td>One thousand to go.</td><td>FO</td><td>Approaching, within 1000 ft, an altitude selected on the MCP, in a climb or descent.</td></tr>
+<tr><td>Localizer alive. / Glideslope alive.</td><td>FO</td><td>In the descent or approach, when the localizer or the glideslope are received and the deviation is within the scale.</td></tr>
+<tr><td>One thousand.</td><td>FO</td><td>Descending through 1000 ft above the ground.</td></tr>
+<tr><td>Speedbrakes up. / Speedbrakes not up.</td><td>FO</td><td>After touchdown; &ldquo;not up&rdquo; if not extended within 3 seconds.</td></tr>
+<tr><td>Reversers normal.</td><td>FO</td><td>Both reversers deployed on the landing roll.</td></tr>
+<tr><td>Sixty knots.</td><td>FO</td><td>On the landing roll at 60 kt.</td></tr>
+<tr><td>Check speed.</td><td>FO</td><td>You ordered flaps or gear above the limit speed. He does not move them until the speed is correct.</td></tr>
+<tr><td>Gear up. Flaps 5 / 1 / up. Gear down, flaps 15. Flaps 30 / 40. Go around, flaps 15.</td><td>PF, then FO</td><td>Your orders (PRIMARY) and his confirmation.</td></tr>
+<tr><td>Cabin crew, seats for takeoff. / prepare for landing.</td><td>FO</td><td>Line-up flow; descent through 10000 ft.</td></tr>
+<tr><td>Taxi lights off.</td><td>PF</td><td>When you press PRIMARY after landing.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="chapter" id="troubleshooting">
+<h1>Troubleshooting</h1>
+
+<h2>The application says the simulator is not connected</h2>
+<ul>
+<li>Start MSFS 2024. The state goes <em>Simulator not connected</em> (red), then <em>Connecting&hellip;</em> (amber) and <em>Connected to the simulator</em> (green). The connection is retried automatically.</li>
+<li>If you restart the simulator, Virtual Crew reconnects by itself. If it was set to close when the simulator exits, start it again.</li>
+</ul>
+
+<h2>&ldquo;Aircraft not supported&rdquo; or &ldquo;No aircraft loaded&rdquo;</h2>
+<p>Load the <strong>Asobo Boeing 737 MAX 8</strong>. Add-on 737s from other developers are not recognised. The crew stays idle with any other aircraft. Wait until the aircraft is fully loaded (not in the menu or the loading screen).</p>
+
+<h2>The first officer does nothing, or a control does not move</h2>
+<ul>
+<li>The crew only works while the simulation runs: check that the simulator is not paused (see the log).</li>
+<li>Press <span class="btn sec">Start flight</span>. Until then the crew is idle.</li>
+<li>Look at the phase and the text of the primary button. If the phase is wrong, force it (<a href="#forcing">Forcing the phase</a>).</li>
+<li>In the settings, in <em>Cockpit tests</em>, run an action such as <em>Landing lights ON</em>. If the switch does not move, the input events of the aircraft are not responding: restart the flight.</li>
+<li>If a checklist item cannot be verified, press <span class="btn sec">SECONDARY</span> to skip it.</li>
+</ul>
+
+<h2>I cannot hear the crew</h2>
+<ul>
+<li>Check the <em>Volume</em> slider in the settings and the Windows volume mixer (the application is <em>Virtual Crew</em>). Voices play on the default Windows playback device.</li>
+<li>The folder <span class="mono">voices</span> (with <span class="mono">male</span> and <span class="mono">female</span> subfolders) must be next to <span class="mono">virtualcrew.exe</span>. If the voice lists in the settings are empty, reinstall.</li>
+<li>The voices of both seats are different. Check <em>Captain voice</em> and <em>First officer voice</em>.</li>
+</ul>
+
+<h2>The PRIMARY or SECONDARY button does nothing</h2>
+<ul>
+<li>Check the binding in the settings. For a keyboard shortcut, make sure that another program is not using the same combination.</li>
+<li>For a game controller, press the capture field again and press the button; the button must be one of the first 32 of the controller.</li>
+<li>If you use the <em>Simulator event</em> type, the event must be bound in the controls of the simulator. If it is not available there, use a keyboard shortcut or a controller button instead.</li>
+<li>You can always press the buttons in the window, the panel or the EFB.</li>
+</ul>
+
+<h2>Keys reach the simulator while I type in a briefing form</h2>
+<p>The panel asks the application to capture the keyboard while a field has the focus. This takes a moment, and in some situations the request does not arrive. Click again inside the field,
+or fill in the briefing in the <strong>desktop window</strong> or in a <strong>web browser</strong> (<span class="mono">http://localhost:47820</span>), where this problem does not exist. The capture is released by itself
+after 60 seconds without activity, and when you leave the field, send or cancel the form.</p>
+
+<h2>The panel is not shown in the toolbar, or it is empty</h2>
+<ul>
+<li>Check that the folders <span class="mono">virtualcrew-toolbar</span> and <span class="mono">virtualcrew-efb</span> are inside the Community folder of <em>your</em> simulator installation (Store or Steam, see
+<a href="#community">Community packages</a>), and restart MSFS after copying them.</li>
+<li>If the panel shows <em>Virtual Crew is not running</em>, start <span class="mono">virtualcrew.exe</span>. The panel connects by itself within 3 seconds.</li>
+<li>Open <span class="mono">http://localhost:47820</span> in a browser. If the page does not open, the application is not running or another program uses the port.</li>
+</ul>
+
+<h2>I closed the window and I cannot find the application</h2>
+<p>It is in the system tray. Click the icon (or open the overflow area next to the clock) and choose <em>Show</em>. To quit, use <em>Quit</em> in the same menu.</p>
+
+<h2>The application does not start with the simulator</h2>
+<p>Check <span class="mono">exe.xml</span> (see <a href="#exe-xml">Start with the simulator</a>): the block must be inside <span class="mono">&lt;SimBase.Document&gt;</span>, <span class="mono">&lt;Disabled&gt;</span> must be <span class="mono">False</span> and
+<span class="mono">&lt;Path&gt;</span> must point to the real location of <span class="mono">virtualcrew.exe</span>.</p>
+
+<h2>The crew is in the wrong phase, or a flow does not start</h2>
+<p>Use the previous/next phase buttons to move to the right phase, or <em>Reset flight</em> and start again. A flow only starts in its own phase and, for some of them, after a checklist or a briefing is done
+(for example the Descent preparation needs the approach briefing).</p>
+
+<h2>Reset the settings</h2>
+<p>Quit the application and delete <span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span>. The defaults are used the next time.</p>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="chapter" id="uninstall">
+<h1>Uninstall</h1>
+
+<h2>With the installer</h2>
+<p>Quit Virtual Crew (tray icon, <em>Quit</em>) and uninstall it from Windows <em>Installed apps</em> (Settings &rarr; Apps) or run <span class="mono">uninstall.exe</span> from the installation folder. It removes the
+application files, the packages <span class="mono">virtualcrew-toolbar</span> and <span class="mono">virtualcrew-efb</span> from the Community folder, the Virtual Crew entry of <span class="mono">exe.xml</span>, the shortcut and
+the registry entry.</p>
+
+<h2>Manual installation</h2>
+<ol>
+<li>Quit the application and delete its folder.</li>
+<li>Delete the folders <span class="mono">virtualcrew-toolbar</span> and <span class="mono">virtualcrew-efb</span> from the Community folder.</li>
+<li>Remove the <span class="mono">&lt;Launch.Addon&gt;</span> block of Virtual Crew from <span class="mono">exe.xml</span>.</li>
+</ol>
+
+<div class="note">
+<p>Your settings in <span class="mono">%LOCALAPPDATA%\VirtualCrew</span> are not removed by the uninstaller. Delete the folder yourself if you do not need them.</p>
+</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="chapter" id="license">
+<h1>License and credits</h1>
+
+<h2>License</h2>
+<p>Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft).</p>
+<p>Virtual Crew is free software under the <strong>GNU General Public License, version 3 or later</strong>, with an <strong>additional permission</strong> to link with the Microsoft Flight Simulator SDK
+(SimConnect). It comes <strong>without any warranty</strong>. The texts are in <span class="mono">LICENSE.txt</span> (installed next to the application), <span class="mono">LICENSE-EXCEPTION.txt</span> and
+<span class="mono">THIRD-PARTY-NOTICES.txt</span>; the settings window links to them. The source code is available in the project repository.</p>
+<p>The <strong>Virtual Crew</strong> and <strong>Jacinsoft</strong> names and logos are not covered by the license (see <span class="mono">branding/TRADEMARKS.md</span> in the repository).</p>
+
+<h2>Third-party components</h2>
+<table>
+<thead><tr><th class="w35">Component</th><th>License</th></tr></thead>
+<tbody>
+<tr><td>Qt 6.8.1 (Core, Gui, Widgets, Network, Multimedia, WebSockets, Svg)</td><td>GNU LGPL version 3, as unmodified DLLs next to the executable.</td></tr>
+<tr><td>Qt HTTP Server</td><td>GNU GPL version 3.</td></tr>
+<tr><td>FFmpeg 7 (as built for Qt Multimedia)</td><td>GNU LGPL version 2.1 or later, as unmodified DLLs.</td></tr>
+<tr><td>Microsoft Flight Simulator 2024 SDK, SimConnect</td><td>Microsoft Flight Simulator SDK license; not covered by the GPL.</td></tr>
+<tr><td>Microsoft Visual C++ runtime</td><td>Microsoft redistribution terms.</td></tr>
+<tr><td>EFB API of the MSFS 2024 SDK (EFB app)</td><td>MIT.</td></tr>
+<tr><td>miniz 3.0.2 (installer)</td><td>MIT.</td></tr>
+<tr><td>Voices</td><td>Generated with the Piper speech synthesiser. Male: <span class="mono">en_US-joe-medium</span> (training data CC0). Female: <span class="mono">en_US-kristin-medium</span> (training data in the public domain).</td></tr>
+</tbody>
+</table>
+
+<h2>Credits</h2>
+<p>Designed and developed by <strong>Jacinsoft</strong>. Microsoft Flight Simulator, Boeing and 737 MAX are trademarks of their respective owners; Virtual Crew is an independent project and is not endorsed by them.</p>
+
+<div class="center keep" style="margin-top:10mm">
+  <img src="images/jacinsoft-256.png" alt="Jacinsoft" style="width:16mm;height:16mm;display:block;margin:0 auto 1.5mm">
+  <div class="small">Virtual Crew {{VERSION}} &middot; Jacinsoft</div>
+</div>
+</section>
+
+</body>
+</html>

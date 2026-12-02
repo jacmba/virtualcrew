@@ -96,7 +96,7 @@ bool isVirtualCrewRunningFrom(const fs::path& dir)
 }
 
 bool createShortcut(const fs::path& link, const fs::path& target, const fs::path& workingDir,
-                    const std::wstring& description, std::wstring* error)
+                    const std::wstring& description, std::wstring* error, bool targetIcon)
 {
     const HRESULT initHr = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     const bool uninit = SUCCEEDED(initHr);
@@ -107,7 +107,9 @@ bool createShortcut(const fs::path& link, const fs::path& target, const fs::path
         shellLink->SetPath(target.c_str());
         shellLink->SetWorkingDirectory(workingDir.c_str());
         shellLink->SetDescription(description.c_str());
-        shellLink->SetIconLocation(target.c_str(), 0);
+        if (targetIcon) {
+            shellLink->SetIconLocation(target.c_str(), 0);
+        }
         IPersistFile* file = nullptr;
         hr = shellLink->QueryInterface(IID_PPV_ARGS(&file));
         if (SUCCEEDED(hr)) {

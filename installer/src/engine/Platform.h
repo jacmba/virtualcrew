@@ -16,8 +16,10 @@ std::filesystem::path currentExePath();
 // True if a virtualcrew.exe process runs from `dir` (or a subfolder).
 bool isVirtualCrewRunningFrom(const std::filesystem::path& dir);
 
+// targetIcon: the icon of the target executable; false for a document (the icon of its file type)
 bool createShortcut(const std::filesystem::path& link, const std::filesystem::path& target,
-                    const std::filesystem::path& workingDir, const std::wstring& description, std::wstring* error);
+                    const std::filesystem::path& workingDir, const std::wstring& description, std::wstring* error,
+                    bool targetIcon = true);
 
 bool writeUninstallEntry(const UninstallEntry& entry, std::wstring* error);
 bool deleteUninstallEntry();

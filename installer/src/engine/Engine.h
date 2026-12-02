@@ -8,6 +8,9 @@
 
 namespace vcsetup {
 
+// User manual installed next to virtualcrew.exe (part of the payload)
+inline constexpr const wchar_t* kManualFileName = L"VirtualCrew-Manual.pdf";
+
 struct InstallOptions {
     std::filesystem::path installDir;
     std::filesystem::path communityDir; // empty: do not install the Community packages
@@ -41,5 +44,9 @@ using ProgressFn = std::function<void(int percent, const std::wstring& step)>;
 
 OperationResult runInstall(const void* payload, size_t payloadSize, const InstallOptions& options, const ProgressFn& progress = {});
 OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& progress = {});
+
+// Creates `link` to the user manual of the installation in installDir and records it in install.ini, so that the
+// uninstaller removes it. Called after runInstall (finish page of the wizard).
+OperationResult addManualShortcut(const std::filesystem::path& installDir, const std::filesystem::path& link);
 
 } // namespace vcsetup

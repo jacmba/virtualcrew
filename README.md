@@ -42,6 +42,11 @@ Builds the release application, the toolbar package ([toolbar/build.ps1](toolbar
 ([efb/build.ps1](efb/build.ps1)) and the installer ([installer/](installer/README.md)) in one step. The only output is
 `dist\VirtualCrewSetup-<version>-<commit>.exe` (`-Sign` signs `virtualcrew.exe` and the setup with signtool).
 
+## User manual
+
+The user manual (installation, settings, flying phase by phase, checklists, troubleshooting) is in
+[docs/manual](docs/manual/README.md); `python docs\manual\build_manual.py` builds the PDF.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).

@@ -332,6 +332,17 @@ OperationResult runInstall(const void* payload, size_t payloadSize, const Instal
     if (hasPrevious && manifest.shortcutPath.empty() && !previous.shortcutPath.empty()) {
         fs::remove(previous.shortcutPath, ec);
     }
+    // the shortcut to the user manual of a previous installation is kept, pointing to the new manual
+    if (hasPrevious && !previous.manualShortcutPath.empty()) {
+        const fs::path manual = installDir / kManualFileName;
+        std::wstring err;
+        if (fs::exists(manual, ec) &&
+            platform::createShortcut(previous.manualShortcutPath, manual, installDir, L"Virtual Crew user manual", &err, false)) {
+            manifest.manualShortcutPath = previous.manualShortcutPath;
+        } else {
+            fs::remove(previous.manualShortcutPath, ec);
+        }
+    }
 
     // registry
     if (options.writeRegistry) {
@@ -443,6 +454,9 @@ OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& 
     if (!options.skipShortcut && !manifest->shortcutPath.empty()) {
         fs::remove(manifest->shortcutPath, ec);
     }
+    if (!options.skipShortcut && !manifest->manualShortcutPath.empty()) {
+        fs::remove(manifest->manualShortcutPath, ec);
+    }
     if (!options.skipRegistry && manifest->registry) {
         if (!platform::deleteUninstallEntry()) {
             result.warnings.push_back(L"Cannot remove the uninstall registry entry.");
@@ -463,6 +477,38 @@ OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& 
     }
     report(progress, 100, L"Done");
     result.ok = true;
+    return result;
+}
+
+OperationResult addManualShortcut(const fs::path& installDir, const fs::path& link)
+{
+    OperationResult result;
+    std::error_code ec;
+    const fs::path manual = installDir / kManualFileName;
+    if (!fs::exists(manual, ec)) {
+        result.error = L"The user manual is not installed (" + manual.wstring() + L").";
+        return result;
+    }
+    const fs::path ini = installDir / kManifestFileName;
+    const auto text = readFileBytes(ini);
+    auto manifest = text ? parseManifest(*text) : std::nullopt;
+    if (!manifest) {
+        result.error = L"Cannot read " + ini.wstring();
+        return result;
+    }
+    std::wstring err;
+    if (!platform::createShortcut(link, manual, installDir, L"Virtual Crew user manual", &err, false)) {
+        result.error = err;
+        return result;
+    }
+    manifest->manualShortcutPath = link.wstring();
+    std::string writeError;
+    if (!writeFileBytes(ini, serializeManifest(*manifest), &writeError)) {
+        result.error = L"Cannot update install.ini: " + utf8ToWide(writeError);
+        return result;
+    }
+    result.ok = true;
+    result.notes.push_back(L"Start menu shortcut to the user manual created.");
     return result;
 }
 

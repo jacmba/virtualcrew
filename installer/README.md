@@ -19,8 +19,10 @@ rights. The package (a zip built in a temp folder by `scripts\package.ps1`) is e
    change, a missing file is created.
 4. Optional Start menu shortcut, uninstall entry in `HKCU\...\Uninstall\VirtualCrew`, `uninstall.exe` (a copy of the
    setup) and `install.ini` (what was installed where) in the install folder.
+   The finish page offers a Start menu shortcut to the user manual (`VirtualCrew-Manual.pdf`, next to the exe;
+   unchecked by default): it is created on Finish and recorded in `install.ini` (`manualShortcut`). An upgrade keeps it.
 5. `uninstall.exe /uninstall` removes the files listed in `install.ini`, the Community folders, our `exe.xml` entry, the
-   shortcut and the registry key, then deletes itself. Settings in `%LOCALAPPDATA%\VirtualCrew` are kept.
+   shortcuts and the registry key, then deletes itself. Settings in `%LOCALAPPDATA%\VirtualCrew` are kept.
 
 If `virtualcrew.exe` runs from the install folder, the wizard asks to quit it (tray icon, Quit) and retry.
 

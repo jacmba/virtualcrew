@@ -113,6 +113,7 @@ TEST(Manifest, RoundTrip)
     m.communityDir = L"D:\\MSFS\\2024\\Community";
     m.communityFolders = {L"virtualcrew-toolbar", L"virtualcrew-efb"};
     m.shortcutPath = L"C:\\Menu\\Virtual Crew.lnk";
+    m.manualShortcutPath = L"C:\\Menu\\Virtual Crew User Manual.lnk";
     m.registry = true;
     m.files = {L"virtualcrew.exe", L"voices\\male\\a.wav"};
     const auto parsed = parseManifest(serializeManifest(m));
@@ -126,6 +127,7 @@ TEST(Manifest, RoundTrip)
     EXPECT_EQ(parsed->communityDir, m.communityDir);
     EXPECT_EQ(parsed->communityFolders, m.communityFolders);
     EXPECT_EQ(parsed->shortcutPath, m.shortcutPath);
+    EXPECT_EQ(parsed->manualShortcutPath, m.manualShortcutPath);
     EXPECT_TRUE(parsed->registry);
     EXPECT_EQ(parsed->files, m.files);
 }
