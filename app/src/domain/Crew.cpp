@@ -134,7 +134,8 @@ CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& simul
     const auto ctx = context(now, aircraft, virtualSeat);
 
     if (checklistRunner_.running()) {
-        if (input == CrewInput::Secondary) {
+        // the secondary button skips an item in discrepancy, otherwise it stops the checklist
+        if (input == CrewInput::Secondary && checklistRunner_.step() != ChecklistStep::Discrepancy) {
             log(now, CrewEvent::Type::ChecklistStopped, checklistRunner_.currentChecklistId().value_or(""));
         }
         output.append(checklistRunner_.input(input, aircraft));

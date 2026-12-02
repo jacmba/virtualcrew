@@ -103,3 +103,31 @@ TEST(ChecklistRunner, SecondaryStopsTheChecklistWithoutCompletingIt) {
     EXPECT_FALSE(runner.running());
     EXPECT_FALSE(runner.takeCompleted().has_value());
 }
+
+TEST(ChecklistRunner, SecondarySkipsAnItemInDiscrepancy) {
+    ChecklistRunner runner;
+    VariableSnapshot aircraft;
+    aircraft.set("FUEL_OK", 1);
+    runner.start(sampleChecklist(), Seat::FirstOfficer, aircraft);
+    runner.input(CrewInput::Primary, aircraft);
+    runner.input(CrewInput::Primary, aircraft);
+    ASSERT_EQ(runner.step(), ChecklistStep::Discrepancy);
+
+    // the beacon is never verified: the secondary button skips it and the checklist completes
+    const auto output = runner.input(CrewInput::Secondary, aircraft);
+    EXPECT_EQ(phrases(output.speech), (std::vector<std::string>{"PM:beforeStartChecklistComplete"}));
+    EXPECT_FALSE(runner.running());
+    EXPECT_EQ(runner.takeCompleted(), "beforeStart");
+}
+
+TEST(ChecklistRunner, SecondarySkipsAnItemOfThePilotMonitoringInDiscrepancy) {
+    ChecklistRunner runner;
+    VariableSnapshot aircraft;
+    runner.start(sampleChecklist(), Seat::FirstOfficer, aircraft);
+    runner.input(CrewInput::Primary, aircraft);
+    ASSERT_EQ(runner.step(), ChecklistStep::Discrepancy);
+
+    const auto output = runner.input(CrewInput::Secondary, aircraft);
+    EXPECT_EQ(phrases(output.speech), (std::vector<std::string>{"PM:clBeacon"}));
+    EXPECT_EQ(runner.step(), ChecklistStep::AwaitingResponse);
+}

@@ -162,8 +162,8 @@ std::vector<domain::Checklist> normalChecklists() {
         "beforeTaxiChecklistComplete",
         {
             item("Generators ... On", "clGenerators", Responder::Captain, respond("respOn")),
-            item("Probe heat ... On", "clProbeHeat", Responder::Captain, respond("respOn"),
-                 [](const VariableReader& a) { return state::probeHeatOn(a); }),
+            // TODO(b38m): not verified, the probe heat switches are not read correctly in the simulator yet
+            item("Probe heat ... On", "clProbeHeat", Responder::Captain, respond("respOn")),
             item("Anti-ice ... ___", "clAntiIce", Responder::Captain,
                  [](const VariableReader& a) {
                      return std::vector<PhraseId>{state::antiIce(a) > antiIce::Off ? "respOn" : "respOff"};
@@ -257,8 +257,8 @@ std::vector<domain::Checklist> normalChecklists() {
         "shutdownChecklistComplete",
         {
             item("Fuel pumps ... Off", "clFuelPumps", Responder::Captain, respond("respOff")),
-            item("Probe heat ... Off", "clProbeHeat", Responder::Captain, respond("respOff"),
-                 [](const VariableReader& a) { return state::probeHeatOff(a); }),
+            // TODO(b38m): not verified, see the before taxi checklist
+            item("Probe heat ... Off", "clProbeHeat", Responder::Captain, respond("respOff")),
             item("Hydraulic panel ... Set", "clHydraulicPanel", Responder::Captain, respond("respSet")),
             item("Flaps ... UP", "clFlaps", Responder::PilotFlying, respond("respUp"),
                  [](const VariableReader& a) { return flapsAt(a, flaps::Up); }),

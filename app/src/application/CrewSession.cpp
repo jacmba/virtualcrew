@@ -30,7 +30,7 @@ std::string describe(const domain::CrewEvent& event) {
 std::string primaryHint(const domain::Crew& crew) {
     switch (crew.checklistRunner().step()) {
         case domain::ChecklistStep::AwaitingResponse: return "Respond";
-        case domain::ChecklistStep::Discrepancy: return "Respond again (discrepancy)";
+        case domain::ChecklistStep::Discrepancy: return "Discrepancy: respond again, or Secondary skips the item";
         case domain::ChecklistStep::None: break;
     }
     return crew.runningCheckId() ? "Secondary ends the check" : "";

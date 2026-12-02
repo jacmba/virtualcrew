@@ -37,6 +37,12 @@ CrewOutput ChecklistRunner::input(CrewInput input, const VariableReader& aircraf
         return output;
     }
     if (input == CrewInput::Secondary) {
+        if (step_ == ChecklistStep::Discrepancy) {
+            // the item cannot be verified (e.g. a switch not read correctly): it is skipped, the reading goes on
+            nextItem();
+            readItems(aircraft, output);
+            return output;
+        }
         checklist_.reset();
         step_ = ChecklistStep::None;
         return output;
