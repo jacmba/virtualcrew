@@ -50,8 +50,8 @@ Requirements
      LocalCache or "Microsoft Flight Simulator 2024" folder.)
 
   Usage: in flight, open the toolbar and press the Virtual Crew icon. The panel shows the web view of the app
-  (http://localhost:47820). The "-" button minimises it to a floating icon you can drag; a click on the
-  icon opens it again. The same view works in any browser at http://localhost:47820.
+  (http://localhost:47820). The "-" button closes the panel; open it again from the toolbar. The same view
+  works in any browser at http://localhost:47820, and in the EFB as the Virtual Crew app.
 
 
 3. Start the app with the simulator (optional)

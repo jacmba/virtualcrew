@@ -28,8 +28,9 @@ so you can see which path works.
 
 ```
 toolbar/
-├─ build.ps1                               # runs fspackagetool and checks the Community package
-├─ VirtualCrewToolbar.xml                  # project for the MSFS package builder
+├─ build.ps1                               # builds the Community package (no simulator; -CompilePanel: .spb)
+├─ prebuilt/virtualcrew-toolbar.spb        # compiled panel definition, and the hash of the source it came from
+├─ VirtualCrewToolbar.xml                  # project for the MSFS package builder (only for -CompilePanel)
 ├─ PackageDefinitions/virtualcrew-toolbar.xml   # asset groups: SPB (panel definition) + Copy (html_ui)
 └─ PackageSources/
    ├─ InGamePanels/virtualcrew-toolbar.xml      # source of virtualcrew-toolbar.spb
@@ -41,17 +42,37 @@ toolbar/
 
 ## Build
 
-Requires the MSFS 2024 SDK (`C:\MSFS 2024 SDK`, or `$env:MSFS2024_SDK`). `scripts\package.ps1` runs this script. It
-calls `fspackagetool.exe` and stops it once the package files are written (the SDK tool otherwise waits on the simulator).
+The package is copied files, like the EFB app: `html_ui` as it is, the compiled panel definition
+`prebuilt\virtualcrew-toolbar.spb` (kept in the repository) and `manifest.json` / `layout.json` written by the script.
+Paths are written in lower case, as the SDK package tool does. Neither the SDK nor the simulator are needed:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File toolbar\build.ps1
 ```
 
-Alternatively: MSFS in developer mode, Project Editor, open `VirtualCrewToolbar.xml`, Build All.
+`scripts\package.ps1` runs it. The result is `toolbar\Packages\virtualcrew-toolbar\`.
 
-The result is `toolbar\Packages\virtualcrew-toolbar\` with `InGamePanels\virtualcrew-toolbar.spb`, `html_ui\...`,
-`layout.json` and `manifest.json`.
+### Compiling the panel definition
+
+Only `PackageSources\InGamePanels\virtualcrew-toolbar.xml` (panel id, name, url, sizes, icon) is compiled, into the
+`.spb`. Changes to the HTML, JS, CSS or icons do not need it. After changing that XML, with the simulator closed:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File toolbar\build.ps1 -CompilePanel
+```
+
+It runs `fspackagetool.exe` of the MSFS 2024 SDK (`C:\MSFS 2024 SDK`, `$env:MSFS2024_SDK` or `-Sdk`), which starts the
+simulator in package-builder mode. The script stops the processes it started once the `.spb` is written, copies it to
+`prebuilt\` and records the hash of the XML in `prebuilt\virtualcrew-toolbar.spb.source-sha256`: commit both files. A
+normal build warns when the XML no longer matches that hash.
+
+If the package tool fails from the console, build it in the simulator instead: developer mode, Project Editor, open
+`VirtualCrewToolbar.xml`, Build All. Then copy `Packages\virtualcrew-toolbar\InGamePanels\virtualcrew-toolbar.spb` to
+`prebuilt\` and write the hash with:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File toolbar\build.ps1 -RecordPanelHash
+```
 
 ## Install
 
@@ -60,7 +81,7 @@ Copy the folder `Packages\virtualcrew-toolbar` to the Community folder of MSFS 2
 
 ## To verify in the simulator
 
-The package could not be built or run without the simulator. Check:
+Check in the simulator:
 
 1. The `.spb` compiles: the SPB asset group and the `SimBase.Document Type="InGamePanels"` source follow the community
    template (`InGamePanels.InGamePanelDefinition`); the FS2Crew package has the same layout. If the tool rejects an

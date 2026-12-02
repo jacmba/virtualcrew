@@ -204,7 +204,9 @@ listens to the next key combination or controller button. Tray icon: show, hide,
 
 ## Toolbar package
 
-Community package `virtualcrew-toolbar`: in-game panel (`InGamePanels/*.spb`, HTML/JS in `html_ui/InGamePanels`). Its
+Community package `virtualcrew-toolbar`: in-game panel (`InGamePanels/*.spb`, HTML/JS in `html_ui/InGamePanels`).
+`toolbar/build.ps1` assembles it without the simulator from the compiled `.spb` kept in `toolbar/prebuilt`; only a
+change of the panel definition XML needs the SDK package tool (`-CompilePanel`, which starts the simulator). Its
 button triggers `K:VirtualCrew.SHOW` (shows the app window) and it embeds the web panel
 (`http://localhost:<port>`, port published in `L:VCREW_WEB_PORT`).
 
@@ -212,7 +214,7 @@ The web panel offers the briefing expected now (`Sop::briefingAvailable`, read m
 switches the page to a briefing form (`GET /api/briefing/<takeoff|approach>`, default values from the aircraft) that is
 performed with `POST /api/briefing/<kind>`. The page talks to the toolbar panel with `postMessage`
 (`{source: "virtualcrew", type: "minimize"}` and `type: "inputFocus"` so typed keys do not reach the sim bindings); the
-panel minimizes to a draggable floating icon that restores it on click.
+minimize closes the panel (the simulator manages the window of an in-game panel).
 
 ## Building
 
