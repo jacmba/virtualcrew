@@ -25,25 +25,53 @@ foreach ($dir in "Packages", "_PackageInt", "PackagesMetadata") {
     if (Test-Path $path) { Remove-Item -Recurse -Force $path }
 }
 
-$ErrorActionPreference = "Continue"  # fspackagetool writes progress to stderr
+$spb = Join-Path $package "InGamePanels\virtualcrew-toolbar.spb"
+$manifest = Join-Path $package "manifest.json"
+$layout = Join-Path $package "layout.json"
+
+# fspackagetool attaches to FlightSimulator2024.exe and often never returns after a successful
+# build. Wait for the package files, then stop only the processes this run started.
+$simNames = @("fspackagetool", "fsdevmodelauncher", "FlightSimulator2024", "FlightSimulator")
+$before = @(Get-Process -Name $simNames -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
+
+function Stop-StartedPackagers {
+    Get-Process -Name $simNames -ErrorAction SilentlyContinue |
+        Where-Object { $before -notcontains $_.Id } |
+        ForEach-Object { Stop-Process -Id $_.Id -Force -ErrorAction SilentlyContinue }
+}
+
+$ErrorActionPreference = "Continue"
 Push-Location $root
 try {
-    & $tool $project -nopause
-    $toolExit = $LASTEXITCODE
+    $proc = Start-Process -FilePath $tool -ArgumentList @($project, "-nopause") `
+        -WorkingDirectory $root -PassThru -NoNewWindow
+    $deadline = (Get-Date).AddMinutes(3)
+    $readyAt = $null
+    while ((Get-Date) -lt $deadline) {
+        if ((Test-Path $spb) -and (Test-Path $manifest) -and (Test-Path $layout)) {
+            if (-not $readyAt) { $readyAt = Get-Date }
+            elseif (((Get-Date) - $readyAt).TotalSeconds -ge 2) { break }
+        }
+        Start-Sleep -Milliseconds 300
+        if ($proc -and -not $proc.HasExited) { $proc.Refresh() }
+    }
+    Stop-StartedPackagers
+    if ($proc -and -not $proc.HasExited) {
+        cmd /c "taskkill /T /F /PID $($proc.Id)" | Out-Null
+        $proc.WaitForExit(10000) | Out-Null
+    }
+    $toolExit = 0
+    if ($proc) {
+        if ($null -ne $proc.ExitCode) { $toolExit = $proc.ExitCode }
+        elseif (-not $proc.HasExited) { $toolExit = -1 }
+    }
 } finally {
     Pop-Location
 }
 $ErrorActionPreference = "Stop"
-$spb = Join-Path $package "InGamePanels\virtualcrew-toolbar.spb"
-$manifest = Join-Path $package "manifest.json"
-$layout = Join-Path $package "layout.json"
 $complete = (Test-Path $spb) -and (Test-Path $manifest) -and (Test-Path $layout)
 if (-not $complete) {
-    if ($toolExit -ne 0) {
-        Write-Error "fspackagetool failed with exit code $toolExit"
-    } else {
-        Write-Error "The toolbar package is incomplete: $spb, manifest.json or layout.json is missing"
-    }
+    Write-Error "The toolbar package is incomplete (fspackagetool exit $toolExit): $spb, $manifest or $layout is missing"
     exit 1
 }
 if ($toolExit -ne 0) {

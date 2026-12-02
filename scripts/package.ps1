@@ -94,6 +94,9 @@ try {
 
     Copy-Item -Recurse $toolbar (Join-Path $stage "Community\virtualcrew-toolbar")
     Copy-Item -Recurse $efb (Join-Path $stage "Community\virtualcrew-efb")
+    # License and notices next to the exe (the installer installs the VirtualCrew folder)
+    Copy-Item (Join-Path $root "LICENSE") (Join-Path $app "LICENSE.txt")
+    Copy-Item (Join-Path $root "LICENSE-EXCEPTION.txt"), (Join-Path $root "THIRD-PARTY-NOTICES.txt") $app
     Copy-Item (Join-Path $root "installer\INSTALL.txt") $stage
     Copy-Item (Join-Path $root "installer\exe.xml.example") $stage
 

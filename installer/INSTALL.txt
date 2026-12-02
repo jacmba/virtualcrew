@@ -14,7 +14,8 @@ Installer (recommended)
 
 Contents of the zip
 -------------------
-  VirtualCrew\            the application (virtualcrew.exe, Qt DLLs, SimConnect.dll and voices)
+  VirtualCrew\            the application (virtualcrew.exe, Qt DLLs, SimConnect.dll and voices), with the
+                          license (GPL-3.0-or-later, LICENSE.txt) and THIRD-PARTY-NOTICES.txt
   Community\              the compiled toolbar and EFB packages
   exe.xml.example         example to start the app with the simulator
   INSTALL.txt             this file

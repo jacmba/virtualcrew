@@ -42,7 +42,7 @@ toolbar/
 ## Build
 
 Requires the MSFS 2024 SDK (`C:\MSFS 2024 SDK`, or `$env:MSFS2024_SDK`). `scripts\package.ps1` runs this script. It
-calls `fspackagetool.exe` (close MSFS if the build hangs).
+calls `fspackagetool.exe` and stops it once the package files are written (the SDK tool otherwise waits on the simulator).
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File toolbar\build.ps1

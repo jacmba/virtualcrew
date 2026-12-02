@@ -1,0 +1,35 @@
+Virtual Crew for MSFS 2024
+Copyright (C) 2026 Jacinto Mba Cantero (Jacinsoft)
+
+This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version (see LICENSE).
+
+This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for more details.
+
+
+ADDITIONAL PERMISSION UNDER GNU GPL VERSION 3 SECTION 7
+=======================================================
+
+If you modify this program, or any covered work, by linking or combining it with the Microsoft Flight Simulator SDK
+(including the SimConnect library, SimConnect.dll, and the EFB and MSFS JavaScript APIs provided by the simulator),
+or a modified version of it, containing parts covered by the terms of the Microsoft Flight Simulator SDK license, the
+licensors of this program grant you additional permission to convey the resulting work. Corresponding Source for a
+non-source form of such a combination shall not include the source code for the parts of the Microsoft Flight
+Simulator SDK used, nor is it required to.
+
+This permission applies only to the Microsoft Flight Simulator SDK. You may remove it from your copies and
+modifications of this program, in which case the program is licensed under the plain GNU GPL version 3 or later.
+
+
+TRADEMARKS AND BRANDING
+=======================
+
+The license covers the source code and documentation. It does not grant any right to the names "Virtual Crew" and
+"Jacinsoft" or to their logos and icons (the files in branding/, and the images generated from them), which remain
+the property of their owner. Forks and modified versions must use a different name and different logos, unless the
+owner allows otherwise in writing. Stating that a work is based on Virtual Crew is allowed.
+
+Microsoft Flight Simulator is a trademark of Microsoft Corporation. Boeing and 737 MAX are trademarks of The Boeing
+Company. This project is not affiliated with or endorsed by them.

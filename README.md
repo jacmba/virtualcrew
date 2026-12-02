@@ -41,3 +41,16 @@ powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Sign]
 Builds the release application, the toolbar package ([toolbar/build.ps1](toolbar/build.ps1)), the EFB app
 ([efb/build.ps1](efb/build.ps1)) and the installer ([installer/](installer/README.md)) in one step. The only output is
 `dist\VirtualCrewSetup-<version>-<commit>.exe` (`-Sign` signs `virtualcrew.exe` and the setup with signtool).
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+## License
+
+Copyright (C) 2026 Jacinto Mba Cantero (Jacinsoft).
+
+[GNU GPL version 3 or later](LICENSE), with an [additional permission](LICENSE-EXCEPTION.txt) to link with the
+Microsoft Flight Simulator SDK (SimConnect). The Virtual Crew and Jacinsoft names and logos are not covered by the
+license ([branding/TRADEMARKS.md](branding/TRADEMARKS.md)). Third-party components:
+[THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).

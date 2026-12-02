@@ -1,0 +1,54 @@
+VIRTUAL CREW - THIRD-PARTY NOTICES
+==================================
+
+Virtual Crew is licensed under the GNU GPL version 3 or later, with an additional permission for the Microsoft Flight
+Simulator SDK (see LICENSE and LICENSE-EXCEPTION.txt). It is distributed with, or built with, the following
+components, each under its own license.
+
+
+Qt 6.8.1 - The Qt Company Ltd and other contributors
+  https://www.qt.io/  -  source code: https://download.qt.io/official_releases/qt/6.8/6.8.1/
+  - Qt Core, Gui, Widgets, Network, Multimedia, WebSockets, Svg: GNU LGPL version 3
+    (https://www.gnu.org/licenses/lgpl-3.0.html)
+  - Qt HTTP Server: GNU GPL version 3 (https://www.gnu.org/licenses/gpl-3.0.html)
+  The Qt libraries are shipped as unmodified DLLs next to virtualcrew.exe: you may replace them with your own builds
+  of the same Qt version.
+
+FFmpeg 7 (avcodec, avformat, avutil, swresample, swscale) - the FFmpeg developers
+  https://ffmpeg.org/  -  GNU LGPL version 2.1 or later
+  Shipped as unmodified DLLs, as built by The Qt Company for the Qt Multimedia FFmpeg backend.
+
+Microsoft Flight Simulator 2024 SDK - SimConnect (SimConnect.dll) - Microsoft Corporation
+  Redistributed under the terms of the Microsoft Flight Simulator SDK license. Not covered by the GPL (see
+  LICENSE-EXCEPTION.txt).
+
+Microsoft Visual C++ Runtime (msvcp140*.dll, vcruntime140*.dll) - Microsoft Corporation
+  Redistributed under the Microsoft Visual Studio redistribution terms (distributable code).
+
+EFB API of the MSFS 2024 SDK (@efb/efb-api), bundled in the EFB app - Microsoft Corporation / Asobo Studio
+  MIT License
+
+miniz 3.0.2 (installer) - Rich Geldreich, RAD Game Tools, Valve Software and contributors
+  https://github.com/richgel999/miniz  -  MIT License
+
+Voices (WAV files in voices\)
+  Generated with the Piper speech synthesiser (https://github.com/OHF-Voice/piper1-gpl, GPL-3.0; build-time tool,
+  not shipped) and the following voice models (https://huggingface.co/rhasspy/piper-voices):
+  - male:   en_US-joe-medium      - training data: CC0
+  - female: en_US-kristin-medium  - training data: public domain
+
+
+MIT License (miniz, EFB API)
+----------------------------
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to
+permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
