@@ -6,7 +6,7 @@ namespace {
 
 // Each literal stays below the 16 KB limit of MSVC string literals. ES5 and old flexbox: Coherent GT is an old WebKit.
 constexpr const char* kStyle = R"HTML(<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Virtual Crew</title>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Virtual Crew</title><link rel="icon" href="/favicon.png">
 <style>
 html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-family:Arial,Helvetica,sans-serif;font-size:14px}
 .view{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;height:100%;padding:8px;box-sizing:border-box}

@@ -20,6 +20,7 @@
 #include "infrastructure/persistence/JsonSettingsRepository.h"
 #include "infrastructure/web/WebPanelServer.h"
 #include "presentation/MainWindow.h"
+#include "presentation/Theme.h"
 
 namespace {
 
@@ -39,6 +40,7 @@ int main(int argc, char* argv[]) {
     QApplication application(argc, argv);
     QApplication::setOrganizationName("VirtualCrew");
     QApplication::setApplicationName("VirtualCrew");
+    QApplication::setWindowIcon(vc::ui::appIcon());
 
     QCommandLineParser parser;
     parser.setApplicationDescription("Virtual Crew testbench: simulated aircraft with a control panel");

@@ -4,6 +4,7 @@
 #include <QHttpHeaders>
 #include <QHttpServerRequest>
 #include <QHttpServerResponse>
+#include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
 
@@ -36,6 +37,12 @@ void WebPanelServer::setupRoutes() {
     server_.route("/", Method::Get, [] {
         QHttpServerResponse response("text/html; charset=utf-8", panelPageHtml());
         return response;
+    });
+
+    server_.route("/favicon.png", Method::Get, [] {
+        QFile file(QStringLiteral(":/web/favicon.png"));
+        const QByteArray body = file.open(QIODevice::ReadOnly) ? file.readAll() : QByteArray();
+        return QHttpServerResponse("image/png", body);
     });
 
     server_.route("/api/status", Method::Get, [this] {

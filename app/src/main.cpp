@@ -22,6 +22,7 @@
 #include "infrastructure/simconnect/SimConnectSimulator.h"
 #include "infrastructure/web/WebPanelServer.h"
 #include "presentation/MainWindow.h"
+#include "presentation/Theme.h"
 #include "presentation/TrayIcon.h"
 
 namespace {
@@ -46,6 +47,7 @@ int main(int argc, char* argv[]) {
     QApplication application(argc, argv);
     QApplication::setOrganizationName("VirtualCrew");
     QApplication::setApplicationName("VirtualCrew");
+    QApplication::setWindowIcon(vc::ui::appIcon());
     QApplication::setQuitOnLastWindowClosed(false);  // lives in the tray
 
     QCommandLineParser parser;

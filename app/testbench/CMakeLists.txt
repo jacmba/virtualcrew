@@ -8,8 +8,9 @@ add_library(vc_testbench_core STATIC
 target_include_directories(vc_testbench_core PUBLIC ..)
 target_link_libraries(vc_testbench_core PUBLIC vc_application Qt6::Core)
 
+vc_windows_resource(VC_TESTBENCH_RC virtualcrew-testbench "Virtual Crew Testbench")
 qt_add_executable(virtualcrew-testbench WIN32
-    main.cpp
+    main.cpp ${VC_TESTBENCH_RC}
     ControlPanel.cpp ControlPanel.h)
 target_include_directories(virtualcrew-testbench PRIVATE ..)
 target_compile_definitions(virtualcrew-testbench PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")

@@ -15,7 +15,7 @@ UninstallEntry makeUninstallEntry(const std::wstring& version, const std::wstrin
     UninstallEntry e;
     e.displayName = L"Virtual Crew";
     e.displayVersion = version;
-    e.publisher = L"Virtual Crew";
+    e.publisher = L"Jacinsoft";
     e.installLocation = dir;
     e.displayIcon = dir + sep + L"virtualcrew.exe,0";
     e.uninstallString = uninstall;

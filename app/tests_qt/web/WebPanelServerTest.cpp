@@ -94,6 +94,7 @@ public:
 
 struct Response {
     int status = 0;
+    QByteArray contentType;
     QByteArray body;
     QByteArray cors;
 };
@@ -109,6 +110,7 @@ Response send(QNetworkAccessManager& nam, const QUrl& url, bool post, const QByt
     loop.exec();
     Response r;
     r.status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+    r.contentType = reply->header(QNetworkRequest::ContentTypeHeader).toByteArray();
     r.body = reply->readAll();
     r.cors = reply->rawHeader("Access-Control-Allow-Origin");
     if (reply->error() != QNetworkReply::NoError && r.status < 400) ADD_FAILURE() << reply->errorString().toStdString();
@@ -210,6 +212,23 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(crew.previous, 1);
     EXPECT_EQ(crew.next, 2);
     EXPECT_EQ(crew.reset, 1);
+}
+
+TEST(WebPanelServer, ServesTheFavicon) {
+    ensureApp();
+    FakeCrew crew;
+    infra::WebPanelServer server(crew, crew);
+    ASSERT_TRUE(server.listen(0));
+    const QString base = QString("http://127.0.0.1:%1").arg(server.port());
+
+    QNetworkAccessManager nam;
+    const Response icon = send(nam, QUrl(base + "/favicon.png"), false);
+    EXPECT_EQ(icon.status, 200);
+    EXPECT_EQ(icon.contentType, QByteArray("image/png"));
+    EXPECT_EQ(icon.body.mid(1, 3), QByteArray("PNG"));
+
+    const Response page = send(nam, QUrl(base + "/"), false);
+    EXPECT_TRUE(page.body.contains("rel=\"icon\" href=\"/favicon.png\""));
 }
 
 TEST(WebPanelServer, ServesAndPerformsTheBriefing) {

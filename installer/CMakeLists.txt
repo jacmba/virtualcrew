@@ -49,6 +49,24 @@ else()
     file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/payload.inc" CONTENT "/* dev build: empty payload */\n" @ONLY)
 endif()
 
+# brand assets embedded in the wizard (read-only use of branding/out)
+get_filename_component(VC_BRANDING_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../branding/out" ABSOLUTE)
+set(VC_BRANDING_FILES
+    "${VC_BRANDING_DIR}/virtualcrew.ico" "${VC_BRANDING_DIR}/installer-background.png" "${VC_BRANDING_DIR}/installer-banner.png"
+    "${VC_BRANDING_DIR}/virtualcrew-256.png" "${VC_BRANDING_DIR}/jacinsoft-white-256.png")
+foreach(_f ${VC_BRANDING_FILES})
+    if(NOT EXISTS "${_f}")
+        message(FATAL_ERROR "Brand asset not found: ${_f}")
+    endif()
+endforeach()
+file(CONFIGURE OUTPUT "${CMAKE_BINARY_DIR}/generated/branding.inc" CONTENT
+"IDI_APP ICON \"${VC_BRANDING_DIR}/virtualcrew.ico\"
+IDR_IMG_BACKGROUND RCDATA \"${VC_BRANDING_DIR}/installer-background.png\"
+IDR_IMG_BANNER RCDATA \"${VC_BRANDING_DIR}/installer-banner.png\"
+IDR_IMG_LOGO RCDATA \"${VC_BRANDING_DIR}/virtualcrew-256.png\"
+IDR_IMG_JACINSOFT RCDATA \"${VC_BRANDING_DIR}/jacinsoft-white-256.png\"
+" @ONLY)
+
 function(vc_target_defaults target)
     target_compile_features(${target} PUBLIC cxx_std_20)
     target_compile_definitions(${target} PUBLIC UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN _CRT_SECURE_NO_WARNINGS)
@@ -67,13 +85,14 @@ target_link_libraries(vcsetup_engine PUBLIC vcsetup_core advapi32 ole32 shell32 
 vc_target_defaults(vcsetup_engine)
 
 set(VC_RC src/ui/app.rc)
-add_executable(VirtualCrewSetup WIN32 src/ui/main.cpp src/ui/Wizard.cpp src/ui/Wizard.h src/ui/resource.h ${VC_RC})
+add_executable(VirtualCrewSetup WIN32 src/ui/main.cpp src/ui/Wizard.cpp src/ui/Wizard.h src/ui/Imaging.cpp src/ui/Imaging.h
+    src/ui/resource.h ${VC_RC})
 target_include_directories(VirtualCrewSetup PRIVATE src/ui "${CMAKE_BINARY_DIR}/generated")
-target_link_libraries(VirtualCrewSetup PRIVATE vcsetup_engine comctl32)
+target_link_libraries(VirtualCrewSetup PRIVATE vcsetup_engine comctl32 uxtheme dwmapi msimg32 windowscodecs)
 # the manifest is a resource of app.rc
 target_link_options(VirtualCrewSetup PRIVATE /MANIFEST:NO)
 set_source_files_properties(${VC_RC} PROPERTIES OBJECT_DEPENDS
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/app.manifest;${CMAKE_BINARY_DIR}/generated/payload.inc;${VC_PAYLOAD_ZIP}")
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/ui/app.manifest;${CMAKE_BINARY_DIR}/generated/payload.inc;${CMAKE_BINARY_DIR}/generated/branding.inc;${VC_BRANDING_FILES};${VC_PAYLOAD_ZIP}")
 vc_target_defaults(VirtualCrewSetup)
 
 if(VC_BUILD_TESTS)

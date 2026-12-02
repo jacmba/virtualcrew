@@ -25,6 +25,8 @@ std::filesystem::path startMenuShortcutPath();
 std::filesystem::path resolveUninstallDir(const CommandLine& cl);
 
 int runWizard(HINSTANCE instance, const CommandLine& cl);
+// /preview=<folder>: renders the wizard pages off-screen to PNG files; installs nothing and touches no system state.
+int runPreview(HINSTANCE instance, const CommandLine& cl);
 int runUninstallInteractive(const CommandLine& cl);
 
 } // namespace vcsetup::ui

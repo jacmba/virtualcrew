@@ -14,6 +14,18 @@ file(GLOB_RECURSE VC_B38M_SOURCES CONFIGURE_DEPENDS src/aircraft/b38m/*.cpp src/
 add_library(vc_b38m STATIC ${VC_B38M_SOURCES})
 target_link_libraries(vc_b38m PUBLIC vc_application)
 
+# Windows resource (icon + version info) generated from app/resources/app.rc.in
+function(vc_windows_resource out_var exe_name description)
+    set(VC_RC_EXE_NAME "${exe_name}")
+    set(VC_RC_DESCRIPTION "${description}")
+    set(VC_RC_ICON "${PROJECT_SOURCE_DIR}/branding/out/virtualcrew.ico")
+    string(REPLACE "." "," VC_RC_VERSION_COMMA "${PROJECT_VERSION}.0")
+    set(VC_RC_VERSION_DOT "${PROJECT_VERSION}.0")
+    set(rc "${CMAKE_CURRENT_BINARY_DIR}/${exe_name}.rc")
+    configure_file("${CMAKE_CURRENT_FUNCTION_LIST_DIR}/resources/app.rc.in" "${rc}" @ONLY)
+    set(${out_var} "${rc}" PARENT_SCOPE)
+endfunction()
+
 # --- Qt layers ------------------------------------------------------------------------------------------------------
 
 if(VC_BUILD_QT)
@@ -56,16 +68,31 @@ if(VC_BUILD_QT)
     endif()
     if(TARGET vc_infra_web)
         target_link_libraries(vc_infra_web PUBLIC Qt6::Network Qt6::HttpServer Qt6::WebSockets)
+        # Favicon of the web panel
+        set(VC_BRAND_DIR "${PROJECT_SOURCE_DIR}/branding/out")
+        set_source_files_properties("${VC_BRAND_DIR}/virtualcrew-32.png" PROPERTIES QT_RESOURCE_ALIAS favicon.png)
+        qt_add_resources(vc_infra_web web_brand PREFIX "/web" BASE "${VC_BRAND_DIR}" FILES "${VC_BRAND_DIR}/virtualcrew-32.png")
     endif()
 
     file(GLOB_RECURSE VC_PRESENTATION_SOURCES CONFIGURE_DEPENDS src/presentation/*.cpp src/presentation/*.h)
     if(VC_PRESENTATION_SOURCES)
         add_library(vc_presentation STATIC ${VC_PRESENTATION_SOURCES})
         target_link_libraries(vc_presentation PUBLIC vc_application Qt6::Widgets)
+        target_compile_definitions(vc_presentation PRIVATE VC_VERSION="${PROJECT_VERSION}")
+        # Application icon (several sizes) and the Jacinsoft symbol
+        set(VC_BRAND_DIR "${PROJECT_SOURCE_DIR}/branding/out")
+        set(VC_BRAND_FILES virtualcrew-256.png virtualcrew-64.png virtualcrew-32.png virtualcrew-16.png jacinsoft-white-256.png)
+        set(VC_BRAND_PATHS)
+        foreach(f IN LISTS VC_BRAND_FILES)
+            set_source_files_properties("${VC_BRAND_DIR}/${f}" PROPERTIES QT_RESOURCE_ALIAS ${f})
+            list(APPEND VC_BRAND_PATHS "${VC_BRAND_DIR}/${f}")
+        endforeach()
+        qt_add_resources(vc_presentation brand PREFIX "/brand" BASE "${VC_BRAND_DIR}" FILES ${VC_BRAND_PATHS})
     endif()
 
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp" AND TARGET vc_presentation)
-        qt_add_executable(virtualcrew WIN32 src/main.cpp)
+        vc_windows_resource(VC_APP_RC virtualcrew "Virtual Crew for MSFS 2024")
+        qt_add_executable(virtualcrew WIN32 src/main.cpp ${VC_APP_RC})
         target_link_libraries(virtualcrew PRIVATE vc_b38m ${VC_INFRA_TARGETS} vc_presentation)
         target_compile_definitions(virtualcrew PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
         add_custom_command(TARGET virtualcrew POST_BUILD

@@ -92,21 +92,11 @@ QIcon gearIcon() {
 }
 
 QIcon appIcon() {
-    constexpr int size = 64;
-    QPixmap pixmap(size, size);
-    pixmap.fill(Qt::transparent);
-    QPainter painter(&pixmap);
-    painter.setRenderHint(QPainter::Antialiasing);
-    painter.setPen(Qt::NoPen);
-    painter.setBrush(QColor("#1f7a4d"));
-    painter.drawRoundedRect(QRectF(2, 2, size - 4, size - 4), 14, 14);
-    painter.setPen(Qt::white);
-    QFont font("Segoe UI", 24, QFont::Bold);
-    font.setPixelSize(30);
-    painter.setFont(font);
-    painter.drawText(QRectF(0, 0, size, size), Qt::AlignCenter, QStringLiteral("VC"));
-    painter.end();
-    return QIcon(pixmap);
+    QIcon icon;
+    for (const int size : {256, 64, 32, 16}) {
+        icon.addFile(QStringLiteral(":/brand/virtualcrew-%1.png").arg(size));
+    }
+    return icon;
 }
 
 }  // namespace vc::ui

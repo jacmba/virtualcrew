@@ -141,7 +141,7 @@ TEST(UninstallEntry, Values)
     const UninstallEntry e = makeUninstallEntry(L"0.1.0", L"C:\\Apps\\VirtualCrew\\", 10 * 1024 * 1024 + 1);
     EXPECT_EQ(e.displayName, L"Virtual Crew");
     EXPECT_EQ(e.displayVersion, L"0.1.0");
-    EXPECT_EQ(e.publisher, L"Virtual Crew");
+    EXPECT_EQ(e.publisher, L"Jacinsoft");
     EXPECT_EQ(e.installLocation, L"C:\\Apps\\VirtualCrew");
     EXPECT_EQ(e.displayIcon, L"C:\\Apps\\VirtualCrew\\virtualcrew.exe,0");
     EXPECT_EQ(e.uninstallString, L"\"C:\\Apps\\VirtualCrew\\uninstall.exe\" /uninstall");
@@ -166,6 +166,15 @@ TEST(Args, ParsesSwitchesAndOverrides)
     EXPECT_EQ(*cl.community, L"D:\\Community");
     EXPECT_EQ(*cl.exeXml, L"E:\\exe.xml");
     EXPECT_EQ(cl.unknown.size(), 2u);
+}
+
+TEST(Args, PreviewFolder)
+{
+    const CommandLine cl = parseCommandLine({L"/preview=D:/shots"});
+    ASSERT_TRUE(cl.preview);
+    EXPECT_EQ(*cl.preview, L"D:/shots");
+    EXPECT_TRUE(cl.unknown.empty());
+    EXPECT_FALSE(parseCommandLine({L"/preview"}).preview);
 }
 
 TEST(Args, DefaultsAndQuotedValues)

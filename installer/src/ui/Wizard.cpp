@@ -5,12 +5,17 @@
 #include "core/MsfsDetect.h"
 #include "core/Text.h"
 #include "engine/Platform.h"
+#include "Imaging.h"
 #include "resource.h"
 #include "vc_version.h"
 
 #include <commctrl.h>
+#include <dwmapi.h>
+#include <uxtheme.h>
 #include <shobjidl.h>
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <thread>
 #include <vector>
@@ -26,18 +31,6 @@ constexpr UINT WM_APP_PROGRESS = WM_APP + 1; // wParam: percent, lParam: std::ws
 constexpr UINT WM_APP_DONE = WM_APP + 2;     // lParam: OperationResult* (owned by the handler)
 
 std::wstring versionText() { return utf8ToWide(VC_VERSION_STR); }
-
-std::wstring getText(HWND hwnd, int id)
-{
-    const HWND ctl = GetDlgItem(hwnd, id);
-    const int len = GetWindowTextLengthW(ctl);
-    std::wstring s(static_cast<size_t>(len) + 1, L'\0');
-    GetWindowTextW(ctl, s.data(), len + 1);
-    s.resize(static_cast<size_t>(len));
-    return s;
-}
-
-bool isChecked(HWND hwnd, int id) { return IsDlgButtonChecked(hwnd, id) == BST_CHECKED; }
 
 // ---- folder picker ----
 
@@ -83,6 +76,32 @@ std::wstring browseForFolder(HWND owner, const std::wstring& initial)
 
 enum Page { PageWelcome, PageOptions, PageProgress, PageFinish };
 
+// brand colours
+constexpr COLORREF kBg = RGB(0x0B, 0x0F, 0x14);
+constexpr COLORREF kFooter = RGB(0x0E, 0x14, 0x1B);
+constexpr COLORREF kPanel = RGB(0x15, 0x1C, 0x26);
+constexpr COLORREF kBorder = RGB(0x2B, 0x36, 0x46);
+constexpr COLORREF kBlue = RGB(0x15, 0x65, 0xC0);
+constexpr COLORREF kBlueHover = RGB(0x1E, 0x7B, 0xDB);
+constexpr COLORREF kBluePressed = RGB(0x0D, 0x47, 0xA1);
+constexpr COLORREF kBlueLight = RGB(0x42, 0xA5, 0xF5);
+constexpr COLORREF kGreen = RGB(0x2E, 0x7D, 0x32);
+constexpr COLORREF kText = RGB(0xFF, 0xFF, 0xFF);
+constexpr COLORREF kTextDim = RGB(0xC3, 0xCC, 0xD6);
+constexpr COLORREF kTextMuted = RGB(0x8A, 0x96, 0xA5);
+constexpr COLORREF kTextDisabled = RGB(0x56, 0x62, 0x70);
+
+// logical size of the window (pixels at 96 dpi); everything is laid out in these units and scaled
+constexpr int kClientW = 640;
+constexpr int kClientH = 420;
+constexpr int kHeaderH = 80;
+constexpr int kFooterY = 364;
+constexpr int kMargin = 24;
+constexpr int kLeftPanelX = 36;
+constexpr int kLeftPanelW = 252;
+
+constexpr const wchar_t* kHoverProp = L"VCHover";
+
 struct Wizard {
     HWND hwnd = nullptr;
     CommandLine cl;
@@ -95,15 +114,44 @@ struct Wizard {
     InstallOptions options;
     fs::path installedExe;
     UINT dpi = 96;
+    bool preview = false; // /preview: off-screen, fixed DPI, no DPI messages
+    int progress = 0;                    // percent, drawn by the owner-drawn IDC_PROGRESS
+    bool checks[3] = {true, true, true}; // IDC_CHK_EXEXML, IDC_CHK_SHORTCUT, IDC_CHK_LAUNCH
+    std::wstring bodyText;               // text of the welcome and finish pages
+    std::wstring bodyPath;               // optional folder shown on one line (shortened in the middle) after bodyText
+    std::wstring bodyTail;               // text after the folder
+    RECT dirBox{}, commBox{};            // frames of the two edit controls (client pixels)
+
+    // fonts, rebuilt on DPI changes
     HFONT font = nullptr;
-    HFONT titleFont = nullptr;
+    HFONT fontBold = nullptr;
+    HFONT fontSmall = nullptr;
+    HFONT fontSub = nullptr;
+    HFONT fontHeader = nullptr;
+    HFONT fontTitle = nullptr;
+    HICON iconBig = nullptr;
+    HICON iconSmall = nullptr;
+
+    // brand images (decoded once) and their scaled versions for the current DPI
+    Image imgBackground, imgBanner, imgLogo, imgJacinsoft;
+    UINT imageDpi = 0;
+    HBITMAP bmpBackground = nullptr;
+    HBITMAP bmpBanner = nullptr;
+    HBITMAP bmpLogoBig = nullptr;   // 64 logical px
+    HBITMAP bmpLogoSmall = nullptr; // 44 logical px (header)
+    HBITMAP bmpJacinsoft = nullptr; // 20 logical px
+    HBITMAP bmpFade = nullptr;      // horizontal darkening over the photo
+    HBRUSH brushBg = nullptr;
+    HBRUSH brushPanel = nullptr;
 };
 
-const int kWelcomeControls[] = {IDC_WELCOME_TEXT};
+int S(const Wizard& w, int v) { return MulDiv(v, static_cast<int>(w.dpi), 96); }
+RECT scaledRectOf(const Wizard& w, int x, int y, int cx, int cy) { return RECT{S(w, x), S(w, y), S(w, x + cx), S(w, y + cy)}; }
+
 const int kOptionsControls[] = {IDC_SIM_LABEL, IDC_SIM_COMBO, IDC_DIR_LABEL, IDC_DIR_EDIT, IDC_DIR_BROWSE, IDC_COMM_LABEL,
                                 IDC_COMM_EDIT, IDC_COMM_BROWSE, IDC_DETECT_NOTE, IDC_CHK_EXEXML, IDC_CHK_SHORTCUT};
 const int kProgressControls[] = {IDC_STEP_TEXT, IDC_PROGRESS};
-const int kFinishControls[] = {IDC_FINISH_TEXT, IDC_CHK_LAUNCH};
+const int kFinishControls[] = {IDC_CHK_LAUNCH};
 
 void showControls(HWND hwnd, const int* ids, size_t count, bool show)
 {
@@ -114,7 +162,569 @@ void showControls(HWND hwnd, const int* ids, size_t count, bool show)
 
 #define VC_SHOW(hwnd, arr, show) showControls(hwnd, arr, sizeof(arr) / sizeof(arr[0]), show)
 
-void setTitle(Wizard& w, const wchar_t* text) { SetDlgItemTextW(w.hwnd, IDC_TITLE, text); }
+bool isCheckId(int id) { return id == IDC_CHK_EXEXML || id == IDC_CHK_SHORTCUT || id == IDC_CHK_LAUNCH; }
+bool isPushId(int id)
+{
+    return id == IDC_NEXT || id == IDC_BACK || id == IDCANCEL || id == IDC_DIR_BROWSE || id == IDC_COMM_BROWSE;
+}
+bool& checkRef(Wizard& w, int id) { return w.checks[id == IDC_CHK_EXEXML ? 0 : (id == IDC_CHK_SHORTCUT ? 1 : 2)]; }
+bool isChecked(Wizard& w, int id) { return checkRef(w, id); }
+void setChecked(Wizard& w, int id, bool on)
+{
+    checkRef(w, id) = on;
+    InvalidateRect(GetDlgItem(w.hwnd, id), nullptr, FALSE);
+}
+
+void setProgress(Wizard& w, int percent)
+{
+    w.progress = std::clamp(percent, 0, 100);
+    InvalidateRect(GetDlgItem(w.hwnd, IDC_PROGRESS), nullptr, FALSE);
+    const RECT band = scaledRectOf(w, kMargin, 150, 592, 20);
+    InvalidateRect(w.hwnd, &band, FALSE);
+}
+
+bool imagePage(const Wizard& w) { return w.page == PageWelcome || w.page == PageFinish; }
+
+// ---- fonts, images, icons ----
+
+HFONT makeFont(const Wizard& w, double px, int weight)
+{
+    LOGFONTW lf{};
+    lf.lfHeight = -static_cast<LONG>(std::lround(px * w.dpi / 96.0));
+    lf.lfWeight = weight;
+    lf.lfCharSet = DEFAULT_CHARSET;
+    lf.lfQuality = CLEARTYPE_QUALITY;
+    wcscpy_s(lf.lfFaceName, L"Segoe UI");
+    return CreateFontIndirectW(&lf);
+}
+
+void deleteObject(HGDIOBJ& o)
+{
+    if (o) {
+        DeleteObject(o);
+        o = nullptr;
+    }
+}
+
+void applyFont(HWND hwnd, HFONT font)
+{
+    EnumChildWindows(
+        hwnd,
+        [](HWND child, LPARAM lp) -> BOOL {
+            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(lp), TRUE);
+            return TRUE;
+        },
+        reinterpret_cast<LPARAM>(font));
+}
+
+void createFonts(Wizard& w)
+{
+    for (HFONT* f : {&w.font, &w.fontBold, &w.fontSmall, &w.fontSub, &w.fontHeader, &w.fontTitle}) {
+        if (*f) {
+            DeleteObject(*f);
+        }
+    }
+    w.font = makeFont(w, 12, FW_NORMAL);
+    w.fontBold = makeFont(w, 12, FW_SEMIBOLD);
+    w.fontSmall = makeFont(w, 11, FW_NORMAL);
+    w.fontSub = makeFont(w, 15, FW_NORMAL);
+    w.fontHeader = makeFont(w, 21, FW_SEMIBOLD);
+    w.fontTitle = makeFont(w, 32, FW_SEMIBOLD);
+    applyFont(w.hwnd, w.font);
+    SendDlgItemMessageW(w.hwnd, IDC_SIM_COMBO, CB_SETITEMHEIGHT, static_cast<WPARAM>(-1), S(w, 20));
+    SendDlgItemMessageW(w.hwnd, IDC_SIM_COMBO, CB_SETITEMHEIGHT, 0, S(w, 20));
+}
+
+void createIcons(Wizard& w)
+{
+    auto load = [&](int metric) {
+        const int size = GetSystemMetricsForDpi(metric, w.dpi);
+        return static_cast<HICON>(LoadImageW(GetModuleHandleW(nullptr), MAKEINTRESOURCEW(IDI_APP), IMAGE_ICON, size, size, LR_DEFAULTCOLOR));
+    };
+    HICON big = load(SM_CXICON);
+    HICON smallIcon = load(SM_CXSMICON);
+    HICON oldBig = w.iconBig;
+    HICON oldSmall = w.iconSmall;
+    w.iconBig = big;
+    w.iconSmall = smallIcon;
+    SendMessageW(w.hwnd, WM_SETICON, ICON_BIG, reinterpret_cast<LPARAM>(big));
+    SendMessageW(w.hwnd, WM_SETICON, ICON_SMALL, reinterpret_cast<LPARAM>(smallIcon));
+    if (oldBig) {
+        DestroyIcon(oldBig);
+    }
+    if (oldSmall) {
+        DestroyIcon(oldSmall);
+    }
+}
+
+HBITMAP makeFade(const Wizard& w)
+{
+    // 1 x 256 premultiplied pixels of the background colour, opaque on the left and transparent on the right
+    (void)w;
+    void* bits = nullptr;
+    HBITMAP bmp = createDib(256, 1, &bits);
+    if (!bmp) {
+        return nullptr;
+    }
+    auto* px = static_cast<uint32_t*>(bits);
+    for (int x = 0; x < 256; ++x) {
+        const double t = x / 255.0;
+        // solid dark over the text column, then a smooth fade into the photo
+        const double f = t < 0.55 ? 0.0 : (t - 0.55) / 0.45;
+        const double a = 0.9 * (1.0 - f * f * (3.0 - 2.0 * f)); // strongest at the left edge, gone by the end
+        const uint32_t alpha = static_cast<uint32_t>(a * 255.0 + 0.5);
+        const uint32_t r = 0x0B * alpha / 255;
+        const uint32_t g = 0x0F * alpha / 255;
+        const uint32_t b = 0x14 * alpha / 255;
+        px[x] = (alpha << 24) | (r << 16) | (g << 8) | b;
+    }
+    return bmp;
+}
+
+void ensureImages(Wizard& w)
+{
+    if (w.imageDpi == w.dpi) {
+        return;
+    }
+    for (HBITMAP* b : {&w.bmpBackground, &w.bmpBanner, &w.bmpLogoBig, &w.bmpLogoSmall, &w.bmpJacinsoft, &w.bmpFade}) {
+        if (*b) {
+            DeleteObject(*b);
+            *b = nullptr;
+        }
+    }
+    w.imageDpi = w.dpi;
+    w.bmpBackground = w.imgBackground.scaled(S(w, kClientW), S(w, kClientH));
+    w.bmpBanner = w.imgBanner.scaled(S(w, kClientW), S(w, kHeaderH));
+    w.bmpLogoBig = w.imgLogo.scaled(S(w, 64), S(w, 64));
+    w.bmpLogoSmall = w.imgLogo.scaled(S(w, 44), S(w, 44));
+    w.bmpJacinsoft = w.imgJacinsoft.scaled(S(w, 20), S(w, 20));
+    w.bmpFade = makeFade(w);
+}
+
+// ---- drawing ----
+
+void alphaBlendBitmap(HDC dc, HBITMAP bmp, int x, int y, int cx, int cy, int srcW, int srcH, BYTE constantAlpha = 255)
+{
+    if (!bmp) {
+        return;
+    }
+    HDC mem = CreateCompatibleDC(dc);
+    HGDIOBJ old = SelectObject(mem, bmp);
+    BLENDFUNCTION bf{AC_SRC_OVER, 0, constantAlpha, AC_SRC_ALPHA};
+    AlphaBlend(dc, x, y, cx, cy, mem, 0, 0, srcW, srcH, bf);
+    SelectObject(mem, old);
+    DeleteDC(mem);
+}
+
+void drawBitmap(HDC dc, HBITMAP bmp, int x, int y)
+{
+    BITMAP bm{};
+    if (bmp && GetObjectW(bmp, sizeof(bm), &bm)) {
+        alphaBlendBitmap(dc, bmp, x, y, bm.bmWidth, bm.bmHeight, bm.bmWidth, bm.bmHeight);
+    }
+}
+
+// Translucent rectangle of one colour (a 1 x 1 premultiplied pixel stretched by AlphaBlend).
+void fillAlpha(HDC dc, const RECT& rc, COLORREF color, BYTE alpha)
+{
+    void* bits = nullptr;
+    HBITMAP bmp = createDib(1, 1, &bits);
+    if (!bmp) {
+        return;
+    }
+    const uint32_t a = alpha;
+    *static_cast<uint32_t*>(bits) = (a << 24) | ((GetRValue(color) * a / 255) << 16) | ((GetGValue(color) * a / 255) << 8) |
+                                    (GetBValue(color) * a / 255);
+    alphaBlendBitmap(dc, bmp, rc.left, rc.top, rc.right - rc.left, rc.bottom - rc.top, 1, 1);
+    DeleteObject(bmp);
+}
+
+void fillRect(HDC dc, const RECT& rc, COLORREF color)
+{
+    SetDCBrushColor(dc, color);
+    FillRect(dc, &rc, static_cast<HBRUSH>(GetStockObject(DC_BRUSH)));
+}
+
+void roundBox(HDC dc, const RECT& rc, int radius, COLORREF fill, COLORREF border, int penWidth = 1)
+{
+    HBRUSH brush = CreateSolidBrush(fill);
+    HPEN pen = CreatePen(PS_INSIDEFRAME, penWidth, border);
+    HGDIOBJ oldBrush = SelectObject(dc, brush);
+    HGDIOBJ oldPen = SelectObject(dc, pen);
+    RoundRect(dc, rc.left, rc.top, rc.right, rc.bottom, radius, radius);
+    SelectObject(dc, oldPen);
+    SelectObject(dc, oldBrush);
+    DeleteObject(pen);
+    DeleteObject(brush);
+}
+
+void outlineBox(HDC dc, const RECT& rc, int radius, COLORREF border, int penWidth = 1)
+{
+    HPEN pen = CreatePen(PS_INSIDEFRAME, penWidth, border);
+    HGDIOBJ oldBrush = SelectObject(dc, GetStockObject(NULL_BRUSH));
+    HGDIOBJ oldPen = SelectObject(dc, pen);
+    RoundRect(dc, rc.left, rc.top, rc.right, rc.bottom, radius, radius);
+    SelectObject(dc, oldPen);
+    SelectObject(dc, oldBrush);
+    DeleteObject(pen);
+}
+
+int drawText(HDC dc, HFONT font, COLORREF color, const std::wstring& text, RECT rc, UINT format)
+{
+    HGDIOBJ old = SelectObject(dc, font);
+    SetTextColor(dc, color);
+    SetBkMode(dc, TRANSPARENT);
+    const int h = DrawTextW(dc, text.c_str(), -1, &rc, format | DT_NOPREFIX);
+    SelectObject(dc, old);
+    return h;
+}
+
+RECT scaledRect(const Wizard& w, int x, int y, int cx, int cy) { return scaledRectOf(w, x, y, cx, cy); }
+
+// Page background without text: photo (welcome, finish) or dark with the banner strip (options, progress), and the footer.
+// Also used by the owner-drawn controls to paint what is behind them.
+void paintBackground(Wizard& w, HDC dc)
+{
+    ensureImages(w);
+    const RECT all{0, 0, S(w, kClientW), S(w, kClientH)};
+    const RECT footer{0, S(w, kFooterY), all.right, all.bottom};
+    if (imagePage(w)) {
+        drawBitmap(dc, w.bmpBackground, 0, 0);
+        // darken the left part so the white text reads on the photo
+        alphaBlendBitmap(dc, w.bmpFade, 0, 0, S(w, 470), all.bottom, 256, 1);
+        fillAlpha(dc, footer, kBg, 224);
+    } else {
+        fillRect(dc, all, kBg);
+        drawBitmap(dc, w.bmpBanner, 0, 0);
+        fillAlpha(dc, RECT{0, 0, all.right, S(w, kHeaderH)}, kBg, 150);
+        fillRect(dc, RECT{0, S(w, kHeaderH) - S(w, 2), all.right, S(w, kHeaderH)}, kBlue);
+        fillRect(dc, footer, kFooter);
+    }
+    fillRect(dc, RECT{0, footer.top, all.right, footer.top + std::max(1, S(w, 1))}, kBorder);
+}
+
+std::wstring pageSubtitle(const Wizard& w)
+{
+    switch (w.page) {
+    case PageWelcome:
+        return L"Setup \u00B7 version " + versionText();
+    case PageFinish:
+        return L"Installation complete";
+    case PageOptions:
+        return L"Choose where to install and how it starts";
+    case PageProgress:
+        return L"Please wait while the files are copied";
+    }
+    return {};
+}
+
+void paintDecor(Wizard& w, HDC dc)
+{
+    // footer: "by Jacinsoft"
+    const int footerMid = S(w, (kFooterY + kClientH) / 2);
+    drawBitmap(dc, w.bmpJacinsoft, S(w, kMargin), footerMid - S(w, 10));
+    RECT by{S(w, kMargin + 28), footerMid - S(w, 12), S(w, 290), footerMid + S(w, 12)};
+    drawText(dc, w.font, kTextMuted, L"by", by, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    by.left += S(w, 16);
+    drawText(dc, w.fontBold, kText, L"Jacinsoft", by, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+
+    if (imagePage(w)) {
+        drawBitmap(dc, w.bmpLogoBig, S(w, kLeftPanelX), S(w, 24));
+        drawText(dc, w.fontTitle, kText, L"Virtual Crew", scaledRect(w, kLeftPanelX, 92, kLeftPanelW, 42),
+                 DT_LEFT | DT_TOP | DT_SINGLELINE);
+        drawText(dc, w.fontSub, kTextDim, pageSubtitle(w), scaledRect(w, kLeftPanelX, 134, kLeftPanelW, 22),
+                 DT_LEFT | DT_TOP | DT_SINGLELINE);
+        fillRect(dc, scaledRect(w, kLeftPanelX, 164, 36, 3), kBlueLight);
+        // body: the regular font, or the small one when the text does not fit
+        const int top = 180;
+        const int bottom = w.page == PageFinish ? 326 : 352;
+        const RECT area = scaledRect(w, kLeftPanelX, top, kLeftPanelW, bottom - top);
+        const UINT flags = DT_LEFT | DT_TOP | DT_WORDBREAK;
+        auto heightOf = [&](HFONT f, const std::wstring& t) {
+            if (t.empty()) {
+                return 0;
+            }
+            RECT calc = area;
+            return static_cast<int>(drawText(dc, f, kTextDim, t, calc, flags | DT_CALCRECT));
+        };
+        auto lineOf = [&](HFONT f) { return heightOf(f, L"Ag"); };
+        auto total = [&](HFONT f) {
+            return heightOf(f, w.bodyText) + (w.bodyPath.empty() ? 0 : lineOf(f)) + heightOf(f, w.bodyTail);
+        };
+        HFONT chosen = total(w.font) > area.bottom - area.top ? w.fontSmall : w.font;
+        RECT rc = area;
+        rc.top += drawText(dc, chosen, kTextDim, w.bodyText, rc, flags);
+        if (!w.bodyPath.empty()) {
+            rc.top += drawText(dc, chosen, kText, w.bodyPath, rc, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+        }
+        drawText(dc, chosen, kTextDim, w.bodyTail, rc, flags);
+        return;
+    }
+
+    // header strip
+    drawBitmap(dc, w.bmpLogoSmall, S(w, kMargin), S(w, 17));
+    const wchar_t* title = w.page == PageOptions ? L"Installation options" : L"Installing Virtual Crew";
+    drawText(dc, w.fontHeader, kText, title, scaledRect(w, 84, 14, 520, 30), DT_LEFT | DT_TOP | DT_SINGLELINE);
+    drawText(dc, w.fontSmall, kTextDim, pageSubtitle(w), scaledRect(w, 84, 46, 520, 18), DT_LEFT | DT_TOP | DT_SINGLELINE);
+
+    if (w.page == PageOptions) {
+        const HWND focus = GetFocus();
+        const struct {
+            const RECT* box;
+            int id;
+        } boxes[] = {{&w.dirBox, IDC_DIR_EDIT}, {&w.commBox, IDC_COMM_EDIT}};
+        for (const auto& b : boxes) {
+            const bool focused = focus && focus == GetDlgItem(w.hwnd, b.id);
+            roundBox(dc, *b.box, S(w, 6), kPanel, focused ? kBlueLight : kBorder);
+        }
+    } else if (w.page == PageProgress) {
+        drawText(dc, w.font, kTextDim, std::to_wstring(w.progress) + L"%", scaledRect(w, kMargin, 150, 592, 20),
+                 DT_RIGHT | DT_TOP | DT_SINGLELINE);
+        drawText(dc, w.fontSmall, kTextMuted, L"Please do not close this window.", scaledRect(w, kMargin, 206, 592, 18),
+                 DT_LEFT | DT_TOP | DT_SINGLELINE);
+    }
+}
+
+void paintAll(Wizard& w, HDC dc)
+{
+    paintBackground(w, dc);
+    paintDecor(w, dc);
+}
+
+// background behind an owner-drawn control: the page painted with the control's origin
+void paintControlBackground(Wizard& w, HDC dc, HWND control)
+{
+    RECT r;
+    GetWindowRect(control, &r);
+    MapWindowPoints(nullptr, w.hwnd, reinterpret_cast<POINT*>(&r), 2);
+    const int saved = SaveDC(dc);
+    SetViewportOrgEx(dc, -r.left, -r.top, nullptr);
+    IntersectClipRect(dc, r.left, r.top, r.right, r.bottom);
+    paintBackground(w, dc);
+    RestoreDC(dc, saved);
+}
+
+std::wstring windowText(HWND h)
+{
+    const int len = GetWindowTextLengthW(h);
+    std::wstring s(static_cast<size_t>(len) + 1, L'\0');
+    GetWindowTextW(h, s.data(), len + 1);
+    s.resize(static_cast<size_t>(len));
+    return s;
+}
+
+void drawPushButton(Wizard& w, const DRAWITEMSTRUCT& di)
+{
+    paintControlBackground(w, di.hDC, di.hwndItem);
+    const bool primary = di.CtlID == IDC_NEXT;
+    const bool disabled = (di.itemState & ODS_DISABLED) != 0;
+    const bool pressed = (di.itemState & ODS_SELECTED) != 0;
+    const bool hover = GetPropW(di.hwndItem, kHoverProp) != nullptr;
+    COLORREF fill;
+    COLORREF border;
+    COLORREF text = kText;
+    if (disabled) {
+        fill = kPanel;
+        border = kBorder;
+        text = kTextDisabled;
+    } else if (primary) {
+        fill = pressed ? kBluePressed : (hover ? kBlueHover : kBlue);
+        border = fill;
+    } else {
+        fill = pressed ? kBg : (hover ? RGB(0x24, 0x31, 0x42) : kPanel);
+        border = hover || pressed ? kBlueLight : RGB(0x3A, 0x48, 0x5B);
+    }
+    RECT rc = di.rcItem;
+    roundBox(di.hDC, rc, S(w, 6), fill, border);
+    RECT tr = rc;
+    if (pressed) {
+        OffsetRect(&tr, 0, 1);
+    }
+    drawText(di.hDC, w.fontBold, text, windowText(di.hwndItem), tr, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    if ((di.itemState & ODS_FOCUS) && !(di.itemState & ODS_NOFOCUSRECT)) {
+        RECT f = rc;
+        InflateRect(&f, -S(w, 3), -S(w, 3));
+        outlineBox(di.hDC, f, S(w, 4), primary ? kText : kBlueLight);
+    }
+}
+
+void drawProgress(Wizard& w, const DRAWITEMSTRUCT& di)
+{
+    paintControlBackground(w, di.hDC, di.hwndItem);
+    RECT rc = di.rcItem;
+    roundBox(di.hDC, rc, S(w, 8), kPanel, kPanel);
+    RECT fill = rc;
+    fill.right = rc.left + (rc.right - rc.left) * w.progress / 100;
+    if (fill.right - fill.left >= S(w, 8)) {
+        roundBox(di.hDC, fill, S(w, 8), w.progress >= 100 ? kGreen : kBlueLight, w.progress >= 100 ? kGreen : kBlueLight);
+    }
+}
+
+void drawCheckBox(Wizard& w, const DRAWITEMSTRUCT& di)
+{
+    paintControlBackground(w, di.hDC, di.hwndItem);
+    const bool disabled = (di.itemState & ODS_DISABLED) != 0;
+    const bool on = isChecked(w, static_cast<int>(di.CtlID));
+    const RECT rc = di.rcItem;
+    const int box = S(w, 18);
+    const int top = rc.top + (rc.bottom - rc.top - box) / 2;
+    const RECT b{rc.left + S(w, 2), top, rc.left + S(w, 2) + box, top + box};
+    if (disabled) {
+        roundBox(di.hDC, b, S(w, 5), kPanel, kBorder);
+    } else if (on) {
+        roundBox(di.hDC, b, S(w, 5), kBlue, kBlueLight);
+    } else {
+        roundBox(di.hDC, b, S(w, 5), kPanel, RGB(0x6A, 0x78, 0x8A));
+    }
+    if (on && !disabled) {
+        HPEN pen = CreatePen(PS_SOLID, std::max(2, S(w, 2)), kText);
+        HGDIOBJ old = SelectObject(di.hDC, pen);
+        const int u = box;
+        MoveToEx(di.hDC, b.left + u * 22 / 100, b.top + u * 53 / 100, nullptr);
+        LineTo(di.hDC, b.left + u * 42 / 100, b.top + u * 72 / 100);
+        LineTo(di.hDC, b.left + u * 78 / 100, b.top + u * 29 / 100);
+        SelectObject(di.hDC, old);
+        DeleteObject(pen);
+    }
+    RECT tr{b.right + S(w, 10), rc.top, rc.right, rc.bottom};
+    drawText(di.hDC, w.font, disabled ? kTextDisabled : kText, windowText(di.hwndItem), tr, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    if ((di.itemState & ODS_FOCUS) && !(di.itemState & ODS_NOFOCUSRECT)) {
+        RECT f = rc;
+        InflateRect(&f, 0, -S(w, 1));
+        outlineBox(di.hDC, f, S(w, 6), kBlueLight);
+    }
+}
+
+LRESULT CALLBACK buttonSubclass(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp, UINT_PTR, DWORD_PTR)
+{
+    switch (msg) {
+    case WM_MOUSEMOVE:
+        if (!GetPropW(hwnd, kHoverProp)) {
+            SetPropW(hwnd, kHoverProp, reinterpret_cast<HANDLE>(1));
+            TRACKMOUSEEVENT tme{sizeof(tme), TME_LEAVE, hwnd, 0};
+            TrackMouseEvent(&tme);
+            InvalidateRect(hwnd, nullptr, FALSE);
+        }
+        break;
+    case WM_MOUSELEAVE:
+        RemovePropW(hwnd, kHoverProp);
+        InvalidateRect(hwnd, nullptr, FALSE);
+        break;
+    case WM_NCDESTROY:
+        RemovePropW(hwnd, kHoverProp);
+        RemoveWindowSubclass(hwnd, buttonSubclass, 1);
+        break;
+    default:
+        break;
+    }
+    return DefSubclassProc(hwnd, msg, wp, lp);
+}
+
+// ---- layout ----
+
+void place(Wizard& w, int id, int x, int y, int cx, int cy)
+{
+    SetWindowPos(GetDlgItem(w.hwnd, id), nullptr, S(w, x), S(w, y), S(w, cx), S(w, cy), SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+// edit control inside a framed box of 28 logical pixels
+void placeEdit(Wizard& w, int id, RECT& box, int x, int y, int cx)
+{
+    box = scaledRect(w, x, y, cx, 28);
+    place(w, id, x + 10, y + 5, cx - 20, 18);
+}
+
+void layoutButtons(Wizard& w)
+{
+    const int y = kFooterY + 13;
+    place(w, IDCANCEL, 520, y, 96, 30);
+    place(w, IDC_NEXT, w.page == PageFinish ? 520 : 412, y, 96, 30);
+    place(w, IDC_BACK, 304, y, 96, 30);
+}
+
+void layout(Wizard& w)
+{
+    place(w, IDC_SIM_LABEL, kMargin, 92, 592, 18);
+    place(w, IDC_SIM_COMBO, kMargin, 110, 592, 28 + 150);
+    place(w, IDC_DIR_LABEL, kMargin, 148, 592, 18);
+    placeEdit(w, IDC_DIR_EDIT, w.dirBox, kMargin, 166, 488);
+    place(w, IDC_DIR_BROWSE, kMargin + 498, 166, 94, 28);
+    place(w, IDC_COMM_LABEL, kMargin, 204, 592, 18);
+    placeEdit(w, IDC_COMM_EDIT, w.commBox, kMargin, 222, 488);
+    place(w, IDC_COMM_BROWSE, kMargin + 498, 222, 94, 28);
+    place(w, IDC_DETECT_NOTE, kMargin, 258, 592, 32);
+    place(w, IDC_CHK_EXEXML, kMargin, 294, 592, 22);
+    place(w, IDC_CHK_SHORTCUT, kMargin, 320, 592, 22);
+
+    place(w, IDC_STEP_TEXT, kMargin, 150, 592, 20);
+    place(w, IDC_PROGRESS, kMargin, 178, 592, 10);
+
+    place(w, IDC_CHK_LAUNCH, kLeftPanelX - 2, 330, kLeftPanelW, 22);
+    layoutButtons(w);
+}
+
+void resizeWindow(Wizard& w, const POINT* topLeft)
+{
+    RECT rc{0, 0, S(w, kClientW), S(w, kClientH)};
+    const DWORD style = static_cast<DWORD>(GetWindowLongPtrW(w.hwnd, GWL_STYLE));
+    const DWORD exStyle = static_cast<DWORD>(GetWindowLongPtrW(w.hwnd, GWL_EXSTYLE));
+    AdjustWindowRectExForDpi(&rc, style, FALSE, exStyle, w.dpi);
+    const int cx = rc.right - rc.left;
+    const int cy = rc.bottom - rc.top;
+    int x;
+    int y;
+    if (topLeft) {
+        x = topLeft->x;
+        y = topLeft->y;
+    } else {
+        // centred on the monitor under the cursor (or the primary one)
+        POINT cursor{};
+        GetCursorPos(&cursor);
+        MONITORINFO mi{sizeof(mi)};
+        GetMonitorInfoW(MonitorFromPoint(cursor, MONITOR_DEFAULTTOPRIMARY), &mi);
+        x = mi.rcWork.left + ((mi.rcWork.right - mi.rcWork.left) - cx) / 2;
+        y = mi.rcWork.top + ((mi.rcWork.bottom - mi.rcWork.top) - cy) / 2;
+    }
+    SetWindowPos(w.hwnd, nullptr, x, y, cx, cy, SWP_NOZORDER | SWP_NOACTIVATE);
+}
+
+void applyDpi(Wizard& w, const POINT* topLeft)
+{
+    createFonts(w);
+    createIcons(w);
+    resizeWindow(w, topLeft);
+    layout(w);
+    InvalidateRect(w.hwnd, nullptr, FALSE);
+}
+
+// ---- dark look of the native controls ----
+
+void applyDarkTheme(Wizard& w)
+{
+    const BOOL dark = TRUE;
+    DwmSetWindowAttribute(w.hwnd, 20 /*DWMWA_USE_IMMERSIVE_DARK_MODE*/, &dark, sizeof(dark));
+    const COLORREF caption = kBg;
+    DwmSetWindowAttribute(w.hwnd, 35 /*DWMWA_CAPTION_COLOR*/, &caption, sizeof(caption));
+    const COLORREF border = kBg;
+    DwmSetWindowAttribute(w.hwnd, 34 /*DWMWA_BORDER_COLOR*/, &border, sizeof(border));
+    const COLORREF text = kText;
+    DwmSetWindowAttribute(w.hwnd, 36 /*DWMWA_TEXT_COLOR*/, &text, sizeof(text));
+
+    const HWND combo = GetDlgItem(w.hwnd, IDC_SIM_COMBO);
+    SetWindowTheme(combo, L"DarkMode_CFD", L"Combobox");
+    COMBOBOXINFO info{sizeof(info)};
+    if (GetComboBoxInfo(combo, &info) && info.hwndList) {
+        SetWindowTheme(info.hwndList, L"DarkMode_Explorer", nullptr);
+    }
+    for (const int id : {IDC_DIR_EDIT, IDC_COMM_EDIT}) {
+        SendDlgItemMessageW(w.hwnd, id, EM_SETMARGINS, EC_LEFTMARGIN | EC_RIGHTMARGIN, 0);
+    }
+    for (const int id : {IDC_NEXT, IDC_BACK, IDCANCEL, IDC_DIR_BROWSE, IDC_COMM_BROWSE}) {
+        SetWindowSubclass(GetDlgItem(w.hwnd, id), buttonSubclass, 1, 0);
+    }
+}
+
+// ---- pages ----
 
 void updateSimulatorControls(Wizard& w)
 {
@@ -135,16 +745,15 @@ void updateSimulatorControls(Wizard& w)
     }
     EnableWindow(GetDlgItem(w.hwnd, IDC_CHK_EXEXML), detected);
     if (!detected) {
-        CheckDlgButton(w.hwnd, IDC_CHK_EXEXML, BST_UNCHECKED);
+        setChecked(w, IDC_CHK_EXEXML, false);
     } else if (!w.cl.noExeXml) {
-        CheckDlgButton(w.hwnd, IDC_CHK_EXEXML, BST_CHECKED);
+        setChecked(w, IDC_CHK_EXEXML, true);
     }
 }
 
 void showPage(Wizard& w, Page page)
 {
     w.page = page;
-    VC_SHOW(w.hwnd, kWelcomeControls, page == PageWelcome);
     VC_SHOW(w.hwnd, kOptionsControls, page == PageOptions);
     VC_SHOW(w.hwnd, kProgressControls, page == PageProgress);
     VC_SHOW(w.hwnd, kFinishControls, page == PageFinish);
@@ -155,119 +764,65 @@ void showPage(Wizard& w, Page page)
     ShowWindow(cancel, page == PageFinish ? SW_HIDE : SW_SHOW);
     EnableWindow(next, page != PageProgress);
     EnableWindow(cancel, page != PageProgress);
+    layoutButtons(w);
     switch (page) {
     case PageWelcome:
-        setTitle(w, L"Welcome to Virtual Crew");
         SetWindowTextW(next, L"Next >");
         break;
     case PageOptions:
-        setTitle(w, L"Installation options");
         SetWindowTextW(next, L"Install");
         break;
     case PageProgress:
-        setTitle(w, L"Installing Virtual Crew");
         break;
     case PageFinish:
-        setTitle(w, L"Installation complete");
         SetWindowTextW(next, L"Finish");
         break;
     }
-    SendMessageW(w.hwnd, DM_SETDEFID, IDC_NEXT, 0);
-}
-
-void applyFont(HWND hwnd, HFONT font)
-{
-    EnumChildWindows(
-        hwnd,
-        [](HWND child, LPARAM lp) -> BOOL {
-            SendMessageW(child, WM_SETFONT, static_cast<WPARAM>(lp), TRUE);
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(font));
-}
-
-void createFonts(Wizard& w)
-{
-    if (w.font) {
-        DeleteObject(w.font);
+    RedrawWindow(w.hwnd, nullptr, nullptr, RDW_INVALIDATE | RDW_ERASE | RDW_ALLCHILDREN);
+    // focus: the primary action, or the first field
+    if (!w.preview && page != PageProgress) {
+        SetFocus(page == PageOptions ? GetDlgItem(w.hwnd, IDC_SIM_COMBO) : next);
     }
-    if (w.titleFont) {
-        DeleteObject(w.titleFont);
-    }
-    NONCLIENTMETRICSW ncm{sizeof(ncm)};
-    LOGFONTW lf{};
-    if (SystemParametersInfoForDpi(SPI_GETNONCLIENTMETRICS, sizeof(ncm), &ncm, 0, w.dpi)) {
-        lf = ncm.lfMessageFont;
-    } else {
-        lf.lfHeight = -MulDiv(9, static_cast<int>(w.dpi), 72);
-        wcscpy_s(lf.lfFaceName, L"Segoe UI");
-    }
-    w.font = CreateFontIndirectW(&lf);
-    LOGFONTW title = lf;
-    title.lfWeight = FW_SEMIBOLD;
-    title.lfHeight = lf.lfHeight * 14 / 10;
-    w.titleFont = CreateFontIndirectW(&title);
-    applyFont(w.hwnd, w.font);
-    SendDlgItemMessageW(w.hwnd, IDC_TITLE, WM_SETFONT, reinterpret_cast<WPARAM>(w.titleFont), TRUE);
 }
 
-void rescaleChildren(Wizard& w, UINT oldDpi, UINT newDpi)
+void setFinishText(Wizard& w, const OperationResult& r)
 {
-    struct Ctx {
-        HWND parent;
-        UINT oldDpi;
-        UINT newDpi;
-    } ctx{w.hwnd, oldDpi, newDpi};
-    EnumChildWindows(
-        w.hwnd,
-        [](HWND child, LPARAM lp) -> BOOL {
-            auto* c = reinterpret_cast<Ctx*>(lp);
-            if (GetParent(child) != c->parent) {
-                return TRUE;
-            }
-            RECT r;
-            GetWindowRect(child, &r);
-            POINT tl{r.left, r.top};
-            ScreenToClient(c->parent, &tl);
-            const int x = MulDiv(tl.x, static_cast<int>(c->newDpi), static_cast<int>(c->oldDpi));
-            const int y = MulDiv(tl.y, static_cast<int>(c->newDpi), static_cast<int>(c->oldDpi));
-            const int cw = MulDiv(r.right - r.left, static_cast<int>(c->newDpi), static_cast<int>(c->oldDpi));
-            const int ch = MulDiv(r.bottom - r.top, static_cast<int>(c->newDpi), static_cast<int>(c->oldDpi));
-            SetWindowPos(child, nullptr, x, y, cw, ch, SWP_NOZORDER | SWP_NOACTIVATE);
-            return TRUE;
-        },
-        reinterpret_cast<LPARAM>(&ctx));
-}
-
-std::wstring finishText(const Wizard& w, const OperationResult& r)
-{
-    std::wstring t = L"Virtual Crew " + versionText() + L" was installed in:\r\n" + w.options.installDir.wstring() + L"\r\n\r\n";
+    w.bodyText = L"Virtual Crew " + versionText() + L" was installed in:";
+    w.bodyPath = w.options.installDir.wstring();
+    w.bodyTail = L"\r\n";
     for (const auto& n : r.notes) {
-        t += L"- " + n + L"\r\n";
+        w.bodyTail += L"\u2022 " + n + L"\r\n";
     }
     for (const auto& x : r.warnings) {
-        t += L"- Warning: " + x + L"\r\n";
+        w.bodyTail += L"\u2022 Warning: " + x + L"\r\n";
     }
-    t += L"\r\nRestart the simulator to load the Community packages. Your settings are stored in %LOCALAPPDATA%\\VirtualCrew.";
-    return t;
+    w.bodyTail += L"\r\nRestart the simulator to load the Community packages.";
+}
+
+std::wstring welcomeText()
+{
+    return L"This wizard installs Virtual Crew " + versionText() +
+           L", the virtual flight crew for MSFS 2024: the application for your user (no administrator rights) and the toolbar "
+           L"panel and EFB app in the simulator's Community folder.\r\n\r\n"
+           L"Close the simulator and Virtual Crew before continuing.";
 }
 
 void startInstall(Wizard& w)
 {
     InstallOptions o;
     o.version = versionText();
-    o.installDir = fs::path(trimW(getText(w.hwnd, IDC_DIR_EDIT)));
-    const std::wstring community = trimW(getText(w.hwnd, IDC_COMM_EDIT));
+    o.installDir = fs::path(trimW(windowText(GetDlgItem(w.hwnd, IDC_DIR_EDIT))));
+    const std::wstring community = trimW(windowText(GetDlgItem(w.hwnd, IDC_COMM_EDIT)));
     o.communityDir = fs::path(community);
     const bool detected = w.simSelection < static_cast<int>(w.installs.size());
-    o.writeExeXml = isChecked(w.hwnd, IDC_CHK_EXEXML) && detected;
+    o.writeExeXml = isChecked(w, IDC_CHK_EXEXML) && detected;
     if (detected) {
         o.exeXmlPath = w.installs[static_cast<size_t>(w.simSelection)].exeXml;
     }
     if (w.cl.exeXml) {
         o.exeXmlPath = *w.cl.exeXml;
     }
-    if (isChecked(w.hwnd, IDC_CHK_SHORTCUT)) {
+    if (isChecked(w, IDC_CHK_SHORTCUT)) {
         o.shortcutPath = startMenuShortcutPath();
     }
     o.writeRegistry = !w.cl.noRegistry;
@@ -276,7 +831,7 @@ void startInstall(Wizard& w)
 
     showPage(w, PageProgress);
     SetDlgItemTextW(w.hwnd, IDC_STEP_TEXT, L"Starting...");
-    SendDlgItemMessageW(w.hwnd, IDC_PROGRESS, PBM_SETPOS, 0, 0);
+    setProgress(w, 0);
     w.installing = true;
 
     if (w.worker.joinable()) {
@@ -303,14 +858,14 @@ void startInstall(Wizard& w)
 
 bool validateOptions(Wizard& w)
 {
-    const std::wstring dir = trimW(getText(w.hwnd, IDC_DIR_EDIT));
+    const std::wstring dir = trimW(windowText(GetDlgItem(w.hwnd, IDC_DIR_EDIT)));
     if (dir.empty() || !fs::path(dir).is_absolute() || !fs::path(dir).has_relative_path()) {
         MessageBoxW(w.hwnd, L"Enter a full folder path for the installation, for example "
                             L"C:\\Users\\<you>\\AppData\\Local\\Programs\\VirtualCrew.",
                     kTitle, MB_OK | MB_ICONWARNING);
         return false;
     }
-    const std::wstring community = trimW(getText(w.hwnd, IDC_COMM_EDIT));
+    const std::wstring community = trimW(windowText(GetDlgItem(w.hwnd, IDC_COMM_EDIT)));
     if (!community.empty()) {
         std::error_code ec;
         if (!fs::path(community).is_absolute()) {
@@ -335,8 +890,8 @@ void onDone(Wizard& w, std::unique_ptr<OperationResult> result)
     w.installing = false;
     if (result->ok) {
         w.installedExe = result->exePath;
-        SetDlgItemTextW(w.hwnd, IDC_FINISH_TEXT, finishText(w, *result).c_str());
-        CheckDlgButton(w.hwnd, IDC_CHK_LAUNCH, BST_CHECKED);
+        setFinishText(w, *result);
+        setChecked(w, IDC_CHK_LAUNCH, true);
         showPage(w, PageFinish);
         return;
     }
@@ -367,7 +922,7 @@ void onNext(Wizard& w)
         }
         break;
     case PageFinish:
-        if (isChecked(w.hwnd, IDC_CHK_LAUNCH) && !w.installedExe.empty()) {
+        if (isChecked(w, IDC_CHK_LAUNCH) && !w.installedExe.empty()) {
             if (!platform::launchProgram(w.installedExe, w.installedExe.parent_path())) {
                 MessageBoxW(w.hwnd, L"Virtual Crew could not be started.", kTitle, MB_OK | MB_ICONWARNING);
             }
@@ -379,18 +934,31 @@ void onNext(Wizard& w)
     }
 }
 
+// Enter: presses the focused push button, otherwise the primary action of the page.
+void onEnter(Wizard& w)
+{
+    const HWND focus = GetFocus();
+    const int id = focus ? GetDlgCtrlID(focus) : 0;
+    if (focus && id != IDC_NEXT && isPushId(id) && IsWindowEnabled(focus) && IsWindowVisible(focus)) {
+        SendMessageW(focus, BM_CLICK, 0, 0);
+        return;
+    }
+    if (IsWindowEnabled(GetDlgItem(w.hwnd, IDC_NEXT))) {
+        onNext(w);
+    }
+}
+
 void initDialog(Wizard& w)
 {
-    w.dpi = GetDpiForWindow(w.hwnd);
-    createFonts(w);
-
-    SetDlgItemTextW(w.hwnd, IDC_WELCOME_TEXT,
-                    (L"This wizard installs Virtual Crew " + versionText() +
-                     L", the virtual cabin crew for MSFS 2024.\r\n\r\n"
-                     L"It installs the application for your user (no administrator rights), the toolbar panel and the EFB app "
-                     L"in the simulator's Community folder, and can start Virtual Crew together with the simulator.\r\n\r\n"
-                     L"Close the simulator and Virtual Crew before continuing.")
-                        .c_str());
+    w.dpi = w.preview ? w.dpi : GetDpiForWindow(w.hwnd);
+    w.brushBg = CreateSolidBrush(kBg);
+    w.brushPanel = CreateSolidBrush(kPanel);
+    w.imgBackground.loadResource(IDR_IMG_BACKGROUND);
+    w.imgBanner.loadResource(IDR_IMG_BANNER);
+    w.imgLogo.loadResource(IDR_IMG_LOGO);
+    w.imgJacinsoft.loadResource(IDR_IMG_JACINSOFT);
+    applyDarkTheme(w);
+    w.bodyText = welcomeText();
 
     w.installs = detectMsfs(platform::knownFolder(platform::KnownFolder::LocalAppData),
                             platform::knownFolder(platform::KnownFolder::RoamingAppData));
@@ -404,12 +972,13 @@ void initDialog(Wizard& w)
     SendMessageW(combo, CB_SETCURSEL, 0, 0);
 
     SetDlgItemTextW(w.hwnd, IDC_DIR_EDIT, (w.cl.dir ? fs::path(*w.cl.dir) : defaultInstallDir()).c_str());
-    CheckDlgButton(w.hwnd, IDC_CHK_SHORTCUT, w.cl.noShortcut ? BST_UNCHECKED : BST_CHECKED);
+    setChecked(w, IDC_CHK_SHORTCUT, !w.cl.noShortcut);
     updateSimulatorControls(w);
     if (w.cl.community) {
         SetDlgItemTextW(w.hwnd, IDC_COMM_EDIT, w.cl.community->c_str());
     }
-    SendDlgItemMessageW(w.hwnd, IDC_PROGRESS, PBM_SETRANGE32, 0, 100);
+
+    applyDpi(w, nullptr);
     showPage(w, PageWelcome);
 }
 
@@ -422,14 +991,77 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         w->hwnd = hwnd;
         SetWindowLongPtrW(hwnd, GWLP_USERDATA, lp);
         initDialog(*w);
+        if (!w->preview) {
+            SetFocus(GetDlgItem(hwnd, IDC_NEXT));
+        }
+        return FALSE; // focus set above
+    case WM_ERASEBKGND:
         return TRUE;
+    case WM_PAINT:
+        if (w) {
+            PAINTSTRUCT ps;
+            HDC dc = BeginPaint(hwnd, &ps);
+            RECT rc;
+            GetClientRect(hwnd, &rc);
+            HDC mem = CreateCompatibleDC(dc);
+            HBITMAP bmp = CreateCompatibleBitmap(dc, rc.right, rc.bottom);
+            HGDIOBJ old = SelectObject(mem, bmp);
+            paintAll(*w, mem);
+            BitBlt(dc, ps.rcPaint.left, ps.rcPaint.top, ps.rcPaint.right - ps.rcPaint.left, ps.rcPaint.bottom - ps.rcPaint.top, mem,
+                   ps.rcPaint.left, ps.rcPaint.top, SRCCOPY);
+            SelectObject(mem, old);
+            DeleteObject(bmp);
+            DeleteDC(mem);
+            EndPaint(hwnd, &ps);
+        }
+        return TRUE;
+    case WM_PRINTCLIENT:
+        if (w) {
+            paintAll(*w, reinterpret_cast<HDC>(wp));
+        }
+        return TRUE;
+    case WM_DRAWITEM:
+        if (w) {
+            const auto* di = reinterpret_cast<const DRAWITEMSTRUCT*>(lp);
+            if (di->CtlType == ODT_STATIC && di->CtlID == IDC_PROGRESS) {
+                drawProgress(*w, *di);
+                return TRUE;
+            }
+            if (di->CtlType == ODT_BUTTON) {
+                if (isCheckId(static_cast<int>(di->CtlID))) {
+                    drawCheckBox(*w, *di);
+                } else {
+                    drawPushButton(*w, *di);
+                }
+                return TRUE;
+            }
+        }
+        break;
+    case WM_CTLCOLORSTATIC:
+        if (w) {
+            HDC dc = reinterpret_cast<HDC>(wp);
+            const int id = GetDlgCtrlID(reinterpret_cast<HWND>(lp));
+            SetTextColor(dc, id == IDC_STEP_TEXT ? kText : (id == IDC_DETECT_NOTE ? kTextMuted : kTextDim));
+            SetBkColor(dc, kBg);
+            return reinterpret_cast<INT_PTR>(w->brushBg);
+        }
+        break;
+    case WM_CTLCOLOREDIT:
+    case WM_CTLCOLORLISTBOX:
+        if (w) {
+            HDC dc = reinterpret_cast<HDC>(wp);
+            SetTextColor(dc, kText);
+            SetBkColor(dc, kPanel);
+            return reinterpret_cast<INT_PTR>(w->brushPanel);
+        }
+        break;
     case WM_COMMAND:
         if (!w) {
             break;
         }
         switch (LOWORD(wp)) {
-        case IDC_NEXT:
-            onNext(*w);
+        case IDC_NEXT: // also Enter (IDOK)
+            onEnter(*w);
             return TRUE;
         case IDC_BACK:
             if (w->page == PageOptions) {
@@ -441,16 +1073,28 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
                 EndDialog(hwnd, 1);
             }
             return TRUE;
+        case IDC_CHK_EXEXML:
+        case IDC_CHK_SHORTCUT:
+        case IDC_CHK_LAUNCH:
+            if (HIWORD(wp) == BN_CLICKED) {
+                setChecked(*w, LOWORD(wp), !isChecked(*w, LOWORD(wp)));
+            }
+            return TRUE;
+        case IDC_DIR_EDIT:
+        case IDC_COMM_EDIT:
+            if (HIWORD(wp) == EN_SETFOCUS || HIWORD(wp) == EN_KILLFOCUS) {
+                InvalidateRect(hwnd, LOWORD(wp) == IDC_DIR_EDIT ? &w->dirBox : &w->commBox, FALSE);
+            }
+            return TRUE;
         case IDC_DIR_BROWSE: {
-            const std::wstring p = browseForFolder(hwnd, getText(hwnd, IDC_DIR_EDIT));
+            const std::wstring p = browseForFolder(hwnd, windowText(GetDlgItem(hwnd, IDC_DIR_EDIT)));
             if (!p.empty()) {
-                // keep the folder name Virtual Crew inside a generic folder? No: the chosen folder is used as is
                 SetDlgItemTextW(hwnd, IDC_DIR_EDIT, p.c_str());
             }
             return TRUE;
         }
         case IDC_COMM_BROWSE: {
-            const std::wstring p = browseForFolder(hwnd, getText(hwnd, IDC_COMM_EDIT));
+            const std::wstring p = browseForFolder(hwnd, windowText(GetDlgItem(hwnd, IDC_COMM_EDIT)));
             if (!p.empty()) {
                 SetDlgItemTextW(hwnd, IDC_COMM_EDIT, p.c_str());
             }
@@ -470,7 +1114,7 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     case WM_APP_PROGRESS: {
         std::unique_ptr<std::wstring> step(reinterpret_cast<std::wstring*>(lp));
         if (w && w->installing) {
-            SendDlgItemMessageW(hwnd, IDC_PROGRESS, PBM_SETPOS, wp, 0);
+            setProgress(*w, static_cast<int>(wp));
             SetDlgItemTextW(hwnd, IDC_STEP_TEXT, step->c_str());
         }
         return TRUE;
@@ -483,13 +1127,11 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         }
         return TRUE;
     case WM_DPICHANGED:
-        if (w) {
-            const UINT newDpi = HIWORD(wp);
+        if (w && !w->preview) {
             const RECT* r = reinterpret_cast<const RECT*>(lp);
-            rescaleChildren(*w, w->dpi, newDpi);
-            w->dpi = newDpi;
-            createFonts(*w);
-            SetWindowPos(hwnd, nullptr, r->left, r->top, r->right - r->left, r->bottom - r->top, SWP_NOZORDER | SWP_NOACTIVATE);
+            w->dpi = HIWORD(wp);
+            const POINT topLeft{r->left, r->top};
+            applyDpi(*w, &topLeft);
         }
         return TRUE;
     case WM_CLOSE:
@@ -499,13 +1141,29 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
         return TRUE;
     case WM_DESTROY:
         if (w) {
-            if (w->font) {
-                DeleteObject(w->font);
-                w->font = nullptr;
+            for (HFONT* f : {&w->font, &w->fontBold, &w->fontSmall, &w->fontSub, &w->fontHeader, &w->fontTitle}) {
+                HGDIOBJ o = *f;
+                deleteObject(o);
+                *f = nullptr;
             }
-            if (w->titleFont) {
-                DeleteObject(w->titleFont);
-                w->titleFont = nullptr;
+            for (HBITMAP* b : {&w->bmpBackground, &w->bmpBanner, &w->bmpLogoBig, &w->bmpLogoSmall, &w->bmpJacinsoft, &w->bmpFade}) {
+                HGDIOBJ o = *b;
+                deleteObject(o);
+                *b = nullptr;
+            }
+            HGDIOBJ o = w->brushBg;
+            deleteObject(o);
+            o = w->brushPanel;
+            deleteObject(o);
+            w->brushBg = w->brushPanel = nullptr;
+            // the icons stay owned by the window class cache until the process ends
+            if (w->iconBig) {
+                DestroyIcon(w->iconBig);
+                w->iconBig = nullptr;
+            }
+            if (w->iconSmall) {
+                DestroyIcon(w->iconSmall);
+                w->iconSmall = nullptr;
             }
         }
         break;
@@ -515,7 +1173,111 @@ INT_PTR CALLBACK dialogProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return FALSE;
 }
 
+// ---- /preview: renders the pages off-screen into PNG files ----
+
+void pumpMessages()
+{
+    MSG m;
+    for (int round = 0; round < 3; ++round) {
+        while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&m);
+            DispatchMessageW(&m);
+        }
+        Sleep(30);
+    }
+}
+
+// Renders the window with WM_PRINT (the window is off-screen, so DWM would hand back a stale surface) and keeps the
+// client area.
+bool captureWindow(HWND hwnd, const std::wstring& file, int width, int height)
+{
+    RECT wr;
+    RECT cr;
+    GetWindowRect(hwnd, &wr);
+    GetClientRect(hwnd, &cr);
+    cr.right = std::min<LONG>(cr.right, width);
+    cr.bottom = std::min<LONG>(cr.bottom, height);
+    POINT origin{0, 0};
+    ClientToScreen(hwnd, &origin);
+    void* bits = nullptr;
+    void* clientBits = nullptr;
+    HBITMAP full = createDib(wr.right - wr.left, wr.bottom - wr.top, &bits);
+    HBITMAP client = createDib(cr.right, cr.bottom, &clientBits);
+    if (!full || !client) {
+        return false;
+    }
+    HDC screen = GetDC(nullptr);
+    HDC memFull = CreateCompatibleDC(screen);
+    HDC memClient = CreateCompatibleDC(screen);
+    ReleaseDC(nullptr, screen);
+    HGDIOBJ oldFull = SelectObject(memFull, full);
+    HGDIOBJ oldClient = SelectObject(memClient, client);
+    SendMessageW(hwnd, WM_PRINT, reinterpret_cast<WPARAM>(memFull), PRF_CLIENT | PRF_NONCLIENT | PRF_ERASEBKGND | PRF_CHILDREN);
+    BitBlt(memClient, 0, 0, cr.right, cr.bottom, memFull, origin.x - wr.left, origin.y - wr.top, SRCCOPY);
+    SelectObject(memFull, oldFull);
+    SelectObject(memClient, oldClient);
+    DeleteDC(memFull);
+    DeleteDC(memClient);
+    const bool saved = savePng(client, file);
+    DeleteObject(full);
+    DeleteObject(client);
+    return saved;
+}
+
 } // namespace
+
+int runPreview(HINSTANCE instance, const CommandLine& cl)
+{
+    std::error_code ec;
+    const fs::path folder(*cl.preview);
+    fs::create_directories(folder, ec);
+    if (!fs::is_directory(folder, ec)) {
+        return 1;
+    }
+    int failures = 0;
+    for (const UINT dpi : {96u, 144u}) {
+        auto wizard = std::make_unique<Wizard>();
+        wizard->cl = cl;
+        wizard->preview = true;
+        wizard->dpi = dpi;
+        // modeless and off-screen: nothing is installed and the user never sees it
+        const HWND hwnd = CreateDialogParamW(instance, MAKEINTRESOURCEW(IDD_WIZARD), nullptr, dialogProc,
+                                             reinterpret_cast<LPARAM>(wizard.get()));
+        if (!hwnd) {
+            return 1;
+        }
+        SetWindowLongPtrW(hwnd, GWL_EXSTYLE, GetWindowLongPtrW(hwnd, GWL_EXSTYLE) | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE);
+        SetWindowPos(hwnd, nullptr, -20000, -20000, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
+        ShowWindow(hwnd, SW_SHOWNOACTIVATE);
+        const std::wstring suffix = L"-" + std::to_wstring(dpi * 100 / 96) + L".png";
+        auto shot = [&](const wchar_t* name) {
+            pumpMessages();
+            if (!captureWindow(hwnd, (folder / (std::wstring(name) + suffix)).wstring(), S(*wizard, kClientW), S(*wizard, kClientH))) {
+                ++failures;
+            }
+        };
+        Wizard& w = *wizard;
+        showPage(w, PageWelcome);
+        shot(L"1-welcome");
+        showPage(w, PageOptions);
+        shot(L"2-options");
+        showPage(w, PageProgress);
+        SetDlgItemTextW(hwnd, IDC_STEP_TEXT, L"Copying the Virtual Crew files");
+        setProgress(w, 40);
+        shot(L"3-progress");
+        OperationResult fake;
+        fake.ok = true;
+        fake.notes = {L"Added to exe.xml: Virtual Crew starts with the simulator.", L"Start menu shortcut created."};
+        w.options.installDir = defaultInstallDir();
+        setFinishText(w, fake);
+        setChecked(w, IDC_CHK_LAUNCH, true);
+        showPage(w, PageFinish);
+        shot(L"4-finish");
+        DestroyWindow(hwnd);
+    }
+    return failures == 0 ? 0 : 1;
+}
+
 
 Payload loadPayload(const CommandLine& cl)
 {

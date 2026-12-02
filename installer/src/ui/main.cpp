@@ -163,7 +163,9 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int)
         const CommandLine cl = parseCommandLine(commandLineArguments());
         const bool asUninstaller = cl.uninstall || iequals(platform::currentExePath().filename().wstring(), kUninstallExeName);
         int code = 0;
-        if (cl.silent) {
+        if (cl.preview) {
+            code = ui::runPreview(instance, cl);
+        } else if (cl.silent) {
             Log log(cl);
             code = asUninstaller ? runSilentUninstall(cl, log) : runSilentInstall(cl, log);
         } else if (asUninstaller) {

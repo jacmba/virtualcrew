@@ -17,6 +17,7 @@ struct CommandLine {
     std::optional<std::wstring> exeXml;    // /exexml=<exe.xml path>
     std::optional<std::wstring> payload;   // /payload=<zip>: use this zip instead of the embedded one (development)
     std::optional<std::wstring> log;       // /log=<file>
+    std::optional<std::wstring> preview;   // /preview=<folder>: render the wizard pages to PNG files and exit
     std::vector<std::wstring> unknown;
 };
 

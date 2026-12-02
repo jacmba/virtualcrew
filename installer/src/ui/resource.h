@@ -2,13 +2,16 @@
 
 #define IDD_WIZARD 101
 #define IDR_PAYLOAD 200
+#define IDR_IMG_BACKGROUND 201
+#define IDR_IMG_BANNER 202
+#define IDR_IMG_LOGO 203
+#define IDR_IMG_JACINSOFT 204
 
-#define IDC_TITLE 1001
-#define IDC_SEPARATOR 1002
+// application icon: the lowest icon id, so Explorer uses it for the exe
+#define IDI_APP 1
+
+#define IDC_NEXT 1 // = IDOK: Enter activates it
 #define IDC_BACK 1003
-#define IDC_NEXT 1004
-
-#define IDC_WELCOME_TEXT 1010
 
 #define IDC_SIM_LABEL 1020
 #define IDC_SIM_COMBO 1021
@@ -25,5 +28,4 @@
 #define IDC_STEP_TEXT 1040
 #define IDC_PROGRESS 1041
 
-#define IDC_FINISH_TEXT 1050
 #define IDC_CHK_LAUNCH 1051

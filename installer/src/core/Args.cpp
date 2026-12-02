@@ -45,6 +45,8 @@ CommandLine parseCommandLine(const std::vector<std::wstring>& args)
             cl.exeXml = value;
         } else if (is(L"payload") && hasValue && !value.empty()) {
             cl.payload = value;
+        } else if (is(L"preview") && hasValue && !value.empty()) {
+            cl.preview = value;
         } else if (is(L"log") && hasValue && !value.empty()) {
             cl.log = value;
         } else {
