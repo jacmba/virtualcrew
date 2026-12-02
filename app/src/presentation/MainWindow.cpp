@@ -100,7 +100,23 @@ void MainWindow::buildUi() {
     phase_ = makeLabel(QString(), "phase", central);
     phase_->setWordWrap(true);
     layout->addWidget(makeLabel(tr("PHASE"), "section", central));
-    layout->addWidget(phase_);
+    auto* phaseRow = new QHBoxLayout();
+    phaseRow->setSpacing(4);
+    phaseRow->addWidget(phase_, 1);
+    // Force the flight phase one step back or forward (e.g. after restarting the app in flight)
+    phasePrevious_ = new QPushButton(QStringLiteral("◀"), central);
+    phasePrevious_->setProperty("role", "phaseStep");
+    phasePrevious_->setToolTip(tr("Previous phase"));
+    phasePrevious_->setFixedSize(30, 22);
+    connect(phasePrevious_, &QPushButton::clicked, this, [this] { commands_.previousPhase(); });
+    phaseNext_ = new QPushButton(QStringLiteral("▶"), central);
+    phaseNext_->setProperty("role", "phaseStep");
+    phaseNext_->setToolTip(tr("Next phase"));
+    phaseNext_->setFixedSize(30, 22);
+    connect(phaseNext_, &QPushButton::clicked, this, [this] { commands_.nextPhase(); });
+    phaseRow->addWidget(phasePrevious_);
+    phaseRow->addWidget(phaseNext_);
+    layout->addLayout(phaseRow);
     layout->addWidget(buildPreflightCard());
 
     // Primary button: a label inside lets the text wrap on narrow windows
@@ -302,6 +318,9 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
     // Phase and buttons
     setText(phase_, QString::fromUtf8(domain::toString(status.phase).data(),
                                       static_cast<qsizetype>(domain::toString(status.phase).size())));
+    const bool inFlight = status.phase != domain::FlightPhase::Idle;
+    phasePrevious_->setEnabled(inFlight);
+    phaseNext_->setEnabled(inFlight);
     const auto& action = status.nextAction.empty() ? status.primaryHint : status.nextAction;
     const bool hasAction = !action.empty();
     setText(primaryText_, hasAction ? fromStd(action) : QStringLiteral("-"));

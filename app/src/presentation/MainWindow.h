@@ -70,6 +70,8 @@ private:
     QLabel* moduleText_ = nullptr;
     // Phase and crew buttons
     QLabel* phase_ = nullptr;
+    QPushButton* phasePrevious_ = nullptr;
+    QPushButton* phaseNext_ = nullptr;
     QPushButton* primary_ = nullptr;
     QLabel* primaryText_ = nullptr;
     QPushButton* secondary_ = nullptr;

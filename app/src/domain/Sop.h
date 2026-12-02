@@ -111,6 +111,31 @@ public:
                                       CrewControl& control) const = 0;
 
     /**
+     * The phases the user can step through with the previous / next phase buttons, in order. By default all the phases
+     * but Idle, in the order of the enumeration.
+     */
+    [[nodiscard]] virtual std::vector<FlightPhase> phaseSequence() const {
+        std::vector<FlightPhase> phases;
+        for (int phase = static_cast<int>(FlightPhase::Idle) + 1; phase <= static_cast<int>(FlightPhase::Securing);
+             ++phase) {
+            phases.push_back(static_cast<FlightPhase>(phase));
+        }
+        return phases;
+    }
+
+    /**
+     * The user forced the phase (called after onPhaseChanged): mark as done what belongs to the skipped phases
+     * (forward) or forget what must be done again (backward).
+     */
+    virtual void onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& context,
+                               CrewControl& control) const {
+        (void)from;
+        (void)to;
+        (void)context;
+        (void)control;
+    }
+
+    /**
      * Duration of the cockpit preparation, counted down from the start of the flight (simulation time, can be
      * accelerated). 0: no preflight countdown.
      */

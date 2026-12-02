@@ -19,6 +19,10 @@ public:
                                       const domain::SopContext& context,
                                       domain::CrewControl& control) const override;
 
+    [[nodiscard]] std::vector<domain::FlightPhase> phaseSequence() const override;
+    void onPhaseForced(domain::FlightPhase from, domain::FlightPhase to, const domain::SopContext& context,
+                       domain::CrewControl& control) const override;
+
     [[nodiscard]] domain::TimeMs preflightDurationMs() const override;
     [[nodiscard]] std::vector<domain::PreflightEvent> preflightSchedule() const override;
 

@@ -24,7 +24,13 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #win{position:relative;width:22px;height:22px;margin-left:6px;border:1px solid #2a3b4d;border-radius:4px;cursor:pointer;background:#1a232d;-webkit-flex:0 0 auto;flex:0 0 auto}
 #win:after{content:"";position:absolute;left:5px;right:5px;top:6px;bottom:5px;border:1px solid #8fa3b8;border-top-width:3px}
 #win:active{background:#26323f}
-#phase{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#4fc3f7;margin-bottom:6px}
+#phaserow{margin-bottom:6px}
+#phase{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#4fc3f7}
+.pbtn{position:relative;width:26px;height:20px;margin-left:4px;border:1px solid #e53935;border-radius:4px;background:#b71c1c;cursor:pointer;-webkit-flex:0 0 auto;flex:0 0 auto}
+.pbtn:active{background:#7f0000}
+.pbtn:after{content:"";position:absolute;top:4px;border-top:5px solid transparent;border-bottom:5px solid transparent}
+#pprev:after{left:7px;border-right:8px solid #fff}
+#pnext:after{left:10px;border-left:8px solid #fff}
 .btn{display:block;width:100%;box-sizing:border-box;border:1px solid #2a3b4d;border-radius:4px;color:#fff;cursor:pointer;text-align:center;font-family:inherit}
 #main.wide{-webkit-flex-direction:row;flex-direction:row}
 #side{display:-webkit-flex;display:flex;-webkit-flex-direction:column;flex-direction:column;-webkit-flex:1 1 auto;flex:1 1 auto;min-width:0;min-height:0}
@@ -77,7 +83,7 @@ constexpr const char* kBody = R"HTML(<body>
 <div id="buttons"><div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div><div id="secondary" class="btn">SECONDARY</div></div>
 <div id="side">
 <div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="win" title="Show the Virtual Crew window"></div><div id="min" class="hidden" title="Minimize"></div></div>
-<div id="phase">&nbsp;</div>
+<div id="phaserow" class="row"><div id="phase" class="grow">&nbsp;</div><div id="pprev" class="pbtn hidden" title="Previous phase"></div><div id="pnext" class="pbtn hidden" title="Next phase"></div></div>
 <div id="brief" class="btn hidden">Briefing</div>
 <div id="pre"><div class="row"><div class="lbl">PREFLIGHT</div><div class="time" id="pretime">00:00</div></div><div id="bar"><div id="barfill"></div></div><div id="accel" class="btn">Accelerate &times;30</div></div>
 <div id="info"><div class="lbl" id="infolbl">Checklist</div><div id="item">&nbsp;</div></div>
@@ -143,6 +149,9 @@ constexpr const char* kScript = R"HTML(<script>
     setText('conn', s.connection === 'connected' ? 'Sim connected' : (s.connection === 'connecting' ? 'Connecting...' : 'Sim disconnected'));
     setText('aircraft', s.module ? s.module : (s.aircraft ? s.aircraft + ' (unsupported)' : ''));
     setText('phase', s.phase || '');
+    var inFlight = !!s.phase && s.phase !== 'Idle';
+    show('pprev', inFlight);
+    show('pnext', inFlight);
     var available = (s.briefings && s.briefings.available) || '';
     show('brief', available !== '');
     el('brief').setAttribute('data-kind', available);
@@ -308,6 +317,8 @@ constexpr const char* kScript = R"HTML(<script>
   bind('secondary', '/api/secondary');
   bind('start', '/api/start-flight');
   bind('accel', '/api/accelerate');
+  bind('pprev', '/api/phase/previous');
+  bind('pnext', '/api/phase/next');
   bind('reset', '/api/reset');
   el('brief').onclick = function () { openBriefing(el('brief').getAttribute('data-kind')); };
   el('bperform').onclick = performBriefing;

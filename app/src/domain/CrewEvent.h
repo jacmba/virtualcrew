@@ -13,6 +13,7 @@ struct CrewEvent {
         FlightStarted,
         FlightReset,
         PhaseChanged,
+        PhaseForced,
         ChecklistStarted,
         ChecklistCompleted,
         ChecklistStopped,

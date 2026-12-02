@@ -40,6 +40,13 @@ public:
     std::optional<CrewOutput> performBriefing(BriefingKind kind, const BriefingValues& values, TimeMs now,
                                               const VariableReader& aircraft, Seat virtualSeat);
 
+    /**
+     * Forces the phase one step back (-1) or forward (+1) in the SOP phase sequence: cancels what the crew is doing and
+     * lets the SOP mark what is skipped as done (or forget what is done again). nullopt in Idle or at the ends of the
+     * sequence.
+     */
+    std::optional<CrewOutput> stepPhase(int direction, TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
+
     /** Ends the flight (back to Idle) */
     void reset(TimeMs now);
 
@@ -88,9 +95,12 @@ private:
     void forgetChecklist(const std::string& id) override;
     void forgetCheck(const std::string& id) override;
     void forgetFlow(const std::string& id) override;
+    void completeChecklist(const std::string& id) override;
+    void completeFlow(const std::string& id) override;
+    void completeCheck(const std::string& id) override;
 
     [[nodiscard]] SopContext context(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
-    void enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output);
+    void enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output, bool forced = false);
     void executePrimary(const PrimaryAction& action, const SopContext& context, CrewOutput& output);
     void startFlow(const std::string& id, TimeMs now);
     void updatePreflight(TimeMs now);

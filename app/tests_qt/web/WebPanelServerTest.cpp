@@ -59,6 +59,8 @@ public:
         briefed = std::move(values);
     }
     void togglePreflightAcceleration() override { ++accelerate; }
+    void previousPhase() override { ++previous; }
+    void nextPhase() override { ++next; }
     void resetFlight() override { ++reset; }
     void updateSettings(app::Settings) override {}
     void runTestAction(const std::string&) override {}
@@ -83,7 +85,7 @@ public:
     app::CrewStatusView view = sampleStatus();
     app::Settings settingsValue;
     app::AircraftRegistry registry;
-    int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0, show = 0;
+    int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0, previous = 0, next = 0, show = 0;
     std::optional<domain::BriefingKind> briefedKind;
     domain::BriefingValues briefed;
 };
@@ -193,6 +195,9 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(send(nam, QUrl(base + "/api/secondary"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/start-flight"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/accelerate"), true).status, 200);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/phase/previous"), true).status, 200);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/phase/next"), true).status, 200);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/phase/next"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/reset"), true).status, 200);
     EXPECT_EQ(send(nam, QUrl(base + "/api/show-window"), true).status, 200);
     EXPECT_EQ(crew.show, 1);
@@ -200,6 +205,8 @@ TEST(WebPanelServer, ServesPageStatusAndCommands) {
     EXPECT_EQ(crew.secondary, 1);
     EXPECT_EQ(crew.start, 1);
     EXPECT_EQ(crew.accelerate, 1);
+    EXPECT_EQ(crew.previous, 1);
+    EXPECT_EQ(crew.next, 2);
     EXPECT_EQ(crew.reset, 1);
 }
 

@@ -9,6 +9,9 @@
 
 #include "aircraft/b38m/B38mSop.h"
 #include "aircraft/b38m/B38mVariables.h"
+#include "aircraft/b38m/checklists/B38mChecklists.h"
+#include "aircraft/b38m/checks/FlightControlCheck.h"
+#include "aircraft/b38m/flows/B38mFlows.h"
 #include "domain/Crew.h"
 
 using namespace vc;
@@ -68,6 +71,16 @@ public:
         auto output = crew_.performBriefing(kind, values, now_, aircraft_, domain::Seat::FirstOfficer);
         ASSERT_TRUE(output.has_value());
         apply(std::move(*output));
+    }
+
+    /** Forces the phase one step back (-1) or forward (+1); false if refused */
+    bool step(int direction) {
+        auto output = crew_.stepPhase(direction, now_, aircraft_, domain::Seat::FirstOfficer);
+        if (!output) {
+            return false;
+        }
+        apply(std::move(*output));
+        return true;
     }
 
     [[nodiscard]] FlightPhase phase() const { return crew_.phase(); }
@@ -492,4 +505,98 @@ TEST(B38mFlight, RejectedTakeoffGoesBackToTheTaxi) {
     flight.set(var::GroundSpeed, 10);
     flight.run(500);
     EXPECT_EQ(flight.phase(), FlightPhase::Taxi);
+}
+
+TEST(B38mFlight, ForcedPhaseForwardSkipsWhatBelongsToThePhasesLeft) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    // the app was restarted with the engines running
+    flight.set(var::BeaconLight, 1);
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine1N2, 60);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+
+    ASSERT_TRUE(flight.step(1));
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+    ASSERT_TRUE(flight.step(1));
+    EXPECT_EQ(flight.phase(), FlightPhase::EngineStart);
+    flight.run(100);  // both engines are running: the SOP goes on by itself
+    EXPECT_EQ(flight.phase(), FlightPhase::AfterStart);
+    ASSERT_TRUE(flight.step(1));
+    EXPECT_EQ(flight.phase(), FlightPhase::Taxi);
+
+    EXPECT_TRUE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeStart));
+    EXPECT_TRUE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeTaxi));
+    EXPECT_TRUE(flight.crew().state().isCheckDone(b38m::FLIGHT_CONTROL_CHECK_ID));
+    EXPECT_TRUE(flight.crew().state().isFlowDone(b38m::flow::BeforeTaxi));
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+    flight.run(5000);
+    EXPECT_EQ(flight.phase(), FlightPhase::Taxi);
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+    EXPECT_FALSE(flight.crew().flowRunner().busy());
+}
+
+TEST(B38mFlight, ForcedPhaseBackwardOffersTheChecklistsAgain) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine1N2, 60);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+    for (int i = 0; i < 4; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+
+    ASSERT_TRUE(flight.step(-1));
+    EXPECT_EQ(flight.phase(), FlightPhase::AfterStart);
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeTaxi));
+    EXPECT_FALSE(flight.crew().state().isCheckDone(b38m::FLIGHT_CONTROL_CHECK_ID));
+    EXPECT_EQ(flight.nextAction(), "Flight control check");
+
+    ASSERT_TRUE(flight.step(-1));
+    ASSERT_TRUE(flight.step(-1));
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeStart));
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+}
+
+TEST(B38mFlight, ForcedPhaseStopsWhatTheCrewIsDoing) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    ASSERT_TRUE(flight.step(1));
+    ASSERT_EQ(flight.nextAction(), "BEFORE START checklist");
+    flight.press();
+    ASSERT_TRUE(flight.crew().checklistRunner().running());
+    ASSERT_TRUE(flight.step(1));
+    EXPECT_FALSE(flight.crew().checklistRunner().running());
+    EXPECT_FALSE(flight.crew().state().busy());
+}
+
+TEST(B38mFlight, ForcedPhaseDoesNothingInIdleAndAtTheEnds) {
+    Flight flight;
+    EXPECT_FALSE(flight.step(1));
+    EXPECT_FALSE(flight.step(-1));
+    EXPECT_EQ(flight.phase(), FlightPhase::Idle);
+
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    EXPECT_FALSE(flight.step(-1));  // Preflight is the first phase
+    EXPECT_EQ(flight.phase(), FlightPhase::Preflight);
+
+    int steps = 0;
+    while (flight.step(1)) {
+        ++steps;
+    }
+    EXPECT_EQ(steps, 16);
+    EXPECT_EQ(flight.phase(), FlightPhase::Securing);
+    EXPECT_FALSE(flight.step(1));
+
+    // everything before the securing is done
+    EXPECT_TRUE(flight.crew().doneChecklists().contains(b38m::checklist::Shutdown));
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::Secure));
 }

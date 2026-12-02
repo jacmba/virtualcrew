@@ -24,6 +24,9 @@ public:
     virtual void startFlight() = 0;
     virtual void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) = 0;
     virtual void resetFlight() = 0;
+    /** Forces the flight phase one step back or forward in the SOP (e.g. after restarting the app mid-flight) */
+    virtual void previousPhase() = 0;
+    virtual void nextPhase() = 0;
     /** Speeds up the preflight countdown, or back to the normal speed */
     virtual void togglePreflightAcceleration() = 0;
     virtual void updateSettings(Settings settings) = 0;

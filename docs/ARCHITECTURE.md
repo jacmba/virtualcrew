@@ -109,6 +109,16 @@ starts with the flight, runs in simulation time (it stops while paused) and can 
 The values of a briefing performed are read by the SOP as variables: `VC:BRIEFING:TAKEOFF:<key>` /
 `VC:BRIEFING:APPROACH:<key>` (numeric values, e.g. the takeoff flaps), and the checks done as `VC:CHECK_DONE:<id>`.
 
+### Forcing the phase
+
+`Crew::stepPhase(-1|+1)` moves the crew one phase back or forward in `Sop::phaseSequence()` (all phases but Idle by
+default; the 737 has no TakeoffBriefing/GoAround). It cancels the checklist, flow or check in progress, enters the phase
+like an automatic change (`onPhaseChanged`) and then calls `Sop::onPhaseForced`, where the SOP marks as done
+(`CrewControl::completeChecklist/completeFlow/completeCheck`) what belongs to the phases skipped, or forgets what
+belongs to the new phase and later ones. The automatic `nextPhase` rules keep running afterwards. Going back to the
+preflight restarts its countdown. Exposed by the commands `previousPhase()`/`nextPhase()` (queued, "Cannot change the
+phase now" when refused), `POST /api/phase/previous|next` and the two red buttons next to the phase label.
+
 ### The primary button
 
 `Sop::primaryAction(context)` returns what the next press does (respond to the checklist, request a checklist, start a
@@ -138,7 +148,7 @@ The phrases are listed in `voices/phrases.json` (single source of the texts) and
 **Driving side (CQRS)**
 
 * Commands (`CrewCommands`): `PressPrimary`, `PressSecondary`, `StartPreflight`, `CompleteBriefing`, `ResetFlight`,
-  `UpdateSettings`. A command only changes the state; it returns success or a refusal reason.
+  `UpdateSettings`, `PreviousPhase`/`NextPhase`. A command only changes the state; it returns success or a refusal reason.
 * Queries (`CrewQueries`): `status()` returns `CrewStatusView` (connection, aircraft, active module, phase, next primary
   action, checklist being read, last utterances, event log), `settings()`. The view is a projection updated after each
   tick; the UIs observe it (`StatusObserver`).

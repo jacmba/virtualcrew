@@ -71,6 +71,8 @@ void WebPanelServer::setupRoutes() {
     command("/api/secondary", [this] { commands_.pressSecondary(); });
     command("/api/start-flight", [this] { commands_.startFlight(); });
     command("/api/accelerate", [this] { commands_.togglePreflightAcceleration(); });
+    command("/api/phase/previous", [this] { commands_.previousPhase(); });
+    command("/api/phase/next", [this] { commands_.nextPhase(); });
     command("/api/reset", [this] { commands_.resetFlight(); });
     command("/api/show-window", [this] { commands_.showWindow(); });
 

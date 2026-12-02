@@ -47,6 +47,8 @@ public:
     void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) override;
     void resetFlight() override;
     void togglePreflightAcceleration() override;
+    void previousPhase() override;
+    void nextPhase() override;
     void showWindow() override;
     void updateSettings(Settings settings) override;
     void runTestAction(const std::string& id) override;
@@ -78,6 +80,7 @@ private:
     void handleRequest(SimulatorRequest request);
     void runCommands(domain::TimeMs now);
     void process(domain::CrewOutput output);
+    void stepPhase(int direction);
     void updateStatus(domain::TimeMs now);
     void log(domain::TimeMs now, LogEntry::Kind kind, std::string text);
     void notify();

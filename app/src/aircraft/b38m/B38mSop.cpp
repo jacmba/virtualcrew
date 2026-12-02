@@ -228,6 +228,83 @@ domain::CrewOutput B38mSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
     return {};
 }
 
+std::vector<FlightPhase> B38mSop::phaseSequence() const {
+    return {FlightPhase::Preflight,   FlightPhase::BeforeStart,  FlightPhase::EngineStart,
+            FlightPhase::AfterStart,  FlightPhase::Taxi,         FlightPhase::BeforeTakeoff,
+            FlightPhase::Takeoff,     FlightPhase::AfterTakeoff, FlightPhase::Climb,
+            FlightPhase::Cruise,      FlightPhase::DescentPreparation, FlightPhase::Descent,
+            FlightPhase::Approach,    FlightPhase::Landing,      FlightPhase::AfterLanding,
+            FlightPhase::Parking,     FlightPhase::Securing};
+}
+
+void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& context,
+                            domain::CrewControl& control) const {
+    (void)context;
+    const bool forward = to > from;
+
+    // What the crew does, by the phase it belongs to: done when the phase is before the new one (forward), forgotten
+    // when it is the new phase or a later one (backward)
+    enum class Kind { Checklist, Flow, Check };
+    struct Item {
+        FlightPhase phase;
+        Kind kind;
+        const std::string& id;
+    };
+    const Item items[] = {
+        {FlightPhase::Preflight, Kind::Flow, flow::PreliminaryPreflight},
+        {FlightPhase::Preflight, Kind::Flow, flow::ExteriorInspectionOut},
+        {FlightPhase::Preflight, Kind::Flow, flow::ExteriorInspectionBack},
+        {FlightPhase::Preflight, Kind::Flow, flow::OverheadPreflight},
+        {FlightPhase::Preflight, Kind::Flow, flow::ForwardPanelPreflight},
+        {FlightPhase::Preflight, Kind::Flow, flow::PedestalPreflight},
+        {FlightPhase::BeforeStart, Kind::Checklist, checklist::BeforeStart},
+        {FlightPhase::BeforeStart, Kind::Flow, flow::BeforeStart},
+        {FlightPhase::AfterStart, Kind::Check, FLIGHT_CONTROL_CHECK_ID},
+        {FlightPhase::AfterStart, Kind::Flow, flow::BeforeTaxi},
+        {FlightPhase::AfterStart, Kind::Checklist, checklist::BeforeTaxi},
+        {FlightPhase::Taxi, Kind::Checklist, checklist::BeforeTakeoff},
+        // the line-up is started from the taxi phase, entering the holding phase
+        {FlightPhase::Taxi, Kind::Flow, flow::LineUp},
+        {FlightPhase::AfterTakeoff, Kind::Flow, flow::AfterTakeoff},
+        {FlightPhase::AfterTakeoff, Kind::Checklist, checklist::AfterTakeoff},
+        {FlightPhase::Climb, Kind::Flow, flow::ClimbTenThousand},
+        {FlightPhase::DescentPreparation, Kind::Flow, flow::DescentPreparation},
+        {FlightPhase::Descent, Kind::Checklist, checklist::Descent},
+        {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
+        {FlightPhase::Approach, Kind::Checklist, checklist::Approach},
+        {FlightPhase::Approach, Kind::Checklist, checklist::Landing},
+        {FlightPhase::AfterLanding, Kind::Flow, flow::AfterLanding},
+        // offered on request of the pilot flying until the shutdown
+        {FlightPhase::Parking, Kind::Flow, flow::TaxiLightsOff},
+        {FlightPhase::Parking, Kind::Flow, flow::Shutdown},
+        {FlightPhase::Parking, Kind::Checklist, checklist::Shutdown},
+        {FlightPhase::Securing, Kind::Flow, flow::Secure},
+        {FlightPhase::Securing, Kind::Checklist, checklist::Secure},
+    };
+    for (const auto& item : items) {
+        if (forward && item.phase < to) {
+            switch (item.kind) {
+                case Kind::Checklist: control.completeChecklist(item.id); break;
+                case Kind::Flow: control.completeFlow(item.id); break;
+                case Kind::Check: control.completeCheck(item.id); break;
+            }
+        } else if (!forward && item.phase >= to) {
+            switch (item.kind) {
+                case Kind::Checklist: control.forgetChecklist(item.id); break;
+                case Kind::Flow: control.forgetFlow(item.id); break;
+                case Kind::Check: control.forgetCheck(item.id); break;
+            }
+        }
+    }
+
+    if (forward && to > FlightPhase::Takeoff) {
+        control.completeProcedure(TAKEOFF_PROCEDURE_ID);
+    } else if (!forward && to <= FlightPhase::Taxi) {
+        // as after a rejected takeoff
+        control.resetProcedure(TAKEOFF_PROCEDURE_ID);
+    }
+}
+
 domain::TimeMs B38mSop::preflightDurationMs() const {
     return PREFLIGHT_DURATION_MS;
 }

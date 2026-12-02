@@ -43,6 +43,10 @@ public:
     virtual void forgetChecklist(const std::string& id) = 0;
     virtual void forgetCheck(const std::string& id) = 0;
     virtual void forgetFlow(const std::string& id) = 0;
+    /** Marks the checklist, flow or check as done without performing it (a phase skipped by the user) */
+    virtual void completeChecklist(const std::string& id) = 0;
+    virtual void completeFlow(const std::string& id) = 0;
+    virtual void completeCheck(const std::string& id) = 0;
 };
 
 }  // namespace vc::domain

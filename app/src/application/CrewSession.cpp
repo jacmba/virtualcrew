@@ -16,6 +16,7 @@ std::string describe(const domain::CrewEvent& event) {
         case Type::FlightStarted: return "Flight started";
         case Type::FlightReset: return "Flight reset";
         case Type::PhaseChanged: return "Phase: " + event.text;
+        case Type::PhaseForced: return "Phase forced: " + event.text;
         case Type::ChecklistStarted: return "Checklist started: " + event.text;
         case Type::ChecklistCompleted: return "Checklist completed: " + event.text;
         case Type::ChecklistStopped: return "Checklist stopped: " + event.text;
@@ -180,6 +181,27 @@ void CrewSession::togglePreflightAcceleration() {
     pendingCommands_.emplace_back([this](TimeMs now) {
         if (crew_ && !crew_->togglePreflightAcceleration()) {
             log(now, LogEntry::Kind::Info, "The preflight cannot be accelerated now");
+        }
+    });
+}
+
+void CrewSession::previousPhase() {
+    stepPhase(-1);
+}
+
+void CrewSession::nextPhase() {
+    stepPhase(1);
+}
+
+void CrewSession::stepPhase(int direction) {
+    pendingCommands_.emplace_back([this, direction](TimeMs now) {
+        if (!crew_) {
+            return;
+        }
+        if (auto output = crew_->stepPhase(direction, now, reader_, settings_.virtualSeat())) {
+            process(std::move(*output));
+        } else {
+            log(now, LogEntry::Kind::Info, "Cannot change the phase now");
         }
     });
 }

@@ -203,6 +203,59 @@ std::optional<CrewOutput> Crew::performBriefing(BriefingKind kind, const Briefin
     return output;
 }
 
+std::optional<CrewOutput> Crew::stepPhase(int direction, TimeMs now, const VariableReader& simulator,
+                                          Seat virtualSeat) {
+    if (phase_ == FlightPhase::Idle || (direction != -1 && direction != 1)) {
+        return std::nullopt;
+    }
+    const auto sequence = sop_->phaseSequence();
+    std::optional<FlightPhase> target;
+    const auto it = std::find(sequence.begin(), sequence.end(), phase_);
+    if (it != sequence.end()) {
+        if (direction < 0 && it != sequence.begin()) {
+            target = *(it - 1);
+        } else if (direction > 0 && it + 1 != sequence.end()) {
+            target = *(it + 1);
+        }
+    } else {
+        // the phase is not in the sequence (e.g. go-around): the nearest one in the requested direction
+        for (const auto phase : sequence) {
+            const bool beyond = direction < 0 ? phase < phase_ : phase > phase_;
+            if (beyond && (!target || (direction < 0 ? phase > *target : phase < *target))) {
+                target = phase;
+            }
+        }
+    }
+    if (!target) {
+        return std::nullopt;
+    }
+
+    CrewOutput output;
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    const auto ctx = context(now, aircraft, virtualSeat);
+    const FlightPhase from = phase_;
+
+    // whatever the crew was doing belongs to the phase left
+    checklistRunner_ = ChecklistRunner();
+    flowRunner_.cancel();
+    for (auto& check : checks_) {
+        if (check->running()) {
+            check->reset();
+        }
+    }
+
+    enterPhase(*target, ctx, output, true);
+    if (*target == FlightPhase::Preflight) {
+        // back to the cockpit preparation: the countdown starts again (it would be over at once otherwise)
+        preflightRemainingMs_ = sop_->preflightDurationMs();
+        preflightAccelerated_ = false;
+        startedPreflightEvents_ = 0;
+    }
+    sop_->onPhaseForced(from, *target, ctx, *this);
+    trackFlows();
+    return output;
+}
+
 void Crew::reset(TimeMs now) {
     resetFlight();
     phase_ = FlightPhase::Idle;
@@ -305,11 +358,26 @@ void Crew::forgetFlow(const std::string& id) {
     doneFlows_.erase(id);
 }
 
+void Crew::completeChecklist(const std::string& id) {
+    doneChecklists_.insert(id);
+}
+
+void Crew::completeFlow(const std::string& id) {
+    startedFlows_.insert(id);
+    doneFlows_.insert(id);
+}
+
+void Crew::completeCheck(const std::string& id) {
+    if (auto* check = findCheck(id)) {
+        check->skip();
+    }
+}
+
 SopContext Crew::context(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const {
     return SopContext{now, aircraft, *this, virtualSeat};
 }
 
-void Crew::enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output) {
+void Crew::enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output, bool forced) {
     const FlightPhase previous = phase_;
     phase_ = phase;
     if (previous == FlightPhase::Preflight) {
@@ -318,7 +386,8 @@ void Crew::enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& 
         preflightAccelerated_ = false;
         startedPreflightEvents_ = preflightSchedule_.size();
     }
-    log(context.now, CrewEvent::Type::PhaseChanged, std::string(toString(phase)));
+    log(context.now, forced ? CrewEvent::Type::PhaseForced : CrewEvent::Type::PhaseChanged,
+        std::string(toString(phase)));
     if (phase == FlightPhase::Idle) {
         resetFlight();
     }
