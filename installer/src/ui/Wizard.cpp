@@ -454,8 +454,10 @@ void paintDecor(Wizard& w, HDC dc)
         fillRect(dc, scaledRect(w, kLeftPanelX, 164, 36, 3), kBlueLight);
         // body: the regular font, or the small one when the text does not fit
         const int top = 180;
-        const int bottom = w.page == PageFinish ? (w.manualInstalled ? 300 : 326) : 352;
-        const RECT area = scaledRect(w, kLeftPanelX, top, kLeftPanelW, bottom - top);
+        const int bottom = w.page == PageFinish ? (w.manualInstalled ? 310 : 326) : 352;
+        // the finish page has two check boxes below the text when the manual is installed: a wider text area
+        const int width = w.page == PageFinish && w.manualInstalled ? kLeftPanelW + 40 : kLeftPanelW;
+        const RECT area = scaledRect(w, kLeftPanelX, top, width, bottom - top);
         const UINT flags = DT_LEFT | DT_TOP | DT_WORDBREAK;
         auto heightOf = [&](HFONT f, const std::wstring& t) {
             if (t.empty()) {
@@ -676,8 +678,8 @@ void layout(Wizard& w)
     place(w, IDC_STEP_TEXT, kMargin, 150, 592, 20);
     place(w, IDC_PROGRESS, kMargin, 178, 592, 10);
 
-    place(w, IDC_CHK_LAUNCH, kLeftPanelX - 2, w.manualInstalled ? 304 : 330, kLeftPanelW, 22);
-    place(w, IDC_CHK_MANUAL, kLeftPanelX - 2, 330, kLeftPanelW + 40, 22);
+    place(w, IDC_CHK_LAUNCH, kLeftPanelX - 2, w.manualInstalled ? 312 : 330, kLeftPanelW, 22);
+    place(w, IDC_CHK_MANUAL, kLeftPanelX - 2, 336, kLeftPanelW + 40, 22);
     layoutButtons(w);
 }
 

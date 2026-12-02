@@ -4,11 +4,14 @@
 #include <QCommandLineParser>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QFile>
 #include <QStandardPaths>
+#include <QTemporaryDir>
 #include <QTimer>
 
 #include "ControlPanel.h"
 #include "FlightScenario.h"
+#include "ScreenshotMode.h"
 #include "SimulatedAircraft.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "application/AircraftRegistry.h"
@@ -34,9 +37,32 @@ QString settingsPath() {
     return folder + "/testbench-settings.json";
 }
 
+/** True when the command line has the option (looked at before QApplication exists, to choose the platform plugin) */
+bool hasOption(int argc, char* argv[], const char* name) {
+    for (int i = 1; i < argc; ++i) {
+        if (qstrcmp(argv[i], name) == 0) {
+            return true;
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 int main(int argc, char* argv[]) {
+    // --offscreen / --screenshots: no window on the desktop (used by docs/manual/capture_screenshots.py)
+    const bool screenshotMode = hasOption(argc, argv, "--screenshots");
+    const bool offscreen = screenshotMode || hasOption(argc, argv, "--offscreen");
+    if (offscreen && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
+        qputenv("QT_QPA_PLATFORM", "offscreen");
+    }
+    if (offscreen && !qEnvironmentVariableIsSet("QT_QPA_FONTDIR")) {
+        // the offscreen platform has no font database of its own: it reads the fonts of Windows
+        qputenv("QT_QPA_FONTDIR", qEnvironmentVariable("WINDIR", "C:/Windows").toLocal8Bit() + "/Fonts");
+    }
+    if (screenshotMode && !qEnvironmentVariableIsSet("QT_SCALE_FACTOR")) {
+        qputenv("QT_SCALE_FACTOR", "2");  // print quality
+    }
     QApplication application(argc, argv);
     QApplication::setOrganizationName("VirtualCrew");
     QApplication::setApplicationName("VirtualCrew");
@@ -46,6 +72,8 @@ int main(int argc, char* argv[]) {
     parser.setApplicationDescription("Virtual Crew testbench: simulated aircraft with a control panel");
     parser.addHelpOption();
     parser.addOption({"voices", "Folder of the voices (male/, female/).", "dir"});
+    parser.addOption({"offscreen", "No window: serves the web panel only, muted, with temporary settings."});
+    parser.addOption({"screenshots", "Writes the screenshots of the user manual into the folder and quits.", "dir"});
     parser.process(application);
     const QString voicesDir = parser.isSet("voices") ? parser.value("voices") : QStringLiteral(VC_VOICES_DIR);
 
@@ -53,7 +81,10 @@ int main(int argc, char* argv[]) {
     vc::testbench::SimulatedAircraft simulator;
     vc::testbench::FlightScenario scenario(simulator);
     vc::infra::QtVoicePlayer voices(voicesDir);
-    vc::infra::JsonSettingsRepository settings(settingsPath());
+    // the offscreen modes never touch the settings of the user
+    QTemporaryDir temporarySettings;
+    vc::infra::JsonSettingsRepository settings(offscreen ? temporarySettings.filePath("testbench-settings.json")
+                                                         : settingsPath());
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
@@ -63,8 +94,11 @@ int main(int argc, char* argv[]) {
 
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
 
+    if (offscreen && !screenshotMode) {
+        voices.setVolume(0.0);  // web panel mode: the crew is driven by requests and must not be heard
+    }
     vc::infra::WebPanelServer webPanel(session, session);
-    if (!webPanel.listen(WEB_PANEL_PORT)) {
+    if (!screenshotMode && !webPanel.listen(WEB_PANEL_PORT)) {
         qWarning("The web panel of the testbench could not listen on port %d", WEB_PANEL_PORT);
     }
 
@@ -86,8 +120,21 @@ int main(int argc, char* argv[]) {
         vc::testbench::ControlPanel panel(simulator, scenario);
         QObject::connect(&panel, &vc::testbench::ControlPanel::closeRequested, &window, &vc::ui::MainWindow::quit);
 
-        window.show();
-        panel.show();
+        if (screenshotMode) {
+            const QString folder = parser.value("screenshots");
+            QTimer::singleShot(0, [&] {
+                const QString error = vc::testbench::captureScreenshots(folder, session, voices, window,
+                                                                         voices.availableVoices());
+                QFile result(QDir(folder).filePath(QStringLiteral("result.txt")));
+                if (result.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                    result.write(error.isEmpty() ? QByteArray("ok") : error.toUtf8());
+                }
+                QApplication::exit(error.isEmpty() ? 0 : 1);
+            });
+        } else if (!offscreen) {
+            window.show();
+            panel.show();
+        }
         exitCode = QApplication::exec();
         ticker.stop();
         session.setWindowRequestObserver(nullptr);

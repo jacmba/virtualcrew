@@ -127,6 +127,12 @@ folder, and whether to <strong>start Virtual Crew with the simulator</strong> (a
 <span class="mono">virtualcrew-efb</span>).</li>
 <li>On the last page, start Virtual Crew or finish.</li>
 </ol>
+<figure id="fig-installer-welcome" class="fig-w105"><img src="images/screens/installer-welcome.png" alt="Welcome page of the installer"><figcaption>Figure #. The first page of the installer.</figcaption></figure>
+<div class="fig-row">
+<figure id="fig-installer-progress"><img src="images/screens/installer-progress.png" alt="Progress page of the installer"><figcaption>Figure #. The installation in progress.</figcaption></figure>
+<figure id="fig-installer-finish"><img src="images/screens/installer-finish.png" alt="Last page of the installer"><figcaption>Figure #. The last page: start the application and finish.</figcaption></figure>
+</div>
+
 <div class="note">
 <p>If you already have an installation, the installer replaces it in place: you do not need to uninstall first, and your settings are
 kept. If <span class="mono">virtualcrew.exe</span> is running from the install folder, the wizard asks you to quit it (tray icon, Quit) and to retry.</p>
@@ -214,6 +220,11 @@ If the connection to the simulator is lost, the application keeps running and co
 leaves the window open, <em>Cancel</em> discards the changes. Settings are saved in
 <span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span> and are kept when you update or uninstall the program.</p>
 
+<div class="fig-row">
+<figure id="fig-settings-top"><img src="images/screens/settings-top.png" alt="Settings window"><figcaption>Figure #. The settings window as it opens: the top of the list.</figcaption></figure>
+<figure id="fig-settings-bottom"><img src="images/screens/settings-bottom.png" alt="Settings window scrolled to the end"><figcaption>Figure #. The same window scrolled to the end: the cockpit tests, the version and license, and the OK, Cancel and Apply buttons.</figcaption></figure>
+</div>
+
 <h3>Crew</h3>
 <table>
 <thead><tr><th class="w25">Setting</th><th>Description</th></tr></thead>
@@ -235,6 +246,7 @@ Your own lines (the orders and responses you trigger with PRIMARY) are spoken wi
 </tbody>
 </table>
 
+<figure id="fig-settings-crew" class="fig-w100"><img src="images/screens/settings-crew.png" alt="Crew and Application groups of the settings"><figcaption>Figure #. The Crew and Application groups.</figcaption></figure>
 <h3 id="buttons">Buttons</h3>
 <p>The <em>Primary button</em> and the <em>Secondary button</em> each have a type and a value:</p>
 <table>
@@ -255,6 +267,7 @@ bound to a button in the MSFS controls or sent by other tools.</td></tr>
 binding in the simulator.</p>
 </div>
 
+<figure id="fig-settings-buttons" class="fig-w100"><img src="images/screens/settings-buttons.png" alt="Buttons group of the settings"><figcaption>Figure #. The Buttons group: here both buttons use the default simulator events.</figcaption></figure>
 <h3 id="ssr">Aircraft options: SSR policy</h3>
 <p>The settings window shows one group per supported aircraft. For the 737 MAX 8 there is one option, the <strong>SSR policy</strong>, which says when the FO
 manages the transponder, depending on the online network you fly on:</p>
@@ -266,6 +279,7 @@ manages the transponder, depending on the online network you fly on:</p>
 </tbody>
 </table>
 
+<figure id="fig-settings-aircraft" class="fig-w100"><img src="images/screens/settings-aircraft.png" alt="Aircraft options and cockpit tests"><figcaption>Figure #. The options of the aircraft (SSR policy) and the beginning of the list of cockpit tests.</figcaption></figure>
 <h3 id="cockpit-tests">Cockpit tests</h3>
 <p>At the end of the window there is a list of test actions with a <em>Run</em> button each (landing lights on, flaps 5, APU start, and so on). They are
 useful to check that the FO can really move a switch of your aircraft, for example when a control does not respond during a flight.
@@ -281,6 +295,11 @@ They need the 737 MAX 8 to be loaded.</p>
 toolbar panel and press <span class="btn">PRIMARY</span> with a joystick button.</p>
 
 <h2 id="main-window">The main window</h2>
+<div class="fig-row">
+<figure id="fig-main-preflight"><img src="images/screens/main-preflight.png" alt="Main window during the cockpit preparation"><figcaption>Figure #. The main window during the cockpit preparation: countdown, flow in progress.</figcaption></figure>
+<figure id="fig-main-checklist"><img src="images/screens/main-checklist.png" alt="Main window with a checklist"><figcaption>Figure #. The main window while a checklist waits for your answer: the primary button says what to do.</figcaption></figure>
+</div>
+
 <table>
 <thead><tr><th class="w25">Area</th><th>What it shows</th></tr></thead>
 <tbody>
@@ -306,20 +325,27 @@ messages for you (for example <em>Simulation paused</em>).</td></tr>
 
 <h2 id="web-panel">The web panel</h2>
 <p>The application serves a compact version of the interface at <span class="mono">http://localhost:47820</span>. It is the page shown in the toolbar panel and in the EFB, and you can also open
-it in a browser. It contains the connection state and aircraft, the phase (with the previous/next buttons while a flight is in progress), the preflight countdown, the
+it in a browser ({{fig:fig-web}}). It contains the connection state and aircraft, the phase (with the previous/next buttons while a flight is in progress), the preflight countdown, the
 <span class="btn">PRIMARY</span> and <span class="btn sec">SECONDARY</span> buttons, the current checklist item, the crew log and the <span class="btn sec">Start flight</span> and <span class="btn danger">Reset</span> buttons.</p>
 <p>A <strong>Briefing</strong> button appears in the right phase (takeoff briefing during the preparation, approach briefing from the cruise). It replaces the page by the briefing
 form, see <a href="#briefings">Briefings</a>. The buttons at the top right are a window icon (show the Virtual Crew window on the desktop) and, in the toolbar panel, a minimize button.</p>
+
+<div class="fig-row">
+<figure id="fig-web"><img src="images/screens/web-preflight.png" alt="Web panel during the preparation"><figcaption>Figure #. The web panel during the preparation; the green button opens the takeoff briefing.</figcaption></figure>
+<figure id="fig-web-checklist"><img src="images/screens/web-checklist.png" alt="Web panel with a checklist"><figcaption>Figure #. The web panel while a checklist waits for your answer.</figcaption></figure>
+</div>
 
 <h2 id="toolbar">The toolbar panel (MSFS)</h2>
 <p>With the package <span class="mono">virtualcrew-toolbar</span> in the Community folder, the toolbar of MSFS 2024 has a headset icon. Press it in flight to open the panel, which is the
 web panel inside the simulator. The minimize button of the page (<strong>&minus;</strong>) closes the panel; open it again from the toolbar. If the application is not running, the panel
 says <em>Virtual Crew is not running</em> and tries again every 3 seconds, so you can start the application later.</p>
 
+<figure id="fig-toolbar" class="fig-h95"><img src="images/screens/web-toolbar.png" alt="Web panel at the size of the toolbar panel"><figcaption>Figure #. The web panel at the size of the toolbar panel (inside the simulator, the panel window of MSFS frames it). The button at the top right minimizes it.</figcaption></figure>
 <h2 id="efb">The EFB app</h2>
 <p>With <span class="mono">virtualcrew-efb</span> in the Community folder, <em>Virtual Crew</em> is an application of the electronic flight bag, available in every aircraft. It
 shows the same web page. As in the panel, it says <em>Virtual Crew is not running</em> while the application does not answer.</p>
 
+<figure id="fig-efb" class="fig-w110"><img src="images/screens/web-efb.png" alt="Web panel at the size of the EFB"><figcaption>Figure #. The web panel at the size of the EFB: in a wide window the buttons go to the left. There is no minimize button.</figcaption></figure>
 <h2 id="keyboard-capture">Typing in the briefing forms</h2>
 <p>When a briefing field has the focus, Virtual Crew asks the simulator to stop sending the keys to its own bindings (the same method as the other panels use for text boxes), so that typing
 a number does not move the aircraft controls. Normal behaviour returns when you leave the field, close the form or press Cancel. See <a href="#troubleshooting">Troubleshooting</a> if some keys still
@@ -546,6 +572,11 @@ start another flight.</dd>
 In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</em> buttons.</li>
 </ul>
 
+<div class="fig-row">
+<figure id="fig-main-briefing"><img src="images/screens/main-briefing.png" alt="Takeoff briefing dialog"><figcaption>Figure #. The takeoff briefing in the main window, filled in.</figcaption></figure>
+<figure id="fig-web-briefing-approach"><img src="images/screens/web-briefing-approach.png" alt="Approach briefing in the web panel"><figcaption>Figure #. The approach briefing in the web panel.</figcaption></figure>
+</div>
+
 <h3>Takeoff briefing fields</h3>
 <table>
 <thead><tr><th class="w30">Field</th><th class="w25">Type</th><th>Use</th></tr></thead>
@@ -585,6 +616,7 @@ In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</
 <p>The crew normally follows the aircraft by itself. But if you start the application in the middle of a flight, or something unexpected happened, you can force the phase with the
 <span class="btn sec">&#9664;</span> (previous) and <span class="btn sec">&#9654;</span> (next) buttons next to the phase name. Moving forward marks as done the flows, checklists and checks that belong to the earlier phases; moving
 backward forgets those of the new phase and the following ones, so the FO will do them again. In the web panel these buttons appear while a flight is in progress.</p>
+<figure id="fig-phase" class="fig-w100"><img src="images/screens/main-phase.png" alt="Phase and phase buttons"><figcaption>Figure #. The phase name with the previous and next phase buttons.</figcaption></figure>
 <p>To start over, <span class="btn danger">Reset flight</span> sends the crew back to idle and forgets all the checklists, flows and briefings.</p>
 <div class="note">
 <p>The crew only advances while the simulation is running. When you pause the simulator or are in a menu, the log shows <em>Simulation paused</em>, the preflight countdown stops, and everything

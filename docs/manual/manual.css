@@ -354,7 +354,26 @@ td li { margin: 0; }
 
 /* Figures and mock-ups */
 figure { margin: 3mm 0 4mm; text-align: center; break-inside: avoid; }
-figcaption { font-size: 8.3pt; color: var(--muted); margin-top: 1.2mm; }
+figure img {
+  display: block;
+  margin: 0 auto;
+  max-width: 100%;
+  height: auto;
+  border: 0.25mm solid #c3cdd9;
+  border-radius: 1.2mm;
+  box-shadow: 0 0.5mm 1.6mm rgba(11, 31, 58, 0.18);
+}
+figcaption { font-size: 8.3pt; color: var(--muted); margin-top: 2mm; line-height: 1.35; }
+/* Sizes of the screenshots (the PNG files are at twice the size they have on screen) */
+figure.fig-w90 img { width: 90mm; }
+figure.fig-w100 img { width: 88mm; }
+figure.fig-w105 img { width: 105mm; }
+figure.fig-w110 img { width: 90mm; }
+figure.fig-h95 img { width: auto; max-height: 70mm; }
+/* Figures side by side: each one has its own caption and number */
+.fig-row { display: flex; gap: 6mm; justify-content: center; align-items: flex-start; margin: 3mm 0 4mm; break-inside: avoid; }
+.fig-row > figure { flex: 1 1 0; min-width: 0; margin: 0; }
+.fig-row > figure img { width: auto; max-width: 100%; max-height: 84mm; }
 
 .two-col { display: flex; gap: 6mm; }
 .two-col > * { flex: 1; min-width: 0; }

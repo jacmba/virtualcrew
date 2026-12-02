@@ -188,6 +188,38 @@ def add_heading_ids(document: str) -> str:
     return H2_RE.sub(repl, document)
 
 
+FIGURE_RE = re.compile(r'<figure\b(?P<attrs>[^>]*)>(?P<body>.*?)</figure>', re.DOTALL)
+
+
+def number_figures(document: str) -> str:
+    """Numbers the figures in order of appearance.
+
+    The caption of ``<figure id="fig-x">`` starts with ``Figure #.``: the # becomes the number. ``{{fig:x}}`` in the text
+    becomes a link "Figure N" to the figure with the id fig-x.
+    """
+    numbers: dict[str, int] = {}
+    counter = 0
+
+    def number(match: re.Match) -> str:
+        nonlocal counter
+        counter += 1
+        ident = ID_RE.search(match.group("attrs"))
+        if ident:
+            numbers[ident.group(1)] = counter
+        body = match.group("body").replace("Figure #", f"Figure {counter}", 1)
+        return f'<figure{match.group("attrs")}>{body}</figure>'
+
+    document = FIGURE_RE.sub(number, document)
+
+    def reference(match: re.Match) -> str:
+        ident = match.group(1)
+        if ident not in numbers:
+            raise BuildError(f"{{{{fig:{ident}}}}} refers to a figure that does not exist.")
+        return f'<a href="#{ident}">Figure {numbers[ident]}</a>'
+
+    return re.sub(r"\{\{fig:([A-Za-z0-9_-]+)\}\}", reference, document)
+
+
 def parse_chapters(document: str) -> list[dict]:
     chapters = []
     for block in CHAPTER_RE.findall(document):
@@ -285,7 +317,7 @@ def build(browser: str, version: str, output: Path, save_html: Path | None = Non
     source = (HERE / "manual.html").read_text(encoding="utf-8")
     if "<!--TOC-->" not in source:
         raise BuildError("manual.html has no <!--TOC--> placeholder.")
-    document = add_heading_ids(source.replace("{{VERSION}}", html.escape(version)))
+    document = add_heading_ids(number_figures(source.replace("{{VERSION}}", html.escape(version))))
     chapters = parse_chapters(document)
     if not chapters:
         raise BuildError('manual.html has no <section class="chapter">.')
