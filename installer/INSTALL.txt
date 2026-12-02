@@ -1,79 +1,79 @@
-VIRTUAL CREW PARA MSFS 2024 - INSTALACIÓN MANUAL
+VIRTUAL CREW FOR MSFS 2024 - MANUAL INSTALLATION
 =================================================
 
-Instalador (recomendado)
-------------------------
-  Ejecuta VirtualCrewSetup-<versión>.exe: instala la app para tu usuario (sin permisos de administrador),
-  copia el panel del toolbar y la app EFB a la carpeta Community, y puede arrancar Virtual Crew con el simulador
-  (exe.xml) y crear un acceso en el menú Inicio. Detecta MSFS 2024 (Microsoft Store o Steam). Si ya hay una
-  instalación, la sustituye en el mismo sitio (no hace falta desinstalar). Se desinstala desde
-  "Aplicaciones instaladas" de Windows; los ajustes en %LOCALAPPDATA%\VirtualCrew se conservan.
-  Modo silencioso: VirtualCrewSetup.exe /S (ver installer\README.md).
+Installer (recommended)
+-----------------------
+  Run VirtualCrewSetup-<version>.exe: it installs the app for your user (no administrator rights),
+  copies the toolbar panel and the EFB app to the Community folder, and can start Virtual Crew with the simulator
+  (exe.xml) and create a Start menu shortcut. It detects MSFS 2024 (Microsoft Store or Steam). If there is already an
+  installation, it replaces it in place (you do not need to uninstall first). Uninstall from
+  Windows "Installed apps"; settings in %LOCALAPPDATA%\VirtualCrew are kept.
+  Silent mode: VirtualCrewSetup.exe /S (see installer\README.md).
 
-  Lo que sigue es la instalación manual, como alternativa.
+  What follows is the manual installation, as an alternative.
 
-Contenido del zip
------------------
-  VirtualCrew\            la aplicación (virtualcrew.exe, DLL de Qt, SimConnect.dll y voces)
-  Community\              los paquetes del toolbar y de la app EFB ya compilados
-  exe.xml.example         ejemplo para arrancar la app junto con el simulador
-  INSTALL.txt             este archivo
+Contents of the zip
+-------------------
+  VirtualCrew\            the application (virtualcrew.exe, Qt DLLs, SimConnect.dll and voices)
+  Community\              the compiled toolbar and EFB packages
+  exe.xml.example         example to start the app with the simulator
+  INSTALL.txt             this file
 
-Requisitos
-----------
-  - Windows 10/11 de 64 bits y MSFS 2024.
-  - El runtime de Visual C++ ya va junto a virtualcrew.exe (no hace falta instalar nada más).
-
-
-1. Instalar la aplicación
--------------------------
-  1. Copia la carpeta VirtualCrew donde quieras, por ejemplo C:\VirtualCrew.
-     No la pongas en Archivos de programa (no hace falta y complica los permisos).
-  2. Ejecuta C:\VirtualCrew\virtualcrew.exe. Si el antivirus lo bloquea, añade la carpeta como excepción.
-  3. Con el simulador abierto debe indicar "Sim connected". El icono queda en la bandeja del sistema;
-     cerrar la ventana solo la oculta (Salir desde el menú del icono de la bandeja).
-
-  Ajustes (rueda dentada): asiento, voces, volumen, botones, política SSR (VATSIM/IVAO).
-  Se guardan en %LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json.
+Requirements
+------------
+  - 64-bit Windows 10/11 and MSFS 2024.
+  - The Visual C++ runtime is already next to virtualcrew.exe (nothing else to install).
 
 
-2. Instalar el panel del toolbar y la app EFB
----------------------------------------------
-  Copia las carpetas de Community\ (virtualcrew-toolbar y virtualcrew-efb) a tu carpeta Community de
-  MSFS 2024 y reinicia el simulador.
+1. Install the application
+--------------------------
+  1. Copy the VirtualCrew folder wherever you want, for example C:\VirtualCrew.
+     Do not put it in Program Files (it is not needed and makes permissions harder).
+  2. Run C:\VirtualCrew\virtualcrew.exe. If the antivirus blocks it, add the folder as an exception.
+  3. With the simulator open it should say "Sim connected". The icon stays in the system tray;
+     closing the window only hides it (Quit from the tray icon menu).
 
-  Dónde está la carpeta Community:
+  Settings (gear): seat, voices, volume, buttons, SSR policy (VATSIM/IVAO).
+  They are saved in %LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json.
+
+
+2. Install the toolbar panel and the EFB app
+--------------------------------------------
+  Copy the folders from Community\ (virtualcrew-toolbar and virtualcrew-efb) to your MSFS 2024 Community
+  folder and restart the simulator.
+
+  Where the Community folder is:
     - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community
     - Steam:           %APPDATA%\Microsoft Flight Simulator 2024\Packages\Community
-    (Si la cambiaste al instalar, mira la línea InstalledPackagesPath de UserCfg.opt, en la misma carpeta
-     LocalCache o "Microsoft Flight Simulator 2024".)
+    (If you changed it at install time, look at the InstalledPackagesPath line of UserCfg.opt, in the same
+     LocalCache or "Microsoft Flight Simulator 2024" folder.)
 
-  Uso: en vuelo, abre el toolbar y pulsa el icono de Virtual Crew. El panel muestra la vista web de la app
-  (http://localhost:47820). El botón "–" lo minimiza a un icono flotante que se puede arrastrar; un clic en el
-  icono lo vuelve a abrir. La misma vista funciona en cualquier navegador en http://localhost:47820.
+  Usage: in flight, open the toolbar and press the Virtual Crew icon. The panel shows the web view of the app
+  (http://localhost:47820). The "-" button minimises it to a floating icon you can drag; a click on the
+  icon opens it again. The same view works in any browser at http://localhost:47820.
 
 
-3. Arrancar la app con el simulador (opcional)
+3. Start the app with the simulator (optional)
 ----------------------------------------------
-  MSFS 2024 lanza los programas listados en exe.xml:
+  MSFS 2024 launches the programs listed in exe.xml:
     - Microsoft Store: %LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\exe.xml
     - Steam:           %APPDATA%\Microsoft Flight Simulator 2024\exe.xml
-  Si no existe, copia exe.xml.example con el nombre exe.xml. Si ya existe, añade solo el bloque
-  <Launch.Addon> del ejemplo dentro de <SimBase.Document>. Ajusta <Path> a donde copiaste virtualcrew.exe.
-  Con --minimized arranca directamente en la bandeja.
+  If it does not exist, copy exe.xml.example as exe.xml. If it already exists, add only the
+  <Launch.Addon> block from the example inside <SimBase.Document>. Set <Path> to where you copied virtualcrew.exe.
+  With --minimized it starts in the tray.
 
 
-4. Uso básico (Boeing 737 MAX 8 de Asobo)
------------------------------------------
-  - Carga el vuelo en cold & dark o en puerta. La app detecta el avión.
-  - "Start flight" inicia la preparación de cabina (cuenta atrás de 30 min, acelerable ×30).
-  - Botón PRIMARY: pedir checklist / responder / siguiente acción. SECONDARY: cancelar u omitir.
-  - Los briefings aparecen como un botón verde en la vista web en su fase (despegue en la preparación,
-    aproximación en crucero).
-  - Los botones PRIMARY/SECONDARY se pueden asignar a teclado, joystick o eventos en Ajustes.
+4. Basic use (Asobo Boeing 737 MAX 8)
+-------------------------------------
+  - Load the flight cold & dark or at the gate. The app detects the aircraft.
+  - "Start flight" starts the cockpit preparation (30 min countdown, can be accelerated x30).
+  - PRIMARY button: call for checklist / respond / next action. SECONDARY: cancel or skip.
+  - Briefings appear as a green button in the web view in their phase (takeoff in the preparation,
+    approach in cruise).
+  - PRIMARY/SECONDARY buttons can be bound to keyboard, joystick or events in Settings.
 
 
-Desinstalar
------------
-  Borra la carpeta de la app, la carpeta virtualcrew-toolbar de Community, el bloque de exe.xml y, si quieres,
-  la carpeta de ajustes en AppData.
+Uninstall
+---------
+  Delete the app folder, the virtualcrew-toolbar and virtualcrew-efb folders from Community, the exe.xml block
+  and, if you want, the settings folder in AppData.
