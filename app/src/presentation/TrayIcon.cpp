@@ -1,6 +1,7 @@
 #include "presentation/TrayIcon.h"
 
 #include <QAction>
+#include <QCursor>
 #include <QMenu>
 #include <QWidget>
 
@@ -16,10 +17,11 @@ TrayIcon::TrayIcon(QWidget& window, app::CrewQueries& queries, QObject* parent)
     menu_->addSeparator();
     connect(menu_->addAction(tr("Quit")), &QAction::triggered, this, &TrayIcon::quitRequested);
     connect(menu_, &QMenu::aboutToShow, this, [this] { updateMenu(); });
-    setContextMenu(menu_);
 
     connect(this, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
-        if (reason == QSystemTrayIcon::DoubleClick) {
+        if (reason == QSystemTrayIcon::Context) {
+            showMenu();
+        } else if (reason == QSystemTrayIcon::DoubleClick) {
             toggleWindow();
         }
     });
@@ -51,6 +53,11 @@ void TrayIcon::toggleWindow() {
         window_.raise();
         window_.activateWindow();
     }
+}
+
+void TrayIcon::showMenu() {
+    menu_->popup(QCursor::pos());
+    menu_->activateWindow();
 }
 
 void TrayIcon::updateMenu() {

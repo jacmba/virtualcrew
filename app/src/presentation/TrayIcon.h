@@ -25,6 +25,7 @@ signals:
 
 private:
     void toggleWindow();
+    void showMenu();
     void updateMenu();
 
     QWidget& window_;
