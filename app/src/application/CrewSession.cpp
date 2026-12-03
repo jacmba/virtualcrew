@@ -121,7 +121,9 @@ void CrewSession::tick() {
     }
     simulationRunning_ = running;
     if (crew_ && running) {
-        process(crew_->update(now, reader_, settings_.virtualSeat()));
+        // the crew does not start anything while somebody speaks or is about to
+        const bool speaking = speech_.speaking(now) || speech_.pending() > 0;
+        process(crew_->update(now, reader_, settings_.virtualSeat(), speaking));
     }
 
     speech_.update(now, settings_);
@@ -375,7 +377,8 @@ void CrewSession::updateStatus(TimeMs now) {
     status_.moduleName = module_ != nullptr ? module_->displayName() : "";
 
     for (const auto& phrase : speech_.takeStarted()) {
-        log(now, LogEntry::Kind::Speech, std::string(domain::toString(phrase.seat)) + ": " + phrase.phrase);
+        log(now, LogEntry::Kind::Speech,
+            std::string(domain::toString(phrase.seat)) + ": " + voices_.text(phrase.phrase).value_or(phrase.phrase));
     }
 
     if (!crew_) {

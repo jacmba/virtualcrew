@@ -71,6 +71,16 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 .field input,.field select{display:block;width:100%;box-sizing:border-box;background:#111922;border:1px solid #2a3b4d;border-radius:4px;color:#fff;font-size:16px;padding:6px 8px;font-family:inherit}
 .field input.txt{text-transform:uppercase}
 .field input:focus,.field select:focus{border-color:#42a5f5;outline:none}
+.dd{position:relative}
+.ddcur{display:block;width:100%;box-sizing:border-box;background:#111922;border:1px solid #2a3b4d;border-radius:4px;color:#fff;font-size:16px;padding:6px 24px 6px 8px;min-height:34px;cursor:pointer;position:relative;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ddcur:after{content:"";position:absolute;right:9px;top:14px;border:5px solid transparent;border-top-color:#8fa3b8}
+.dd.open .ddcur{border-color:#42a5f5}
+.ddlist{display:none;position:absolute;left:0;right:0;top:100%;margin-top:2px;z-index:50;max-height:180px;overflow-y:auto;background:#111922;border:1px solid #42a5f5;border-radius:4px}
+.dd.open .ddlist{display:block}
+.ddopt{padding:8px;font-size:16px;color:#fff;cursor:pointer;border-bottom:1px solid #1f2d3b}
+.ddopt:last-child{border-bottom:none}
+.ddopt.sel{background:#1e3a52}
+.ddopt:active{background:#2a5a82}
 #bnote{color:#8fa3b8;font-size:13px;padding:8px 0}
 #bperform{background:#2e7d32;border-color:#66bb6a;padding:12px 8px;font-size:16px;font-weight:bold;margin-top:6px}
 #bperform:active{background:#1b5e20}
@@ -263,6 +273,49 @@ constexpr const char* kScript = R"HTML(<script>
   }
   function stopKey(e) { e.stopPropagation(); }
 
+  // Custom dropdown (a native select does not open in the MSFS panel); the value is kept in data-value
+  var openDropdown = null;
+  function closeDropdown() {
+    if (openDropdown) { openDropdown.className = 'dd'; openDropdown = null; }
+  }
+  function makeDropdown(f) {
+    var dd = document.createElement('div');
+    dd.className = 'dd';
+    dd.setAttribute('data-value', f.value);
+    var cur = document.createElement('div');
+    cur.className = 'ddcur';
+    cur.textContent = f.value;
+    var list = document.createElement('div');
+    list.className = 'ddlist';
+    function pick(choice, opt) {
+      dd.setAttribute('data-value', choice);
+      cur.textContent = choice;
+      for (var k = 0; k < list.childNodes.length; k++) {
+        list.childNodes[k].className = list.childNodes[k] === opt ? 'ddopt sel' : 'ddopt';
+      }
+      closeDropdown();
+    }
+    for (var c = 0; f.choices && c < f.choices.length; c++) {
+      var opt = document.createElement('div');
+      opt.className = f.choices[c] === f.value ? 'ddopt sel' : 'ddopt';
+      opt.textContent = f.choices[c];
+      opt.onclick = (function (choice, o) {
+        return function (e) { if (e && e.stopPropagation) { e.stopPropagation(); } pick(choice, o); };
+      })(f.choices[c], opt);
+      list.appendChild(opt);
+    }
+    cur.onclick = function (e) {
+      if (e && e.stopPropagation) { e.stopPropagation(); }
+      var wasOpen = openDropdown === dd;
+      closeDropdown();
+      if (!wasOpen) { dd.className = 'dd open'; openDropdown = dd; }
+    };
+    dd.appendChild(cur);
+    dd.appendChild(list);
+    return dd;
+  }
+  document.addEventListener('click', closeDropdown, false);
+
   // Briefing mode: the form replaces the main view until it is performed or cancelled
   function openBriefing(kind) {
     if (!kind) { return; }
@@ -286,14 +339,7 @@ constexpr const char* kScript = R"HTML(<script>
         label.textContent = f.label;
         var input;
         if (f.type === 'choice') {
-          input = document.createElement('select');
-          for (var c = 0; f.choices && c < f.choices.length; c++) {
-            var option = document.createElement('option');
-            option.value = f.choices[c];
-            option.textContent = f.choices[c];
-            input.appendChild(option);
-          }
-          input.value = f.value;
+          input = makeDropdown(f);
         } else {
           input = document.createElement('input');
           input.type = 'text';
@@ -337,11 +383,14 @@ constexpr const char* kScript = R"HTML(<script>
   function performBriefing() {
     if (briefingKind === '') { return; }
     var values = {};
-    var tags = ['input', 'select'];
-    for (var t = 0; t < tags.length; t++) {
-      var inputs = el('bfields').getElementsByTagName(tags[t]);
-      for (var i = 0; i < inputs.length; i++) {
-        values[inputs[i].getAttribute('data-key')] = inputs[i].value;
+    var inputs = el('bfields').getElementsByTagName('input');
+    for (var i = 0; i < inputs.length; i++) {
+      values[inputs[i].getAttribute('data-key')] = inputs[i].value;
+    }
+    var dds = el('bfields').getElementsByTagName('div');
+    for (var d = 0; d < dds.length; d++) {
+      if (dds[d].className.indexOf('dd') === 0 && dds[d].getAttribute('data-key')) {
+        values[dds[d].getAttribute('data-key')] = dds[d].getAttribute('data-value');
       }
     }
     request('POST', '/api/briefing/' + briefingKind, JSON.stringify(values), function () { closeBriefing(); });

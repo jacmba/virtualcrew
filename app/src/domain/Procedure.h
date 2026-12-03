@@ -38,8 +38,8 @@ struct OrderStep {
     std::function<std::optional<PhraseId>(const VariableReader&)> confirmation;
     /** Answer of the pilot monitoring when the order is not possible yet, e.g. "check speed" */
     std::optional<PhraseId> unavailablePhrase;
-    /** Actions of the pilot monitoring, executed with the confirmation */
-    std::function<CockpitActions(const VariableReader&)> actions;
+    /** Gestures of the pilot monitoring, starting with the confirmation */
+    std::function<Gestures(const VariableReader&)> actions;
 };
 
 using ProcedureStep = std::variant<CalloutStep, OrderStep>;

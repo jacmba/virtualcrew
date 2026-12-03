@@ -18,6 +18,12 @@ public:
     [[nodiscard]] virtual std::optional<int> durationMs(const std::string& voice,
                                                         const domain::PhraseId& phrase) const = 0;
 
+    /** Written text of a phrase (for the log), nullopt if unknown */
+    [[nodiscard]] virtual std::optional<std::string> text(const domain::PhraseId& phrase) const {
+        (void)phrase;
+        return std::nullopt;
+    }
+
     virtual void stop() = 0;
 
     /** 0 to 1 */

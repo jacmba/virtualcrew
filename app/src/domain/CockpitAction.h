@@ -1,5 +1,6 @@
 #pragma once
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -24,6 +25,8 @@ struct CockpitAction {
     double value = 0.0;
     /** Second parameter of the key events which need it */
     double value2 = 0.0;
+    /** The primitive follows the previous one of the same gesture (set when the gesture is played, informative) */
+    bool continuesGesture = false;
 
     static CockpitAction setVariable(std::string name, double value) {
         return {Kind::SetVariable, std::move(name), value, 0.0};
@@ -39,5 +42,38 @@ struct CockpitAction {
 };
 
 using CockpitActions = std::vector<CockpitAction>;
+
+/**
+ * One movement of the hand on one control: a switch flipped, a selector turned, a guard opened, the switch moved and the
+ * guard closed. Its primitive actions follow each other with GESTURE_STEP_MS between them.
+ */
+struct Gesture {
+    CockpitActions primitives;
+    /** Pause between the end of the previous gesture and this one; a human pause (400 to 700 ms) if not defined */
+    std::optional<int> pauseBeforeMs;
+};
+
+/** The gestures of an item or an order, one after the other */
+using Gestures = std::vector<Gesture>;
+
+/** Time between the primitive actions of one gesture, in milliseconds */
+constexpr int GESTURE_STEP_MS = 250;
+
+/** The primitives as a single gesture */
+inline Gestures oneGesture(CockpitActions primitives) {
+    if (primitives.empty()) {
+        return {};
+    }
+    return {Gesture{std::move(primitives), std::nullopt}};
+}
+
+/** Every primitive of every gesture, in order, without any timing */
+inline CockpitActions flatten(const Gestures& gestures) {
+    CockpitActions actions;
+    for (const auto& gesture : gestures) {
+        actions.insert(actions.end(), gesture.primitives.begin(), gesture.primitives.end());
+    }
+    return actions;
+}
 
 }  // namespace vc::domain

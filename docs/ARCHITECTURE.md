@@ -84,11 +84,12 @@ Dependency rule: `domain` ← `application` ← (`aircraft/*`, `infrastructure`,
 | `CrewRole`, `Seat`, `CrewInput` | value | PF/PM, CAPT/FO, PRIMARY/SECONDARY |
 | `VariableReader` | interface | Reads a simulator variable by name (`A:`, `L:`, `B:` and module specific names). The aircraft state as perceived by the crew |
 | `CockpitAction` | value | A primitive action on the aircraft: set a variable, trigger a key event, trigger an input event |
-| `Utterance` | value | A phrase (`PhraseId`) said by a role, with the actions executed when it starts (e.g. the PM moves the gear lever when saying "gear up") |
+| `Gesture` / `ActionPlan` | value | A gesture is one movement of the hand on one control (a switch; or cover open, switch, cover close): its primitives are 250 ms apart. The gestures of an item or an order follow each other after a human pause (400 to 700 ms, deterministic, or explicit, e.g. gear, flaps 1.5 s later, speedbrake 1 s later). `ActionPlan` schedules them in time |
+| `Utterance` | value | A phrase (`PhraseId`) said by a role, with the gestures starting with it (e.g. the PM moves the gear lever when saying "gear up"); the speech queue plays the later gestures after their pause |
 | `CrewOutput` | value | Utterances and actions produced by an update or an input |
 | `Procedure` / `ProcedureRunner` | entity | Sequence of callouts (PM, when a condition is met) and orders (PF, with the primary button) – takeoff, approach, go-around |
-| `Flow` / `FlowRunner` | entity | Items performed by the PM at a human pace (each item takes time), e.g. after start flow |
-| `Checklist` / `ChecklistRunner` | entity | Challenge (PM) and response (by the responder of the item: PF, PM, both), verification and discrepancy handling |
+| `Flow` / `FlowRunner` | entity | Items performed by the PM at a human pace, e.g. after start flow. A flow starts 1.5 to 3 s after its trigger; an item performs its gestures at its start, then the rest of its duration (at least the time of its gestures) is the pause; nothing starts while somebody speaks (`Crew::update(..., speaking)`) |
+| `Checklist` / `ChecklistRunner` | entity | Challenge (PM) and response (by the responder of the item: PF, PM, both), verification and discrepancy handling. The crew marks the checklist done only when its last phrase has been said |
 | `InteractiveCheck` | interface | A check started by the PF and watched by the PM, e.g. flight control check |
 | `CalloutMonitor` | interface | Callouts made in the background, e.g. engine start, "one thousand to go", rollout |
 | `Sop` | interface (domain service) | The aircraft SOP: phase transitions, available primary action, flows and their triggers, checklists, procedures, monitors |
@@ -163,6 +164,24 @@ The phrases are listed in `voices/phrases.json` (single source of the texts) and
 | `ButtonInputPort` – `bind(primary, secondary)` and `takeRequests()` for the buttons of kind Keyboard and Joystick | Win32 global hotkeys + WinMM joystick polling | same |
 | `ControllerCapture` – `start/stop/takePressed()`: the controller button pressed by the user (settings UI) | WinMM | same |
 | `Clock` | steady clock | steady clock, accelerable |
+
+**Testbench timeline mode** (`app/testbench/TimelineMode.*`): `virtualcrew-testbench --timeline <file.md> [--night]
+[--ssr vatsim|ivao] [--last-flight]` flies a whole flight with the real 737 MAX crew on `SimulatedAircraft` +
+`FlightScenario`, offscreen and in simulated time: a manual `Clock` advanced by 100 ms steps (a flight of 45 minutes runs
+in about two seconds), a `VoicePort` decorator that returns the real durations and texts of the recordings without
+playing them, a temporary settings file. A scripted captain behaves like a human (answers the checklists 1.5 to 2.5 s
+after the challenge, presses PRIMARY when the status offers a request or an order, never twice the same order within
+10 s, does the briefings, the flight control check, the beacon, the engine start, the taxi light, the parking). The
+scenario steps are driven by the captain (`FlightScenario::setHold`, `parkWithEnginesRunning`, `shutDownEngines`).
+The output is a Markdown timeline: one table per phase (as the crew sees it) with `T+mm:ss.s | delta (s) | who | kind |
+detail` rows (cockpit actions as executed by `SimulatedAircraft`, speech with its text and duration, flow and checklist
+items, phases, orders, scenario changes), `⚡` on gestures less than 300 ms apart (same tick included; the
+primitives of a guard sequence are one gesture, the repeats of a held switch do not count), `🗣` on first officer actions while he
+speaks (not at the start of his phrase, where the actions of a phrase run), and a summary per phase (duration, actions,
+bursts) with the total duration. The exit code is 0 when the flight reached its end (Idle after the shutdown, or after
+the secure checklist with `--last-flight`), 1 when it got stuck (3 simulated hours, or 25 minutes without anything
+happening): the timeline written so far and the crew status are in the file. Reading tips: a flow item row is written
+when the item starts, its actions run when its duration is over (at the start of the next item).
 
 **Aircraft registry**: `AircraftModule` (factory: `matches(identity)`, `variables()`, `createSop()`, `controls()`),
 registered at start-up in the composition root. On connection, `CrewSession` detects the aircraft (`ATC MODEL`,

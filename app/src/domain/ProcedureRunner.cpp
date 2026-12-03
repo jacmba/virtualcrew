@@ -31,6 +31,8 @@ CrewOutput ProcedureRunner::update(const VariableReader& aircraft) {
         return output;
     }
 
+    forgetStaleWaitingOrder(aircraft);
+
     while (state_ == ProcedureState::Running) {
         const auto& step = procedure_.steps[stepIndex_];
         if (const auto* callout = std::get_if<CalloutStep>(&step)) {
@@ -71,9 +73,11 @@ CrewOutput ProcedureRunner::input(CrewInput input, const VariableReader& aircraf
             stepIndex_ = *index;
             executeOrder(order, aircraft, output);
             advance();
-        } else if (order.unavailablePhrase) {
+        } else if (order.unavailablePhrase && waitingOrder_ != order.id) {
+            // answered once: the pilot flying gives the order again when it becomes possible
             output.say(Utterance::pf(order.order));
             output.say(Utterance::pm(*order.unavailablePhrase));
+            waitingOrder_ = order.id;
         }
         return output;
     }
@@ -81,7 +85,7 @@ CrewOutput ProcedureRunner::input(CrewInput input, const VariableReader& aircraf
     if (procedure_.abort && procedure_.abort->available && procedure_.abort->available(aircraft, stepIndex_)) {
         auto utterance = Utterance::pf(procedure_.abort->order);
         if (procedure_.abort->actions) {
-            utterance.actions = procedure_.abort->actions(aircraft);
+            utterance.actions = oneGesture(procedure_.abort->actions(aircraft));
         }
         output.say(std::move(utterance));
         state_ = ProcedureState::Aborted;
@@ -112,6 +116,7 @@ std::optional<std::string> ProcedureRunner::currentStepId() const {
 
 void ProcedureRunner::reset() {
     stepIndex_ = 0;
+    waitingOrder_.reset();
     state_ = procedure_.steps.empty() ? ProcedureState::Completed : ProcedureState::Running;
 }
 
@@ -124,19 +129,31 @@ std::optional<std::size_t> ProcedureRunner::nextOrderIndex() const {
     return std::nullopt;
 }
 
+void ProcedureRunner::forgetStaleWaitingOrder(const VariableReader& aircraft) {
+    if (!waitingOrder_) {
+        return;
+    }
+    const auto index = nextOrderIndex();
+    const auto* order = index ? &std::get<OrderStep>(procedure_.steps[*index]) : nullptr;
+    if (order == nullptr || order->id != *waitingOrder_ || holds(order->done, aircraft)) {
+        waitingOrder_.reset();  // the order changed or was done manually
+    }
+}
+
 void ProcedureRunner::executeOrder(const OrderStep& order, const VariableReader& aircraft, CrewOutput& output) const {
     output.say(Utterance::pf(order.order));
-    CockpitActions actions = order.actions ? order.actions(aircraft) : CockpitActions{};
+    Gestures actions = order.actions ? order.actions(aircraft) : Gestures{};
     const auto confirmation = order.confirmation ? order.confirmation(aircraft) : std::nullopt;
     if (confirmation) {
         // the pilot monitoring acts while confirming
         output.say(Utterance::pm(*confirmation).withActions(std::move(actions)));
     } else {
-        output.act(std::move(actions));
+        output.act(flatten(actions));
     }
 }
 
 void ProcedureRunner::advance() {
+    waitingOrder_.reset();
     ++stepIndex_;
     if (stepIndex_ >= procedure_.steps.size()) {
         state_ = ProcedureState::Completed;

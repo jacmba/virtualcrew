@@ -15,11 +15,16 @@ void SpeechQueue::enqueue(domain::Utterances utterances) {
 
 void SpeechQueue::clear() {
     queue_.clear();
+    plan_.clear();
     voices_.stop();
     busyUntil_ = 0;
 }
 
 void SpeechQueue::update(domain::TimeMs now, const Settings& settings) {
+    // the later gestures of a phrase, while the crew member goes on speaking or not
+    if (auto due = plan_.takeDue(now); !due.empty() && executeActions_) {
+        executeActions_(due);
+    }
     if (now < busyUntil_ || queue_.empty()) {
         return;
     }
@@ -27,8 +32,11 @@ void SpeechQueue::update(domain::TimeMs now, const Settings& settings) {
     domain::Utterance utterance = std::move(queue_.front());
     queue_.pop_front();
 
-    if (!utterance.actions.empty() && executeActions_) {
-        executeActions_(utterance.actions);
+    if (!utterance.actions.empty()) {
+        plan_.add(domain::ActionPlan::of(utterance.actions, now, domain::seedOf(utterance.phrase)));
+        if (auto due = plan_.takeDue(now); !due.empty() && executeActions_) {
+            executeActions_(due);
+        }
     }
 
     const domain::Seat seat =

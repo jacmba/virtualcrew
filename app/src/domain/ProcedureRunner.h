@@ -12,7 +12,8 @@ enum class ProcedureState { Running, Completed, Aborted };
 
 /**
  * Executes a procedure: the callouts are made by the pilot monitoring when their condition is met, the orders are given
- * by the pilot flying with the primary button. Orders done manually are skipped.
+ * by the pilot flying with the primary button. Orders done manually are skipped. An order given too early is answered
+ * once ("check speed"), whatever the number of presses: the pilot flying gives it again when it becomes possible.
  */
 class ProcedureRunner {
 public:
@@ -40,12 +41,15 @@ public:
 
 private:
     [[nodiscard]] std::optional<std::size_t> nextOrderIndex() const;
+    void forgetStaleWaitingOrder(const VariableReader& aircraft);
     void executeOrder(const OrderStep& order, const VariableReader& aircraft, CrewOutput& output) const;
     void advance();
 
     Procedure procedure_;
     std::size_t stepIndex_ = 0;
     ProcedureState state_ = ProcedureState::Running;
+    /** The order the pilot flying gave too early (answered "check speed"), not answered again */
+    std::optional<std::string> waitingOrder_;
 };
 
 }  // namespace vc::domain

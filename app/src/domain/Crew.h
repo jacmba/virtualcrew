@@ -27,8 +27,12 @@ class Crew final : private CrewState, private CrewControl {
 public:
     explicit Crew(std::unique_ptr<Sop> sop);
 
-    /** Advances the crew: procedures, phases, flows, checks, checklists, callouts */
-    CrewOutput update(TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
+    /**
+     * Advances the crew: procedures, phases, flows, checks, checklists, callouts. `speaking`: somebody speaks or is about
+     * to (the speech of the previous outputs has not been played yet): the flows wait, and a checklist is complete only
+     * when its last phrase has been said.
+     */
+    CrewOutput update(TimeMs now, const VariableReader& aircraft, Seat virtualSeat, bool speaking = false);
 
     /** A button press of the pilot flying */
     CrewOutput handle(CrewInput input, TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
@@ -80,7 +84,9 @@ private:
     // CrewState
     [[nodiscard]] bool isPreflightComplete() const override;
     [[nodiscard]] bool isChecklistDone(const std::string& id) const override;
-    [[nodiscard]] bool isChecklistRunning() const override { return checklistRunner_.running(); }
+    [[nodiscard]] bool isChecklistRunning() const override {
+        return checklistRunner_.running() || completingChecklist_.has_value();
+    }
     [[nodiscard]] bool isFlowDone(const std::string& id) const override;
     [[nodiscard]] bool isFlowStarted(const std::string& id) const override;
     [[nodiscard]] bool isCheckDone(const std::string& id) const override;
@@ -104,6 +110,9 @@ private:
     void executePrimary(const PrimaryAction& action, const SopContext& context, CrewOutput& output);
     void startFlow(const std::string& id, TimeMs now);
     void updatePreflight(TimeMs now);
+    /** Takes the checklist the runner has finished: it is complete when its last phrase has been said */
+    void collectCompletedChecklist();
+    void commitCompletedChecklist(TimeMs now);
     void trackFlows();
     void resetFlight();
     void log(TimeMs time, CrewEvent::Type type, std::string text);
@@ -126,6 +135,8 @@ private:
     std::size_t startedPreflightEvents_ = 0;
     std::optional<TimeMs> lastUpdate_;
     ChecklistRunner checklistRunner_;
+    /** Checklist whose last phrases are being said: marked done when the speech is over */
+    std::optional<std::string> completingChecklist_;
     FlowRunner flowRunner_;
     std::set<std::string> doneChecklists_;
     /** Flows started in this flight */

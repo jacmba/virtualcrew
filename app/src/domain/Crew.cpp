@@ -78,10 +78,15 @@ Crew::Crew(std::unique_ptr<Sop> sop) : sop_(std::move(sop)) {
     resetFlight();
 }
 
-CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
+CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtualSeat, bool speaking) {
     CrewOutput output;
     const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     const auto ctx = context(now, aircraft, virtualSeat);
+
+    // the checklist finished earlier is complete once its last phrase has been said
+    if (!speaking) {
+        commitCompletedChecklist(now);
+    }
 
     // the procedures make their callouts in the phases they belong to
     for (auto& runner : procedures_) {
@@ -107,7 +112,7 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtua
             }
         }
     }
-    output.append(flowRunner_.update(now, aircraft));
+    output.append(flowRunner_.update(now, aircraft, speaking));
     trackFlows();
 
     for (auto& check : checks_) {
@@ -117,10 +122,7 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtua
     }
 
     output.append(checklistRunner_.update(aircraft));
-    if (const auto completed = checklistRunner_.takeCompleted()) {
-        doneChecklists_.insert(*completed);
-        log(now, CrewEvent::Type::ChecklistCompleted, *completed);
-    }
+    collectCompletedChecklist();
 
     for (auto& monitor : monitors_) {
         output.append(monitor->update(ctx));
@@ -139,11 +141,12 @@ CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& simul
             log(now, CrewEvent::Type::ChecklistStopped, checklistRunner_.currentChecklistId().value_or(""));
         }
         output.append(checklistRunner_.input(input, aircraft));
-        if (const auto completed = checklistRunner_.takeCompleted()) {
-            doneChecklists_.insert(*completed);
-            log(now, CrewEvent::Type::ChecklistCompleted, *completed);
-        }
+        collectCompletedChecklist();
         return output;
+    }
+
+    if (completingChecklist_) {
+        return output;  // the pilot monitoring is still announcing the end of the checklist
     }
 
     for (auto& check : checks_) {
@@ -237,6 +240,7 @@ std::optional<CrewOutput> Crew::stepPhase(int direction, TimeMs now, const Varia
 
     // whatever the crew was doing belongs to the phase left
     checklistRunner_ = ChecklistRunner();
+    completingChecklist_.reset();
     flowRunner_.cancel();
     for (auto& check : checks_) {
         if (check->running()) {
@@ -264,7 +268,7 @@ void Crew::reset(TimeMs now) {
 
 PrimaryAction Crew::nextPrimaryAction(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
     const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
-    if (checklistRunner_.running() || isCheckRunning()) {
+    if (checklistRunner_.running() || completingChecklist_ || isCheckRunning()) {
         return PrimaryAction::none();
     }
     return sop_->primaryAction(context(now, aircraft, virtualSeat));
@@ -328,7 +332,7 @@ const ProcedureRunner* Crew::procedure(const std::string& id) const {
 }
 
 bool Crew::busy() const {
-    return checklistRunner_.running() || flowRunner_.busy() || isCheckRunning();
+    return checklistRunner_.running() || completingChecklist_ || flowRunner_.busy() || isCheckRunning();
 }
 
 void Crew::resetProcedure(const std::string& id) {
@@ -405,10 +409,7 @@ void Crew::executePrimary(const PrimaryAction& action, const SopContext& context
             }
             log(context.now, CrewEvent::Type::ChecklistStarted, checklist->id);
             output.append(checklistRunner_.start(*checklist, context.virtualSeat, context.aircraft));
-            if (const auto completed = checklistRunner_.takeCompleted()) {
-                doneChecklists_.insert(*completed);
-                log(context.now, CrewEvent::Type::ChecklistCompleted, *completed);
-            }
+            collectCompletedChecklist();
             break;
         }
 
@@ -428,8 +429,12 @@ void Crew::executePrimary(const PrimaryAction& action, const SopContext& context
 
         case PrimaryAction::Kind::Order:
             if (auto* runner = findProcedure(action.target)) {
-                log(context.now, CrewEvent::Type::Order, action.label);
-                output.append(runner->input(CrewInput::Primary, context.aircraft));
+                // a repeated order which is not possible yet is not answered nor logged again
+                auto answer = runner->input(CrewInput::Primary, context.aircraft);
+                if (!answer.empty()) {
+                    log(context.now, CrewEvent::Type::Order, action.label);
+                    output.append(std::move(answer));
+                }
             }
             break;
     }
@@ -474,6 +479,20 @@ void Crew::updatePreflight(TimeMs now) {
     }
 }
 
+void Crew::collectCompletedChecklist() {
+    if (const auto completed = checklistRunner_.takeCompleted()) {
+        completingChecklist_ = *completed;
+    }
+}
+
+void Crew::commitCompletedChecklist(TimeMs now) {
+    if (completingChecklist_) {
+        doneChecklists_.insert(*completingChecklist_);
+        log(now, CrewEvent::Type::ChecklistCompleted, *completingChecklist_);
+        completingChecklist_.reset();
+    }
+}
+
 void Crew::trackFlows() {
     for (const auto& id : startedFlows_) {
         if (!flowRunner_.isPendingOrRunning(id)) {
@@ -484,6 +503,7 @@ void Crew::trackFlows() {
 
 void Crew::resetFlight() {
     checklistRunner_ = ChecklistRunner();
+    completingChecklist_.reset();
     flowRunner_.cancel();
     doneChecklists_.clear();
     startedFlows_.clear();

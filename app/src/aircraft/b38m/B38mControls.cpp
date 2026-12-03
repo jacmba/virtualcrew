@@ -12,6 +12,9 @@ namespace vc::b38m {
 
 using domain::CockpitAction;
 using domain::CockpitActions;
+using domain::Gesture;
+using domain::Gestures;
+using domain::oneGesture;
 using domain::VariableReader;
 
 namespace {
@@ -42,17 +45,21 @@ int flaps::degreesOf(int index) {
 
 namespace controls {
 
-CockpitActions gearUp() {
-    return {CockpitAction::keyEvent("GEAR_UP")};
+CockpitAction gearAction(bool up) {
+    return CockpitAction::keyEvent(up ? "GEAR_UP" : "GEAR_DOWN");
 }
 
-CockpitActions gearDown() {
-    return {CockpitAction::keyEvent("GEAR_DOWN")};
+Gestures gearUp() {
+    return oneGesture({gearAction(true)});
 }
 
-CockpitActions flaps(int index) {
+Gestures gearDown() {
+    return oneGesture({gearAction(false)});
+}
+
+Gestures flaps(int index) {
     const int clamped = std::clamp(index, 0, static_cast<int>(flaps::Forty));
-    return {CockpitAction::keyEvent("FLAPS_SET", std::round(FLAPS_SET_MAX * clamped / flaps::Forty))};
+    return oneGesture({CockpitAction::keyEvent("FLAPS_SET", std::round(FLAPS_SET_MAX * clamped / flaps::Forty))});
 }
 
 namespace {
@@ -66,146 +73,158 @@ CockpitAction set(std::string_view variable, double value) {
     return CockpitAction::inputEvent(eventName(variable), value);
 }
 
+/** A gesture per switch */
+Gestures separately(const CockpitActions& actions) {
+    Gestures gestures;
+    for (const auto& action : actions) {
+        gestures.push_back(Gesture{{action}, std::nullopt});
+    }
+    return gestures;
+}
+
+void append(Gestures& gestures, Gestures more) {
+    gestures.insert(gestures.end(), std::make_move_iterator(more.begin()), std::make_move_iterator(more.end()));
+}
+
 }  // namespace
 
-CockpitActions switches(std::initializer_list<std::string_view> variables, bool on) {
+Gestures switches(std::initializer_list<std::string_view> variables, bool on) {
     CockpitActions actions;
     for (const auto variable : variables) {
         actions.push_back(set(variable, on ? 0.0 : 1.0));  // inverted: 0 ON, 1 OFF
     }
-    return actions;
+    return separately(actions);
 }
 
-CockpitActions selector(std::string_view variable, int position) {
-    return {set(variable, position)};
+Gestures selector(std::string_view variable, int position) {
+    return oneGesture({set(variable, position)});
 }
 
-CockpitActions speedbrakeArm(bool armed) {
+Gestures speedbrakeArm(bool armed) {
     return selector(var::SpeedbrakeLever, armed ? speedbrake::Armed : speedbrake::Down);
 }
 
-CockpitActions landingLights(bool on) {
+Gestures landingLights(bool on) {
     return switches({var::LandingLightLeft, var::LandingLightRight}, on);
 }
 
-CockpitActions taxiLight(bool on) {
+Gestures taxiLight(bool on) {
     return switches({var::TaxiLight}, on);
 }
 
-CockpitActions wingLights(bool on) {
+Gestures wingLights(bool on) {
     return switches({var::WingLight}, on);
 }
 
-CockpitActions wheelWellLights(bool on) {
+Gestures wheelWellLights(bool on) {
     return switches({var::WheelWellLight}, on);
 }
 
-CockpitActions positionLight(int position) {
+Gestures positionLight(int position) {
     return selector(var::PositionLight, position);
 }
 
-CockpitActions runwayTurnoffLights(bool on) {
+Gestures runwayTurnoffLights(bool on) {
     return switches({var::RunwayTurnoffLeft, var::RunwayTurnoffRight}, on);
 }
 
-CockpitActions probeHeat(bool on) {
+Gestures probeHeat(bool on) {
     return switches({var::ProbeHeatA, var::ProbeHeatB}, on);
 }
 
-CockpitActions windowHeat(bool on) {
+Gestures windowHeat(bool on) {
     return switches({var::WindowHeatLeftSide, var::WindowHeatLeftForward, var::WindowHeatRightForward,
                      var::WindowHeatRightSide},
                     on);
 }
 
-CockpitActions engineHydraulicPumps(bool on) {
+Gestures engineHydraulicPumps(bool on) {
     return switches({var::HydEngine1Pump, var::HydEngine2Pump}, on);
 }
 
-CockpitActions electricHydraulicPumps(bool on) {
+Gestures electricHydraulicPumps(bool on) {
     return switches({var::HydElectric1Pump, var::HydElectric2Pump}, on);
 }
 
-CockpitActions battery(bool on) {
-    CockpitActions actions{set(var::BatteryCover, cover::Open)};
-    const auto toggle = switches({var::Battery}, on);
-    actions.insert(actions.end(), toggle.begin(), toggle.end());
-    actions.push_back(set(var::BatteryCover, cover::Closed));
-    return actions;
+Gestures battery(bool on) {
+    // one gesture: the guard is opened, the switch moved and the guard closed
+    CockpitActions actions{set(var::BatteryCover, cover::Open), set(var::Battery, on ? 0.0 : 1.0),
+                           set(var::BatteryCover, cover::Closed)};
+    return oneGesture(std::move(actions));
 }
 
-CockpitActions emergencyExitLights(int position) {
+Gestures emergencyExitLights(int position) {
     CockpitActions actions{set(var::EmergencyExitLightsCover, cover::Open), set(var::EmergencyExitLights, position)};
     if (position == exitLights::Armed) {
         actions.push_back(set(var::EmergencyExitLightsCover, cover::Closed));
     }
-    return actions;
+    return oneGesture(std::move(actions));
 }
 
-CockpitActions groundPowerOn() {
+Gestures groundPowerOn() {
     return selector(var::GroundPower, groundPower::On);
 }
 
-CockpitActions cabinPower(bool on) {
+Gestures cabinPower(bool on) {
     return switches({var::CabinUtility, var::IfePassengerSeats}, on);
 }
 
-CockpitActions engineStartSwitches(int position) {
-    return {set(var::EngineStartSwitch1, position), set(var::EngineStartSwitch2, position)};
+Gestures engineStartSwitches(int position) {
+    return separately({set(var::EngineStartSwitch1, position), set(var::EngineStartSwitch2, position)});
 }
 
-CockpitActions antiIce(int setting) {
-    auto actions = switches({var::EngineAntiIce1, var::EngineAntiIce2}, setting >= b38m::antiIce::Engine);
-    const auto wing = switches({var::WingAntiIce}, setting >= b38m::antiIce::EngineAndWing);
-    actions.insert(actions.end(), wing.begin(), wing.end());
-    return actions;
+Gestures antiIce(int setting) {
+    auto gestures = switches({var::EngineAntiIce1, var::EngineAntiIce2}, setting >= b38m::antiIce::Engine);
+    append(gestures, switches({var::WingAntiIce}, setting >= b38m::antiIce::EngineAndWing));
+    return gestures;
 }
 
-CockpitActions irs(int position) {
-    return {set(var::IrsLeft, position), set(var::IrsRight, position)};
+Gestures irs(int position) {
+    return separately({set(var::IrsLeft, position), set(var::IrsRight, position)});
 }
 
-CockpitActions pressurization(int flightAltitude, int landingAltitude) {
-    return {set(var::FlightAltitude, flightAltitude), set(var::LandingAltitude, landingAltitude)};
+Gestures pressurization(int flightAltitude, int landingAltitude) {
+    return separately({set(var::FlightAltitude, flightAltitude), set(var::LandingAltitude, landingAltitude)});
 }
 
-CockpitActions apuStart() {
+Gestures apuStart() {
     return selector(var::ApuSwitch, apu::Start);
 }
 
-CockpitActions apuOff() {
+Gestures apuOff() {
     return selector(var::ApuSwitch, apu::Off);
 }
 
-CockpitActions autobrake(int position) {
+Gestures autobrake(int position) {
     return selector(var::Autobrake, std::clamp(position, b38m::autobrake::Rto, b38m::autobrake::Max));
 }
 
-CockpitActions transponderTaRa(bool on) {
+Gestures transponderTaRa(bool on) {
+    // the mode and the operating mode of the panel are turned in one gesture
     if (!on) {
         // the TCAS leaves TA/RA too: XPNDR, ready to be set to TA/RA again
-        return {set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::Xpndr)};
+        return oneGesture({set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::Xpndr)});
     }
-    return {set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)};
+    return oneGesture({set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)});
 }
 
-CockpitActions transponderPreflight() {
-    return {set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
-            set(var::XpdrOperatingMode, xpdr::TaRa)};
+Gestures transponderPreflight() {
+    return separately({set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
+                       set(var::XpdrOperatingMode, xpdr::TaRa)});
 }
 
 CockpitActions mcpAltitude(int feet) {
-    return {CockpitAction::keyEvent("AP_ALT_VAR_SET_ENGLISH", feet)};
+    return {set(var::McpAltitude, feet)};
 }
 
 CockpitActions headingBug(int degrees) {
     return {CockpitAction::keyEvent("HEADING_BUG_SET", degrees)};
 }
 
-CockpitActions altimeters(double hectopascals) {
+Gestures altimeters(double hectopascals) {
     // KOHLSMAN_SET takes millibars * 16, the second parameter is the index of the altimeter
     const double value = std::round(hectopascals * 16.0);
-    return {CockpitAction::keyEvent("KOHLSMAN_SET", value, 1.0), CockpitAction::keyEvent("KOHLSMAN_SET", value, 2.0)};
+    return separately({CockpitAction::keyEvent("KOHLSMAN_SET", value, 1.0), CockpitAction::keyEvent("KOHLSMAN_SET", value, 2.0)});
 }
 
 CockpitActions fmcLegsPage(domain::Seat seat) {

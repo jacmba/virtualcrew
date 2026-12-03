@@ -552,8 +552,7 @@ domain::Utterances B38mSop::briefingSpeech(domain::BriefingKind kind, const doma
     // the virtual crew member opens the LEGS page of his CDU to follow the briefing
     if (!speech.empty()) {
         auto& first = speech.front();
-        const auto legs = controls::fmcLegsPage(context.virtualSeat);
-        first.actions.insert(first.actions.end(), legs.begin(), legs.end());
+        first.actions.push_back(domain::Gesture{controls::fmcLegsPage(context.virtualSeat), std::nullopt});
     }
     return speech;
 }

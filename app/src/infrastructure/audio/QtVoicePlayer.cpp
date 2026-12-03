@@ -4,6 +4,8 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QSoundEffect>
 #include <QUrl>
 #include <QtGlobal>
@@ -21,7 +23,26 @@ quint32 readLe32(const QByteArray& data, int pos) {
 
 }  // namespace
 
-QtVoicePlayer::QtVoicePlayer(QString voicesRoot) : root_(std::move(voicesRoot)) {}
+QtVoicePlayer::QtVoicePlayer(QString voicesRoot) : root_(std::move(voicesRoot)) {
+    QFile file(QStringLiteral(":/voices/phrases.json"));
+    if (file.open(QIODevice::ReadOnly)) {
+        const QJsonObject lines = QJsonDocument::fromJson(file.readAll()).object().value("lines").toObject();
+        for (auto it = lines.begin(); it != lines.end(); ++it) {
+            const QString text = it.value().toObject().value("text").toString();
+            if (!text.isEmpty()) {
+                texts_.emplace(it.key().toStdString(), text.toStdString());
+            }
+        }
+    }
+}
+
+std::optional<std::string> QtVoicePlayer::text(const domain::PhraseId& phrase) const {
+    const auto found = texts_.find(phrase);
+    if (found == texts_.end()) {
+        return std::nullopt;
+    }
+    return found->second;
+}
 
 QtVoicePlayer::~QtVoicePlayer() = default;
 

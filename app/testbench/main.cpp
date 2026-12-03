@@ -1,5 +1,7 @@
 // Composition root of virtualcrew-testbench.exe: the real crew, audio and UI on a simulated aircraft.
 
+#include <cstdio>
+
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDir>
@@ -13,6 +15,7 @@
 #include "FlightScenario.h"
 #include "ScreenshotMode.h"
 #include "SimulatedAircraft.h"
+#include "TimelineMode.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "application/AircraftRegistry.h"
 #include "application/CrewSession.h"
@@ -52,7 +55,8 @@ bool hasOption(int argc, char* argv[], const char* name) {
 int main(int argc, char* argv[]) {
     // --offscreen / --screenshots: no window on the desktop (used by docs/manual/capture_screenshots.py)
     const bool screenshotMode = hasOption(argc, argv, "--screenshots");
-    const bool offscreen = screenshotMode || hasOption(argc, argv, "--offscreen");
+    const bool timelineMode = hasOption(argc, argv, "--timeline");
+    const bool offscreen = screenshotMode || timelineMode || hasOption(argc, argv, "--offscreen");
     if (offscreen && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
@@ -74,8 +78,27 @@ int main(int argc, char* argv[]) {
     parser.addOption({"voices", "Folder of the voices (male/, female/).", "dir"});
     parser.addOption({"offscreen", "No window: serves the web panel only, muted, with temporary settings."});
     parser.addOption({"screenshots", "Writes the screenshots of the user manual into the folder and quits.", "dir"});
+    parser.addOption({"timeline", "Flies a whole flight in simulated time and writes its timeline (Markdown).", "file"});
+    parser.addOption({"night", "Timeline: night flight (E:TIME OF DAY 3)."});
+    parser.addOption({"ssr", "Timeline: SSR policy of the module, vatsim (default) or ivao.", "policy", "vatsim"});
+    parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
     parser.process(application);
     const QString voicesDir = parser.isSet("voices") ? parser.value("voices") : QStringLiteral(VC_VOICES_DIR);
+
+    if (parser.isSet("timeline")) {
+        const QString policy = parser.value("ssr").toLower();
+        if (policy != "vatsim" && policy != "ivao") {
+            std::fprintf(stderr, "--ssr must be vatsim or ivao\n");
+            return 2;
+        }
+        vc::testbench::TimelineOptions options;
+        options.file = parser.value("timeline");
+        options.night = parser.isSet("night");
+        options.ivao = policy == "ivao";
+        options.lastFlight = parser.isSet("last-flight");
+        options.voicesDir = voicesDir;
+        return vc::testbench::runTimeline(options);
+    }
 
     vc::infra::SteadyClock clock;
     vc::testbench::SimulatedAircraft simulator;

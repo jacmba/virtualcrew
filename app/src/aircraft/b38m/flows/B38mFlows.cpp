@@ -25,13 +25,29 @@ constexpr double TEN_THOUSAND_FEET = 10000.0;
 /** Time the APU switch is held at START, in ms */
 constexpr int APU_START_HOLD_MS = 3000;
 
-FlowItem act(std::string item, int durationMs, std::function<CockpitActions(const VariableReader&)> actions,
-             domain::Condition condition = {}) {
-    return FlowItem{std::move(item), durationMs, std::move(condition), std::move(actions), {}};
+domain::Gestures asGestures(domain::Gestures gestures) {
+    return gestures;
+}
+
+/** Actions of a single control movement (e.g. the MCP altitude) */
+domain::Gestures asGestures(CockpitActions actions) {
+    return domain::oneGesture(std::move(actions));
+}
+
+/** The actions are performed at the start of the item, which then lasts `durationMs` (at least its gestures) */
+template <typename Actions>
+FlowItem act(std::string item, int durationMs, Actions actions, domain::Condition condition = {}) {
+    return FlowItem{std::move(item),
+                    durationMs,
+                    std::move(condition),
+                    [actions = std::move(actions)](const VariableReader& a) { return asGestures(actions(a)); },
+                    {},
+                    {},
+                    {}};
 }
 
 FlowItem announce(std::string item, int durationMs, domain::PhraseId phrase) {
-    return FlowItem{std::move(item), durationMs, {}, {}, {Utterance::pm(std::move(phrase))}};
+    return FlowItem{std::move(item), durationMs, {}, {}, {Utterance::pm(std::move(phrase))}, {}, {}};
 }
 
 bool inPhase(const SopContext& context, FlightPhase phase) {
@@ -45,11 +61,12 @@ bool inPhase(const SopContext& context, FlightPhase phase) {
  */
 std::vector<FlowItem> holdTest(const std::string& item, std::string_view variable, int testPosition,
                                int neutralPosition, int holdMs = test::HoldMs) {
-    FlowItem hold = act(item + " (hold)", holdMs, [variable, neutralPosition](const VariableReader&) {
-        return controls::selector(variable, neutralPosition);
-    });
+    FlowItem hold = verify(item + " (hold)", holdMs);
     hold.holdActions = [variable, testPosition](const VariableReader&) {
-        return controls::selector(variable, testPosition);
+        return domain::flatten(controls::selector(variable, testPosition));
+    };
+    hold.release = [variable, neutralPosition](const VariableReader&) {
+        return domain::flatten(controls::selector(variable, neutralPosition));
     };
     std::vector<FlowItem> items;
     items.push_back(verify(item, 1500));
@@ -63,13 +80,13 @@ std::vector<FlowItem> holdTest(const std::string& item, std::string_view variabl
  */
 std::vector<FlowItem> startApu() {
     const auto apuOff = [](const VariableReader& a) { return !state::apuOn(a); };
-    FlowItem hold = act("APU ... START (hold)", APU_START_HOLD_MS,
-                        [](const VariableReader&) { return controls::selector(var::ApuSwitch, apu::On); },
-                        // evaluated when the hold starts and again at its end, when the switch is at START
-                        [](const VariableReader& a) { return a.read(var::ApuSwitch) != apu::On; });
-    hold.holdActions = [](const VariableReader&) { return controls::apuStart(); };
+    FlowItem hold = verify("APU ... START (hold)", APU_START_HOLD_MS);
+    hold.condition = [](const VariableReader& a) { return a.read(var::ApuSwitch) != apu::On; };
+    hold.holdActions = [](const VariableReader&) { return domain::flatten(controls::apuStart()); };
+    // evaluated when the hold starts and again at its end, when the switch is at START
+    hold.release = [](const VariableReader&) { return domain::flatten(controls::selector(var::ApuSwitch, apu::On)); };
     std::vector<FlowItem> items;
-    items.push_back(act("APU ... START", 2500, [](const VariableReader&) { return CockpitActions{}; }, apuOff));
+    items.push_back(FlowItem{"APU ... START", 2500, apuOff, {}, {}, {}, {}});
     items.push_back(std::move(hold));
     return items;
 }
@@ -324,6 +341,11 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           act("Position lights ... STROBE & STEADY", 1500,
                               [](const VariableReader&) { return controls::positionLight(positionLight::StrobeAndSteady); },
                               [](const VariableReader& a) { return state::positionLight(a) != positionLight::StrobeAndSteady; }),
+                          act("Landing lights ... ON", 1500, [](const VariableReader&) { return controls::landingLights(true); },
+                              [](const VariableReader& a) { return !state::landingLightsOn(a); }),
+                          act("Runway turnoff lights ... ON", 1500,
+                              [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
+                              [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
                           act("Transponder ... TA/RA (SSR policy IVAO)", 2000,
                               [](const VariableReader&) { return controls::transponderTaRa(true); },
                               [](const VariableReader& a) { return state::ssrPolicyIvao(a); }),

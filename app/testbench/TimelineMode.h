@@ -1,0 +1,27 @@
+#pragma once
+
+#include <QString>
+
+namespace vc::testbench {
+
+struct TimelineOptions {
+    /** Markdown file written with the timeline */
+    QString file;
+    bool night = false;
+    /** SSR policy of the module: false VATSIM, true IVAO */
+    bool ivao = false;
+    /** The approach briefing says it is the last flight of the day (the aircraft is secured) */
+    bool lastFlight = false;
+    QString voicesDir;
+};
+
+/**
+ * Timeline mode of the testbench (--timeline): flies a whole flight with the real crew of the 737 MAX on the simulated
+ * aircraft and the flight scenario, in simulated time (a manual clock advanced by 100 ms steps), with a scripted captain
+ * who behaves like a human (delays before answering the checklists, presses of the primary button when the crew offers
+ * it). Writes a Markdown timeline of everything the crew does, to review the flight against the SOP.
+ * Returns 0 when the flight reached its end, else 1 (the timeline written so far and the crew status are in the file).
+ */
+int runTimeline(const TimelineOptions& options);
+
+}  // namespace vc::testbench

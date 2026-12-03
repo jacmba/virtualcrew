@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <optional>
 #include <string>
 #include <vector>
@@ -47,6 +48,10 @@ public:
     [[nodiscard]] const std::vector<app::VariableSpec>& subscribed() const { return subscribed_; }
     [[nodiscard]] const app::ButtonBinding& primaryBinding() const { return primary_; }
     [[nodiscard]] const app::ButtonBinding& secondaryBinding() const { return secondary_; }
+    /** Called with each batch of actions of the crew as it is executed (timeline mode) */
+    void setActionObserver(std::function<void(const domain::CockpitActions&)> observer) {
+        actionObserver_ = std::move(observer);
+    }
     /** The actions executed so far (the most recent MAX_LOGGED) */
     [[nodiscard]] const domain::CockpitActions& executed() const { return executed_; }
 
@@ -89,6 +94,7 @@ private:
     app::ButtonBinding secondary_;
     std::vector<app::SimulatorRequest> requests_;
     domain::CockpitActions executed_;
+    std::function<void(const domain::CockpitActions&)> actionObserver_;
 };
 
 }  // namespace vc::testbench

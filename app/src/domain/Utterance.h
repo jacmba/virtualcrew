@@ -21,13 +21,16 @@ struct Utterance {
      * composed sentence, e.g. "engine" "two" "stable".
      */
     std::optional<int> pauseAfterMs;
-    /** Executed when the phrase starts, e.g. the pilot monitoring moves the gear lever saying "gear up" */
-    CockpitActions actions;
+    /**
+     * Gestures starting with the phrase, e.g. the pilot monitoring moves the gear lever saying "gear up" (the next
+     * gestures follow after their pause)
+     */
+    Gestures actions;
 
     static Utterance pf(PhraseId phrase) { return {CrewRole::PilotFlying, std::move(phrase), std::nullopt, {}}; }
     static Utterance pm(PhraseId phrase) { return {CrewRole::PilotMonitoring, std::move(phrase), std::nullopt, {}}; }
 
-    Utterance&& withActions(CockpitActions value) && {
+    Utterance&& withActions(Gestures value) && {
         actions = std::move(value);
         return std::move(*this);
     }

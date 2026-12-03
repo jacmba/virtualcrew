@@ -25,7 +25,7 @@ efb/
 
 ## Build
 
-Requires Docker Desktop (running) and the MSFS 2024 SDK. Node.js is not needed on the host: `docker-compose.yml` runs
+Requires Docker Desktop (the script starts it if its engine is not running, and waits up to 3 minutes) and the MSFS 2024 SDK. Node.js is not needed on the host: `docker-compose.yml` runs
 `npm install` and `npm run build` in a `node:20` container with the `efb` folder bound (`node_modules` in a volume).
 
 ```powershell

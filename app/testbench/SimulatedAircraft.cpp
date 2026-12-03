@@ -94,6 +94,9 @@ void SimulatedAircraft::subscribe(const std::vector<app::VariableSpec>& variable
 }
 
 void SimulatedAircraft::execute(const domain::CockpitActions& actions) {
+    if (actionObserver_ && !actions.empty()) {
+        actionObserver_(actions);
+    }
     for (const auto& action : actions) {
         executed_.push_back(action);
         if (executed_.size() > MAX_LOGGED) {
@@ -123,6 +126,10 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
             if (action.name == "HANDLING_SPEED_BRAKES") {
                 setValue("A:SPOILERS ARMED", action.value == 30.0 ? 1.0 : 0.0);
             }
+            // the MCP altitude input event shows in the selected altitude of the Asobo 737
+            if (action.name == "FCC_ALTITUDE_SEL") {
+                setValue("A:AUTOPILOT ALTITUDE LOCK VAR:3", action.value);
+            }
             break;
         case Kind::KeyEvent: applyKeyEvent(action); break;
     }
@@ -147,6 +154,11 @@ void SimulatedAircraft::applyKeyEvent(const domain::CockpitAction& action) {
         setFlaps(flaps - 1);
     } else if (name == "FLAPS_SET") {
         setFlaps(static_cast<int>(std::lround(action.value / FLAPS_SET_MAX * FLAPS_POSITIONS)));
+    } else if (name == "HEADING_BUG_SET") {
+        setValue("A:AUTOPILOT HEADING LOCK DIR", action.value);
+    } else if (name == "KOHLSMAN_SET") {
+        // millibars * 16 for the altimeter given (1 captain, 2 first officer)
+        setValue(action.value2 == 2.0 ? "A:KOHLSMAN SETTING MB:2" : "A:KOHLSMAN SETTING MB:1", action.value / 16.0);
     } else if (name == "SPOILERS_ARM_ON" || name == "SPOILERS_ARM_OFF") {
         setValue("A:SPOILERS ARMED", name == "SPOILERS_ARM_ON" ? 1.0 : 0.0);
     } else if (name == "LANDING_LIGHTS_SET") {

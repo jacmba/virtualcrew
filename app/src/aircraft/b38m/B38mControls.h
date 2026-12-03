@@ -12,69 +12,71 @@ namespace vc::b38m {
 
 /**
  * Cockpit controls operated by the pilot monitoring, composed of simulator primitives: standard key events for the
- * gear and the flaps, input events of the Asobo 737 MAX for the switches of the cockpit.
+ * gear and the flaps, input events of the Asobo 737 MAX for the switches of the cockpit. A control which takes several
+ * movements of the hand returns one gesture per movement (a switch each); a guard opened, the switch moved and the guard
+ * closed is a single gesture.
  */
 namespace controls {
 
-domain::CockpitActions gearUp();
-domain::CockpitActions gearDown();
+domain::Gestures gearUp();
+domain::Gestures gearDown();
 /** Flaps handle to a position, index 0 (UP) to 8 (40) */
-domain::CockpitActions flaps(int index);
+domain::Gestures flaps(int index);
 
 /** ON/OFF switches driven by input events (inverted: 0 ON, 1 OFF), e.g. switches({var::ProbeHeatA}, true) */
-domain::CockpitActions switches(std::initializer_list<std::string_view> variables, bool on);
+domain::Gestures switches(std::initializer_list<std::string_view> variables, bool on);
 /** A selector driven by an input event to a position */
-domain::CockpitActions selector(std::string_view variable, int position);
+domain::Gestures selector(std::string_view variable, int position);
 
-domain::CockpitActions speedbrakeArm(bool armed);
-domain::CockpitActions landingLights(bool on);
-domain::CockpitActions taxiLight(bool on);
-domain::CockpitActions wingLights(bool on);
-domain::CockpitActions wheelWellLights(bool on);
+domain::Gestures speedbrakeArm(bool armed);
+domain::Gestures landingLights(bool on);
+domain::Gestures taxiLight(bool on);
+domain::Gestures wingLights(bool on);
+domain::Gestures wheelWellLights(bool on);
 /** Position light switch to a position of positionLight:: (STROBE & STEADY: the strobes on) */
-domain::CockpitActions positionLight(int position);
+domain::Gestures positionLight(int position);
 /** Both runway turnoff lights */
-domain::CockpitActions runwayTurnoffLights(bool on);
+domain::Gestures runwayTurnoffLights(bool on);
 /** Probe heat A and B */
-domain::CockpitActions probeHeat(bool on);
+domain::Gestures probeHeat(bool on);
 /** The four window heat switches */
-domain::CockpitActions windowHeat(bool on);
-domain::CockpitActions engineHydraulicPumps(bool on);
-domain::CockpitActions electricHydraulicPumps(bool on);
+domain::Gestures windowHeat(bool on);
+domain::Gestures engineHydraulicPumps(bool on);
+domain::Gestures electricHydraulicPumps(bool on);
 /** Battery switch, opening and closing its guard */
-domain::CockpitActions battery(bool on);
+domain::Gestures battery(bool on);
 /**
  * Emergency exit lights switch to a position of exitLights::, opening its guard: the guard is closed again at ARMED
  * (the closed guard holds the switch there), left open otherwise
  */
-domain::CockpitActions emergencyExitLights(int position);
+domain::Gestures emergencyExitLights(int position);
 /** Ground power switch to ON (it returns to neutral) */
-domain::CockpitActions groundPowerOn();
+domain::Gestures groundPowerOn();
 /** CAB/UTIL and IFE/PASS SEATS */
-domain::CockpitActions cabinPower(bool on);
+domain::Gestures cabinPower(bool on);
 /** Both engine start switches to a position of ignition:: */
-domain::CockpitActions engineStartSwitches(int position);
+domain::Gestures engineStartSwitches(int position);
 /** Engine and wing anti-ice for a setting of antiIce:: */
-domain::CockpitActions antiIce(int setting);
+domain::Gestures antiIce(int setting);
 /** Both IRS mode selectors to a position of irs:: */
-domain::CockpitActions irs(int position);
+domain::Gestures irs(int position);
 /** FLT ALT and LAND ALT of the pressurization panel, in feet */
-domain::CockpitActions pressurization(int flightAltitude, int landingAltitude);
+domain::Gestures pressurization(int flightAltitude, int landingAltitude);
 /** APU switch to START (spring-loaded to ON) */
-domain::CockpitActions apuStart();
-domain::CockpitActions apuOff();
+domain::Gestures apuStart();
+domain::Gestures apuOff();
 /** Autobrake selector to a position of autobrake:: */
-domain::CockpitActions autobrake(int position);
+domain::Gestures autobrake(int position);
 /** Transponder TA/RA (mode ON, TCAS TA/RA) or standby (mode STBY, TCAS XPNDR) */
-domain::CockpitActions transponderTaRa(bool on);
+domain::Gestures transponderTaRa(bool on);
 /** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
-domain::CockpitActions transponderPreflight();
+domain::Gestures transponderPreflight();
 /** Altitude selected on the MCP, in feet */
 domain::CockpitActions mcpAltitude(int feet);
 /** Heading bug of the MCP, in degrees */
 domain::CockpitActions headingBug(int degrees);
 /** Both altimeters (captain and first officer) to a setting in hectopascals */
-domain::CockpitActions altimeters(double hectopascals);
+domain::Gestures altimeters(double hectopascals);
 /** LEGS key of the CDU of a seat */
 domain::CockpitActions fmcLegsPage(domain::Seat seat);
 

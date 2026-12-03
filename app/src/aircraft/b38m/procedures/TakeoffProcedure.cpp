@@ -9,7 +9,7 @@
 namespace vc::b38m {
 
 using domain::CalloutStep;
-using domain::CockpitActions;
+using domain::Gestures;
 using domain::OrderStep;
 using domain::PhraseId;
 using domain::VariableReader;
@@ -35,6 +35,9 @@ constexpr double FLAPS_30_PLACARD = 175.0;
 constexpr double FLAPS_40_PLACARD = 162.0;
 /** Placard speed of the landing gear extension, in knots */
 constexpr double GEAR_PLACARD = 270.0;
+/** "Gear down, flaps 15": the flaps are set this long after the gear lever, the speedbrake armed after the flaps */
+constexpr int FLAPS_AFTER_GEAR_MS = 1500;
+constexpr int SPEEDBRAKE_AFTER_FLAPS_MS = 1000;
 
 using state::airborne;
 using state::flapsIndex;
@@ -53,7 +56,7 @@ std::function<std::optional<PhraseId>(const VariableReader&)> confirm(PhraseId p
     return [phrase = std::move(phrase)](const VariableReader&) { return std::optional<PhraseId>(phrase); };
 }
 
-std::function<CockpitActions(const VariableReader&)> setFlaps(int index) {
+std::function<Gestures(const VariableReader&)> setFlaps(int index) {
     return [index](const VariableReader&) { return controls::flaps(index); };
 }
 
@@ -105,13 +108,8 @@ domain::Procedure takeoffProcedure() {
         "takeoff",
         {},
         std::nullopt,
-        // the pilot monitoring switches the landing and runway turnoff lights on
-        [](const VariableReader&) {
-            auto actions = controls::landingLights(true);
-            const auto turnoff = controls::runwayTurnoffLights(true);
-            actions.insert(actions.end(), turnoff.begin(), turnoff.end());
-            return actions;
-        },
+        // the landing and runway turnoff lights are switched on by the line-up flow
+        {},
     });
     procedure.steps.emplace_back(CalloutStep{
         "thrustSet",
@@ -176,14 +174,17 @@ domain::Procedure approachProcedure() {
         confirm("gearDownFlapsFifteen"),
         PhraseId("checkSpeed"),
         [](const VariableReader& a) {
-            CockpitActions actions = controls::gearDown();
+            // gear first, then the flaps, the speedbrake last: one gesture after the other
+            Gestures gestures = controls::gearDown();
             if (flapsIndex(a) < flaps::Fifteen) {
-                const auto flapsActions = controls::flaps(flaps::Fifteen);
-                actions.insert(actions.end(), flapsActions.begin(), flapsActions.end());
+                auto flaps = controls::flaps(flaps::Fifteen);
+                flaps.front().pauseBeforeMs = FLAPS_AFTER_GEAR_MS;
+                gestures.insert(gestures.end(), flaps.begin(), flaps.end());
             }
-            const auto speedbrake = controls::speedbrakeArm(true);
-            actions.insert(actions.end(), speedbrake.begin(), speedbrake.end());
-            return actions;
+            auto speedbrake = controls::speedbrakeArm(true);
+            speedbrake.front().pauseBeforeMs = SPEEDBRAKE_AFTER_FLAPS_MS;
+            gestures.insert(gestures.end(), speedbrake.begin(), speedbrake.end());
+            return gestures;
         },
     });
     // the landing flaps as briefed: 30 (default) or 40

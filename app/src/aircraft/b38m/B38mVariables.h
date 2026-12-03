@@ -20,7 +20,10 @@ inline constexpr std::string_view IndicatedAltitude = "A:INDICATED ALTITUDE";
 inline constexpr std::string_view PressureAltitude = "A:PRESSURE ALTITUDE";
 /** 0 dawn, 1 day, 2 dusk, 3 night */
 inline constexpr std::string_view TimeOfDay = "E:TIME OF DAY";
-inline constexpr std::string_view SelectedAltitude = "A:AUTOPILOT ALTITUDE LOCK VAR";
+/** Altitude selected on the MCP, in feet: index 3 of the simulation variable is the one the Asobo 737 MCP displays */
+inline constexpr std::string_view SelectedAltitude = "A:AUTOPILOT ALTITUDE LOCK VAR:3";
+/** Input event setting the MCP altitude, in feet (the key event AP_ALT_VAR_SET_ENGLISH is ignored by the aircraft) */
+inline constexpr std::string_view McpAltitude = "B:FCC_ALTITUDE_SEL";
 inline constexpr std::string_view Heading = "A:PLANE HEADING DEGREES MAGNETIC";
 /** Heading selected on the MCP, in degrees */
 inline constexpr std::string_view HeadingBug = "A:AUTOPILOT HEADING LOCK DIR";

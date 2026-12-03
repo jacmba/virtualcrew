@@ -6,6 +6,7 @@
 
 #include "application/Settings.h"
 #include "application/ports/VoicePort.h"
+#include "domain/ActionPlan.h"
 #include "domain/Utterance.h"
 
 namespace vc::app {
@@ -19,8 +20,8 @@ struct SpokenPhrase {
 
 /**
  * Plays the utterances one after the other so that the crew members do not speak at the same time. The role is mapped
- * to a seat (the user is the pilot flying) and the seat to a voice. The actions of an utterance are executed when it
- * starts.
+ * to a seat (the user is the pilot flying) and the seat to a voice. The gestures of an utterance start with it, the
+ * next ones follow after their pause.
  */
 class SpeechQueue {
 public:
@@ -49,6 +50,8 @@ private:
     ActionSink executeActions_;
     std::deque<domain::Utterance> queue_;
     domain::TimeMs busyUntil_ = 0;
+    /** The gestures of the phrases started, not executed yet */
+    domain::ActionPlan plan_;
     std::optional<SpokenPhrase> last_;
     std::vector<SpokenPhrase> started_;
 };

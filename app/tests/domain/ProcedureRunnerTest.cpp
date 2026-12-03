@@ -13,7 +13,7 @@ Procedure sampleProcedure() {
     procedure.id = "sample";
     procedure.steps.emplace_back(OrderStep{
         "go", {}, {}, "go", [](const VariableReader&) { return std::optional<PhraseId>("going"); }, std::nullopt,
-        [](const VariableReader&) { return CockpitActions{CockpitAction::keyEvent("GO")}; }});
+        [](const VariableReader&) { return oneGesture({CockpitAction::keyEvent("GO")}); }});
     procedure.steps.emplace_back(
         CalloutStep{"fast", [](const VariableReader& a) { return a.read("SPEED") >= 80; }, {}, "fast"});
     procedure.steps.emplace_back(OrderStep{"up",
@@ -41,7 +41,7 @@ TEST(ProcedureRunner, OrderIsGivenByThePilotFlyingAndConfirmedWithTheActions) {
 
     EXPECT_EQ(phrases(output.speech), (std::vector<std::string>{"PF:go", "PM:going"}));
     ASSERT_EQ(output.speech[1].actions.size(), 1u);
-    EXPECT_EQ(output.speech[1].actions[0].name, "GO");
+    EXPECT_EQ(output.speech[1].actions[0].primitives[0].name, "GO");
     EXPECT_EQ(runner.currentStepId(), "fast");
 }
 
@@ -107,4 +107,58 @@ TEST(ProcedureRunner, SecondarySkipsThePendingOrderWhenNoAbort) {
 
     EXPECT_TRUE(runner.input(CrewInput::Secondary, aircraft).speech.empty());
     EXPECT_EQ(runner.state(), ProcedureState::Completed);
+}
+
+TEST(ProcedureRunner, EarlyOrderIsAnsweredOnceWhateverTheNumberOfPresses) {
+    ProcedureRunner runner(sampleProcedure());
+    VariableSnapshot aircraft;
+    aircraft.set("SPEED", 0);
+    runner.input(CrewInput::Primary, aircraft);
+    aircraft.set("SPEED", 85);
+    runner.update(aircraft);
+
+    EXPECT_EQ(phrases(runner.input(CrewInput::Primary, aircraft).speech), (std::vector<std::string>{"PF:up", "PM:tooSlow"}));
+    for (int i = 0; i < 5; ++i) {
+        EXPECT_TRUE(runner.input(CrewInput::Primary, aircraft).empty());
+    }
+    EXPECT_EQ(runner.currentStepId(), "up");
+}
+
+TEST(ProcedureRunner, EarlyOrderNeedsANewPressOnceItBecomesPossible) {
+    ProcedureRunner runner(sampleProcedure());
+    VariableSnapshot aircraft;
+    aircraft.set("SPEED", 0);
+    runner.input(CrewInput::Primary, aircraft);
+    aircraft.set("SPEED", 85);
+    runner.update(aircraft);
+    runner.input(CrewInput::Primary, aircraft);
+
+    // possible now, but the pilot monitoring waits for the order
+    aircraft.set("SPEED", 110);
+    EXPECT_TRUE(runner.update(aircraft).empty());
+    EXPECT_EQ(runner.currentStepId(), "up");
+    EXPECT_EQ(phrases(runner.input(CrewInput::Primary, aircraft).speech), (std::vector<std::string>{"PF:up"}));
+    EXPECT_EQ(runner.state(), ProcedureState::Completed);
+}
+
+TEST(ProcedureRunner, EarlyOrderIsAnsweredAgainOnceItWasExecutedOrChanged) {
+    Procedure procedure = sampleProcedure();
+    procedure.reset = {};
+    ProcedureRunner runner(procedure);
+    VariableSnapshot aircraft;
+    aircraft.set("SPEED", 0);
+    runner.input(CrewInput::Primary, aircraft);
+    aircraft.set("SPEED", 95);
+    runner.update(aircraft);
+    runner.input(CrewInput::Primary, aircraft);
+
+    // the pilot flying skips the order: nothing waits any more
+    runner.input(CrewInput::Secondary, aircraft);
+    EXPECT_EQ(runner.state(), ProcedureState::Completed);
+    runner.reset();
+    aircraft.set("SPEED", 0);
+    runner.input(CrewInput::Primary, aircraft);
+    aircraft.set("SPEED", 95);
+    runner.update(aircraft);
+    EXPECT_EQ(phrases(runner.input(CrewInput::Primary, aircraft).speech), (std::vector<std::string>{"PF:up", "PM:tooSlow"}));
 }

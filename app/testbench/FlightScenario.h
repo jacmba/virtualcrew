@@ -57,6 +57,14 @@ public:
     void setAutoAdvance(bool enabled) { autoAdvance_ = enabled; }
     [[nodiscard]] bool autoAdvance() const { return autoAdvance_; }
 
+    /** A held step does not hand over to the next one by itself (the timeline pilot decides when) */
+    void setHold(Step step, bool hold);
+    /** Stops on the spot with the brake set, the engines still running (the pilot shuts them down afterwards) */
+    void parkWithEnginesRunning();
+    void shutDownEngines();
+    /** Radio altitude at which the initial climb hands over to the cruise (default CLIMB_END_RA) */
+    void setClimbEnd(double radioAltitude) { climbEnd_ = radioAltitude; }
+
     /** Advances the scenario by elapsedMs of real time (multiplied by the speed factor) */
     void tick(qint64 elapsedMs);
 
@@ -73,6 +81,8 @@ private:
     Step step_ = Step::Parked;
     double speedFactor_ = 1.0;
     bool autoAdvance_ = true;
+    unsigned holds_ = 0;
+    double climbEnd_ = CLIMB_END_RA;
     /** Seconds in the current step (simulated time) */
     double elapsed_ = 0.0;
 

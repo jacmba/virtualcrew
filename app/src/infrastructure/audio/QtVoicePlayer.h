@@ -27,6 +27,7 @@ public:
     void play(const std::string& voice, const domain::PhraseId& phrase) override;
     [[nodiscard]] std::optional<int> durationMs(const std::string& voice,
                                                 const domain::PhraseId& phrase) const override;
+    [[nodiscard]] std::optional<std::string> text(const domain::PhraseId& phrase) const override;
     void stop() override;
     void setVolume(double volume) override;
 
@@ -47,6 +48,8 @@ private:
     std::unique_ptr<QSoundEffect> effect_;
     mutable std::unordered_map<std::string, std::optional<int>> durations_;
     mutable QSet<QString> warned_;
+    /** Texts of the phrases, from voices/phrases.json embedded as :/voices/phrases.json */
+    std::unordered_map<std::string, std::string> texts_;
 };
 
 }  // namespace vc::infra

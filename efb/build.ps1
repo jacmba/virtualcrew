@@ -1,6 +1,6 @@
 # Builds the EFB app and its Community package, without the package tool of the SDK (an EFB app is only copied files):
 #   1. copies the EFB API and the MSFS SDK of the MSFS 2024 SDK sample into efb\sdk (git-ignored)
-#   2. npm install + npm run build in a Node.js container (docker-compose.yml, Docker Desktop running)
+#   2. npm install + npm run build in a Node.js container (docker-compose.yml; starts Docker Desktop if its engine is not running)
 #      -> PackageSources\VirtualCrewEfb\dist
 #   3. Packages\virtualcrew-efb: html_ui\efb_ui\efb_apps\VirtualCrewEfb + manifest.json + layout.json
 # Usage: powershell -ExecutionPolicy Bypass -File efb\build.ps1 [-Sdk "C:\MSFS 2024 SDK"]
@@ -16,6 +16,31 @@ $package = Join-Path $root "Packages\virtualcrew-efb"
 if (-not (Get-Command docker -ErrorAction SilentlyContinue)) {
     Write-Error "Docker (Docker Desktop) is needed to build the EFB app"
     exit 1
+}
+
+# the Docker engine must be running: start Docker Desktop if it is not, and wait for it
+function Test-DockerEngine {
+    $ErrorActionPreference = "Continue"
+    & docker info --format "{{.ServerVersion}}" 2>$null | Out-Null
+    return $LASTEXITCODE -eq 0
+}
+if (-not (Test-DockerEngine)) {
+    $desktop = Join-Path $env:ProgramFiles "Docker\Docker\Docker Desktop.exe"
+    if (-not (Test-Path $desktop)) {
+        Write-Error "The Docker engine is not running: start Docker Desktop and build again"
+        exit 1
+    }
+    Write-Host "Starting Docker Desktop..."
+    Start-Process $desktop
+    $deadline = (Get-Date).AddSeconds(180)
+    while (-not (Test-DockerEngine)) {
+        if ((Get-Date) -gt $deadline) {
+            Write-Error "The Docker engine did not start within 3 minutes: check Docker Desktop and build again"
+            exit 1
+        }
+        Start-Sleep -Seconds 3
+    }
+    Write-Host "Docker engine ready"
 }
 
 # 1. dependencies of the SDK sample

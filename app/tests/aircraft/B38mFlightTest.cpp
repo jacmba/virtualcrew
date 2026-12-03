@@ -42,7 +42,7 @@ public:
     void run(domain::TimeMs ms) {
         for (domain::TimeMs elapsed = 0; elapsed < ms; elapsed += 100) {
             now_ += 100;
-            apply(crew_.update(now_, aircraft_, domain::Seat::FirstOfficer));
+            apply(crew_.update(now_, aircraft_, domain::Seat::FirstOfficer, speaking_));
         }
     }
 
@@ -63,6 +63,9 @@ public:
         }
         ASSERT_FALSE(crew_.checklistRunner().running()) << crew_.checklistRunner().currentItemName().value_or("");
     }
+
+    /** The speech of the crew is being played: the flows wait, a checklist is not complete yet */
+    void setSpeaking(bool speaking) { speaking_ = speaking; }
 
     /** Lets the flows finish */
     void settle() { run(60000); }
@@ -98,7 +101,7 @@ private:
     void apply(domain::CrewOutput output) {
         for (const auto& utterance : output.speech) {
             spoken_.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
-            execute(utterance.actions);
+            execute(domain::flatten(utterance.actions));
         }
         execute(output.actions);
     }
@@ -113,14 +116,16 @@ private:
                 if ("B:" + action.name == var::SpeedbrakeLever) {
                     set(var::SpeedbrakeArmed, action.value == b38m::speedbrake::Armed ? 1 : 0);
                 }
+                // the MCP altitude event shows in the selected altitude
+                if ("B:" + action.name == var::McpAltitude) {
+                    set(var::SelectedAltitude, action.value);
+                }
             } else if (action.name == "GEAR_UP") {
                 set(var::GearHandleDown, 0);
             } else if (action.name == "GEAR_DOWN") {
                 set(var::GearHandleDown, 1);
             } else if (action.name == "FLAPS_SET") {
                 set(var::FlapsHandleIndex, std::round(action.value / 16383.0 * 8.0));
-            } else if (action.name == "AP_ALT_VAR_SET_ENGLISH") {
-                set(var::SelectedAltitude, action.value);
             } else if (action.name == "HEADING_BUG_SET") {
                 set(var::HeadingBug, action.value);
             } else if (action.name == "KOHLSMAN_SET") {
@@ -133,6 +138,7 @@ private:
     domain::Crew crew_;
     domain::VariableSnapshot aircraft_;
     domain::TimeMs now_ = 0;
+    bool speaking_ = false;
     std::vector<std::string> spoken_;
 };
 
@@ -297,14 +303,15 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.phase(), FlightPhase::BeforeTakeoff);
     flight.settle();
     EXPECT_EQ(flight.value(var::PositionLight), b38m::positionLight::StrobeAndSteady);
-    // the landing lights are switched on with the takeoff announcement, not at the line-up
-    EXPECT_NE(flight.value(var::LandingLightLeft), 0.0);
+    // the landing and runway turnoff lights are switched on by the line-up flow (0 = ON), not by the takeoff announcement
+    EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
+    EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
     EXPECT_EQ(flight.nextAction(), "Takeoff");
     flight.press();
     EXPECT_EQ(flight.phase(), FlightPhase::Takeoff);
     EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
-    EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
-    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
 
     flight.set(var::WheelWellLight, 0);
@@ -605,6 +612,26 @@ TEST(B38mFlight, ForcedPhaseBackwardOffersTheChecklistsAgain) {
     EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
     flight.run(500);
     EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+}
+
+TEST(B38mFlight, ChecklistIsCompleteOnlyWhenItsLastPhraseHasBeenSaid) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    ASSERT_TRUE(flight.step(1));
+    ASSERT_EQ(flight.nextAction(), "BEFORE START checklist");
+
+    flight.setSpeaking(true);
+    flight.readChecklist();
+    flight.run(2000);
+    // everything was read, but the crew member is still saying it
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeStart));
+    EXPECT_TRUE(flight.crew().state().busy());
+    EXPECT_NE(flight.nextAction(), "Engine start");
+
+    flight.setSpeaking(false);
+    flight.run(200);
+    EXPECT_TRUE(flight.crew().doneChecklists().contains(b38m::checklist::BeforeStart));
+    EXPECT_FALSE(flight.crew().state().busy());
 }
 
 TEST(B38mFlight, ForcedPhaseStopsWhatTheCrewIsDoing) {

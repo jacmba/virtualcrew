@@ -29,7 +29,7 @@ constexpr const char* REVERSER_1 = "A:TURB ENG REVERSE NOZZLE PERCENT:1";
 constexpr const char* REVERSER_2 = "A:TURB ENG REVERSE NOZZLE PERCENT:2";
 constexpr const char* SPEEDBRAKE_HANDLE = "A:SPOILERS HANDLE POSITION";
 constexpr const char* SPEEDBRAKE_ARMED = "A:SPOILERS ARMED";
-constexpr const char* SELECTED_ALTITUDE = "A:AUTOPILOT ALTITUDE LOCK VAR";
+constexpr const char* SELECTED_ALTITUDE = "A:AUTOPILOT ALTITUDE LOCK VAR:3";
 /** N2 of a running engine, percent */
 constexpr double RUNNING_N2 = 62.0;
 /** Speed below which the reversers are stowed in the rollout, knots */
@@ -80,6 +80,23 @@ void FlightScenario::advance(Step next) {
     enter(next);
     publish();
     emit stepChanged(step_);
+}
+
+void FlightScenario::setHold(Step step, bool hold) {
+    const unsigned bit = 1u << static_cast<unsigned>(step);
+    holds_ = hold ? (holds_ | bit) : (holds_ & ~bit);
+}
+
+void FlightScenario::parkWithEnginesRunning() {
+    enter(Step::Parked);
+    setEngines(true);
+    publish();
+    emit stepChanged(step_);
+}
+
+void FlightScenario::shutDownEngines() {
+    setEngines(false);
+    publish();
 }
 
 void FlightScenario::setEngines(bool running) {
@@ -207,7 +224,7 @@ void FlightScenario::tick(qint64 elapsedMs) {
                 verticalSpeed_ = TAKEOFF_ROTATION_RATE;
             }
             if (!onGround_) {
-                radioAltitude_ = std::min(radioAltitude_ + verticalSpeed_ / 60.0 * dt, CLIMB_END_RA);
+                radioAltitude_ = std::min(radioAltitude_ + verticalSpeed_ / 60.0 * dt, climbEnd_);
             }
             if (elapsed_ >= TAKEOFF_ROLL_SECONDS) {
                 next = Step::InitialClimb;
@@ -217,8 +234,8 @@ void FlightScenario::tick(qint64 elapsedMs) {
             verticalSpeed_ = approach(verticalSpeed_, INITIAL_CLIMB_RATE, 500.0 * dt);
             ias_ = groundSpeed_ = approach(ias_, DESCENT_START_SPEED, 3.0 * dt);
             climb();
-            if (radioAltitude_ >= CLIMB_END_RA) {
-                radioAltitude_ = CLIMB_END_RA;
+            if (radioAltitude_ >= climbEnd_) {
+                radioAltitude_ = climbEnd_;
                 next = Step::Cruise;
             }
             break;
@@ -267,7 +284,7 @@ void FlightScenario::tick(qint64 elapsedMs) {
             break;
     }
 
-    if (next && autoAdvance_) {
+    if (next && autoAdvance_ && (holds_ & (1u << static_cast<unsigned>(step_))) == 0) {
         advance(*next);
     } else {
         publish();
