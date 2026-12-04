@@ -43,6 +43,9 @@ public:
     static constexpr double ENGINE_START_INTERVAL = 10.0;
     /** Altitude selected on the MCP for the approach, feet */
     static constexpr double APPROACH_SELECTED_ALTITUDE = 3000.0;
+    /** Fuel in the center tank at the start, US gallons (above the 453 kg of the center pumps), burnt in flight */
+    static constexpr double CENTER_FUEL_GALLONS = 400.0;
+    static constexpr double CENTER_FUEL_BURN_GALLONS_PER_SECOND = 4.0;
 
     explicit FlightScenario(SimulatedAircraft& aircraft, QObject* parent = nullptr);
 
@@ -94,6 +97,7 @@ private:
     bool starter2_ = false;
     /** Speedbrake handle (percent) and reversers (percent) of the landing rollout */
     double speedbrakeHandle_ = 0.0;
+    double centerFuel_ = CENTER_FUEL_GALLONS;
     double reversers_ = 0.0;
     /** Altitude selected on the MCP, feet */
     double selectedAltitude_ = CRUISE_ALTITUDE;

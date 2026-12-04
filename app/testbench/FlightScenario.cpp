@@ -34,6 +34,7 @@ constexpr const char* SELECTED_ALTITUDE = "A:AUTOPILOT ALTITUDE LOCK VAR:3";
 constexpr double RUNNING_N2 = 62.0;
 /** Speed below which the reversers are stowed in the rollout, knots */
 constexpr double REVERSERS_STOW_SPEED = 60.0;
+constexpr const char* CENTER_FUEL = "A:FUEL TANK CENTER QUANTITY";
 constexpr const char* V1_VAR = "L:AIRLINER_V1_SPEED";
 constexpr const char* VR_VAR = "L:AIRLINER_VR_SPEED";
 constexpr const char* V2_VAR = "L:AIRLINER_V2_SPEED";
@@ -202,6 +203,9 @@ void FlightScenario::tick(qint64 elapsedMs) {
         return;
     }
     elapsed_ += dt;
+    if (!onGround_) {
+        centerFuel_ = std::max(0.0, centerFuel_ - CENTER_FUEL_BURN_GALLONS_PER_SECOND * dt);
+    }
     const auto climb = [this, dt] {
         radioAltitude_ = std::clamp(radioAltitude_ + verticalSpeed_ / 60.0 * dt, 0.0, CRUISE_ALTITUDE);
     };
@@ -315,6 +319,7 @@ void FlightScenario::publish() {
         aircraft_.setValue(SPEEDBRAKE_ARMED, 0.0);
     }
     aircraft_.setValue(SELECTED_ALTITUDE, selectedAltitude_);
+    aircraft_.setValue(CENTER_FUEL, centerFuel_);
     aircraft_.setValue(V1_VAR, speedsSet_ ? V1 : 0.0);
     aircraft_.setValue(VR_VAR, speedsSet_ ? VR : 0.0);
     aircraft_.setValue(V2_VAR, speedsSet_ ? V2 : 0.0);

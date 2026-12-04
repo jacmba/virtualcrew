@@ -297,9 +297,11 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         // the line-up is started from the taxi phase, entering the holding phase
         {FlightPhase::Taxi, Kind::Flow, flow::LineUp},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::GearUpLights},
+        {FlightPhase::AfterTakeoff, Kind::Flow, flow::PacksOn},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::AfterTakeoff},
         {FlightPhase::AfterTakeoff, Kind::Checklist, checklist::AfterTakeoff},
         {FlightPhase::Climb, Kind::Flow, flow::ClimbTenThousand},
+        {FlightPhase::DescentPreparation, Kind::Flow, flow::CenterFuelPumpsOff},
         {FlightPhase::DescentPreparation, Kind::Flow, flow::DescentPreparation},
         {FlightPhase::Descent, Kind::Checklist, checklist::Descent},
         {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
@@ -308,6 +310,7 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         {FlightPhase::Approach, Kind::Checklist, checklist::Landing},
         {FlightPhase::AfterLanding, Kind::Flow, flow::AfterLanding},
         // offered on request of the pilot flying until the shutdown
+        {FlightPhase::Parking, Kind::Flow, flow::ParkingArrival},
         {FlightPhase::Parking, Kind::Flow, flow::TaxiLightsOff},
         {FlightPhase::Parking, Kind::Flow, flow::Shutdown},
         {FlightPhase::Parking, Kind::Checklist, checklist::Shutdown},
@@ -513,6 +516,10 @@ domain::BriefingValues B38mSop::briefingVariables(domain::BriefingKind kind, dom
                                 : text.find("ENG") != std::string::npos ? antiIce::Engine
                                                                         : antiIce::Off;
             ice->second = std::to_string(setting);
+        }
+        // the packs for the takeoff: OFF is 0, ON is 1 (takeoffPacks::)
+        if (const auto packs = values.find(briefed::TakeoffPacks); packs != values.end()) {
+            packs->second = std::to_string(upper(packs->second) == "ON" ? takeoffPacks::On : takeoffPacks::Off);
         }
         // the initial and cruise altitudes as a flight level, e.g. FL350 → 35000 feet
         for (const auto* key : {briefed::InitialAltitude, briefed::CruiseAltitude}) {

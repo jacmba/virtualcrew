@@ -32,6 +32,12 @@ inline const std::string Shutdown = "shutdownFlow";
 /** On request of the pilot flying once clear of the runway: runway turnoff and taxi lights off */
 inline const std::string TaxiLightsOff = "taxiLightsOffFlow";
 inline const std::string Secure = "secureFlow";
+/** Packs OFF for the takeoff: back to AUTO after the gear up lights, "packs on" */
+inline const std::string PacksOn = "packsOnFlow";
+/** In flight, center tank empty: the center fuel pumps off */
+inline const std::string CenterFuelPumpsOff = "centerFuelPumpsOffFlow";
+/** Parking brake set with the engines running: APU generators and bleed on, engine bleeds off */
+inline const std::string ParkingArrival = "parkingArrivalFlow";
 
 }  // namespace flow
 

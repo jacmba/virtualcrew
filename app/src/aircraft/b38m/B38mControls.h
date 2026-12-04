@@ -71,6 +71,50 @@ domain::Gestures autobrake(int position);
 domain::Gestures transponderTaRa(bool on);
 /** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
 domain::Gestures transponderPreflight();
+/** Yaw damper switch */
+domain::Gestures yawDamper(bool on);
+/** No smoking or fasten belts sign (variable::) to a position of passengerSign:: */
+domain::Gestures passengerSign(std::string_view variable, int position);
+/** Logo light switch */
+domain::Gestures logoLight(bool on);
+/** Fuel pumps: the two of the center tank (left, right), the four of the wing tanks (forward and aft, 1 then 2) */
+domain::Gestures centerFuelPumps(bool on);
+domain::Gestures wingFuelPumps(bool on);
+/** All the fuel pumps, the wing tanks then the center tank */
+domain::Gestures allFuelPumps(bool on);
+/** Flight director switch of a seat */
+domain::Gestures flightDirector(domain::Seat seat, bool on);
+/** Course selector of the first officer, in degrees */
+domain::Gestures firstOfficerCourse(int degrees);
+/** Autothrottle arm switch */
+domain::Gestures autothrottle(bool on);
+/** Minimums reset push button of the first officer: pushed and released in one gesture */
+domain::Gestures minimumsReset();
+/** Both VOR/ADF pointer selectors of a seat to a position of vorAdf:: */
+domain::Gestures vorAdfPointers(domain::Seat seat, int position);
+/** RECALL push button of the first officer: pushed and released in one gesture */
+/** Short press of a push button: pushed, then released */
+domain::Gestures pushButton(std::string_view variable);
+domain::Gestures recall();
+/** Weather radar switch to a position of weatherRadar:: */
+domain::Gestures weatherRadar(int position);
+domain::Gestures recircFans(bool on);
+/** Both pack switches, left then right, to a position of pack:: */
+domain::Gestures packs(int position);
+domain::Gestures leftPack(int position);
+domain::Gestures rightPack(int position);
+/** Isolation valve switch to a position of isolationValve:: */
+domain::Gestures isolationValve(int position);
+/** Both engine bleed air switches */
+domain::Gestures engineBleeds(bool on);
+domain::Gestures apuBleed(bool on);
+/**
+ * A generator switch (variable) to ON. The switch is spring-loaded: it is held at ON for one step of a gesture, then
+ * released to neutral.
+ */
+domain::Gestures generatorOn(std::string_view variable);
+/** Fasten belts OFF, a short pause, then ON again: the chime signal to the cabin */
+domain::Gestures fastenBeltsChime();
 /** Altitude selected on the MCP, in feet */
 domain::CockpitActions mcpAltitude(int feet);
 /** Heading bug of the MCP, in degrees */
@@ -150,6 +194,16 @@ bool pressurizationSet(const domain::VariableReader& aircraft);
 bool landingLightsOn(const domain::VariableReader& aircraft);
 /** APU running (or starting): its switch is not OFF */
 bool apuOn(const domain::VariableReader& aircraft);
+/** Both pack switches at a position of pack:: */
+bool packsAt(const domain::VariableReader& aircraft, int position);
+/** Fuel in the center tank, in gallons; NaN if unknown */
+double centerFuelGallons(const domain::VariableReader& aircraft);
+/** The center tank holds enough fuel for its pumps (more than 453 kg), false if unknown */
+bool centerFuelAvailable(const domain::VariableReader& aircraft);
+/** The center tank is (nearly) empty, false if unknown */
+bool centerFuelEmpty(const domain::VariableReader& aircraft);
+/** Packs for the takeoff as briefed: takeoffPacks::On if not briefed (nothing is changed) */
+int briefedTakeoffPacks(const domain::VariableReader& aircraft);
 /** Dusk or night (E:TIME OF DAY 2 or 3) */
 bool night(const domain::VariableReader& aircraft);
 bool wingLightsOn(const domain::VariableReader& aircraft);

@@ -533,7 +533,7 @@ With <em>Gear down, flaps 15</em> he also arms the speedbrake, and once the gear
 <div class="body"><dl>
 <dt>The FO</dt>
 <dd>When the aircraft is below 30 kt with the speedbrake stowed he performs the <strong>After landing flow</strong>: position lights steady, landing lights off, taxi light on, probe heat off, wing lights off,
-<strong>APU start</strong>, engine start switches off, flaps up, autobrake off, transponder STBY (IVAO policy), weather radar off.</dd>
+<strong>APU start</strong>, engine start switches off, flaps up, autobrake off, transponder STBY (IVAO policy), flight directors, autothrottle and VOR/ADF pointers off.</dd>
 <dt>You</dt>
 <dd>Press <span class="btn">PRIMARY</span> (<em>Taxi lights off</em>) when you want the FO to turn off the runway turnoff and taxi lights, and he says <em>&ldquo;Taxi lights off.&rdquo;</em> This can be done until the shutdown.</dd>
 </dl></div>
@@ -589,6 +589,7 @@ In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</
 <tr><td>V1, VR, V2</td><td>Numbers</td><td>Spoken; V1 and VR are used for the callouts. They are filled from the aircraft when it provides them.</td></tr>
 <tr><td>Takeoff thrust</td><td>Text</td><td>Spoken.</td></tr>
 <tr><td>Anti-ice after start</td><td>OFF, ENG, ENG+WING</td><td>Set by the FO in the Before taxi flow.</td></tr>
+<tr><td>Packs for takeoff</td><td>OFF, ON (default OFF)</td><td>With OFF the FO switches the packs off at the line-up and back to AUTO after the gear up (&ldquo;Packs on.&rdquo;).</td></tr>
 <tr><td>Cruise altitude</td><td>Feet or FLxxx</td><td>Pressurization, and detection of the cruise.</td></tr>
 <tr><td>Landing elevation (ft)</td><td>Number (may be negative)</td><td>Pressurization.</td></tr>
 <tr><td>Engine failure procedure, Threats</td><td>Text</td><td>Spoken as &ldquo;as discussed&rdquo;.</td></tr>
@@ -633,24 +634,27 @@ done only if the switch is not already in the right position.</p>
 <table>
 <thead><tr><th class="w20">Flow</th><th class="w20">Starts</th><th>Actions of the FO</th></tr></thead>
 <tbody>
-<tr><td>Preliminary preflight</td><td>0:00 of the preparation</td><td>Cockpit preparation start; IRS mode selectors NAV; battery ON; ground power ON; electrical power check; position lights STEADY; emergency exit lights ARMED; flight deck door (check); oxygen and emergency equipment (check); pressurization settings.</td></tr>
+<tr><td>Preliminary preflight</td><td>0:00 of the preparation</td><td>Cockpit preparation start; IRS mode selectors NAV; battery ON; ground power ON; electrical power check; position lights STEADY; emergency exit lights ARMED; at night, logo, wing and wheel well lights ON for the exterior inspection; flight deck door (check); oxygen and emergency equipment (check); pressurization settings.</td></tr>
 <tr><td>Exterior inspection</td><td>4:00 and 12:00</td><td>He tells you he goes out; later that he is back and there are no findings.</td></tr>
-<tr><td>Overhead panel</td><td>13:00</td><td>Flight control, fuel and electrical panels (check); CAB/UTIL and IFE/PASS SEATS ON; probe heat OFF; window heat ON; wing and engine anti-ice OFF; engine hydraulic pumps ON; electric hydraulic pumps OFF; air conditioning (check); the panel tests (voice recorder, Mach/airspeed warning, stall warning, duct overheat, window heat, TAT, fire detection, extinguishers and cargo fire); lighting, ignition and start switches (check).</td></tr>
-<tr><td>Forward panel</td><td>19:00</td><td>Master lights TEST then BRT; MCP altitude, heading bug and altimeters (if the takeoff briefing is done); oxygen, clock, EFIS panel, MCP, flight instruments, landing gear panel and ground proximity panel (check).</td></tr>
-<tr><td>Pedestal</td><td>24:00</td><td>Weather radar test, radio tuning and audio panels (check); transponder STBY, TCAS N, TA/RA; FMC CDU check and crosscheck.</td></tr>
-<tr><td>Before start</td><td>BEFORE START checklist done and beacon on</td><td>Doors (check); electric hydraulic pumps ON; pressurization FLT ALT and LAND ALT; MCP altitude, heading bug, altimeters (from the briefing); transponder TA/RA (VATSIM policy).</td></tr>
-<tr><td>Before taxi</td><td>Both engines running</td><td>Generators (check); probe heat ON; engine start switches CONT; anti-ice as briefed; pack and isolation valve (check); APU bleed (check); APU switch OFF; takeoff flaps (from the briefing); autobrake RTO; recall (check).</td></tr>
-<tr><td>Before takeoff (line-up)</td><td>You press PRIMARY (Line-up)</td><td>Position lights STROBE &amp; STEADY; transponder TA/RA (IVAO policy); cabin announcement.</td></tr>
-<tr><td>After takeoff</td><td>Flaps up after takeoff</td><td>Landing gear lever OFF (check); autobrake OFF; engine start switches (check).</td></tr>
+<tr><td>Overhead panel</td><td>13:00</td><td>Yaw damper ON; fuel and electrical panels (check); CAB/UTIL and IFE/PASS SEATS ON; probe heat OFF; window heat ON; wing and engine anti-ice OFF; engine hydraulic pumps ON; electric hydraulic pumps OFF; no smoking AUTO, fasten belts OFF; air conditioning panel (packs AUTO, recirculation fans ON, isolation valve AUTO, engine and APU bleeds ON); the panel tests (voice recorder, Mach/airspeed warning, stall warning, duct overheat, window heat, TAT, fire detection, extinguishers and cargo fire); lighting, ignition and start switches (check).</td></tr>
+<tr><td>Forward panel</td><td>19:00</td><td>Master lights TEST then BRT; MCP altitude, heading bug and altimeters (if the takeoff briefing is done); oxygen and clock (check); EFIS minimums reset and VOR/ADF pointers to VOR; MCP course copied from yours, both flight directors ON (his first, then yours); flight instruments, landing gear panel and ground proximity panel (check).</td></tr>
+<tr><td>Pedestal</td><td>24:00</td><td>Weather radar TEST (held) then NORM; radio tuning and audio panels (check); transponder STBY, TCAS N, TA/RA; FMC CDU check and crosscheck.</td></tr>
+<tr><td>Before start</td><td>BEFORE START checklist done and beacon on</td><td>Doors (check); electric hydraulic pumps ON; fuel pumps ON (center pumps only if the center tank holds more than 453 kg); pressurization FLT ALT and LAND ALT; MCP altitude, heading bug, altimeters (from the briefing); transponder TA/RA (VATSIM policy).</td></tr>
+<tr><td>Before taxi</td><td>Both engines running</td><td>Generators 1 and 2 ON; probe heat ON; engine start switches CONT; anti-ice as briefed; packs and isolation valve AUTO; APU bleed OFF; APU switch OFF; takeoff flaps (from the briefing); autobrake RTO; recall pressed.</td></tr>
+<tr><td>Before takeoff (line-up)</td><td>You press PRIMARY (Line-up)</td><td>Position lights STROBE &amp; STEADY; landing and turnoff lights ON; packs OFF (if briefed); autothrottle armed; LNAV; transponder TA/RA (IVAO policy); fasten belts OFF then ON (chime); cabin announcement.</td></tr>
+<tr><td>After takeoff</td><td>Flaps up after takeoff</td><td>Autobrake OFF; engine start switches (check).</td></tr>
 <tr><td>Gear up lights</td><td>Airborne, gear up (takeoff or go-around climb)</td><td>Runway turnoff lights OFF; taxi light OFF; wheel well lights OFF.</td></tr>
+<tr><td>Packs on</td><td>Gear up lights done, packs briefed OFF</td><td>Left pack AUTO, a second later right pack AUTO, &ldquo;Packs on.&rdquo;</td></tr>
+<tr><td>Center fuel pumps off</td><td>In flight, center tank empty, center pumps ON</td><td>Center fuel pumps OFF.</td></tr>
 <tr><td>Climb through 10000 ft</td><td>Airborne, above 10000 ft after takeoff</td><td>Landing lights OFF; wing lights OFF.</td></tr>
 <tr><td>Descent preparation</td><td>Approach briefing done</td><td>Autobrake set as briefed.</td></tr>
-<tr><td>Descent through 10000 ft</td><td>Descent or approach, below 10000 ft</td><td>Landing lights ON; wing lights ON (night); cabin announcement.</td></tr>
+<tr><td>Descent through 10000 ft</td><td>Descent or approach, below 10000 ft</td><td>Landing lights ON; wing lights ON (night); fasten belts ON; cabin announcement.</td></tr>
 <tr><td>Gear down lights</td><td>Descent or approach, gear down</td><td>Runway turnoff lights ON; taxi light ON; wheel well lights ON (night).</td></tr>
-<tr><td>After landing</td><td>After landing phase</td><td>Position lights STEADY; landing lights OFF; taxi light ON; probe heat OFF; wing lights OFF; APU START (held 3 s, then ON); engine start switches OFF; flaps UP; autobrake OFF; transponder STBY (IVAO policy); weather radar OFF (check).</td></tr>
+<tr><td>After landing</td><td>After landing phase</td><td>Position lights STEADY; landing lights OFF; taxi light ON; probe heat OFF; wing lights OFF; APU START (held 3 s, then ON); engine start switches OFF; flaps UP; autobrake OFF; transponder STBY (IVAO policy); flight directors OFF (his, then yours); autothrottle OFF; the four VOR/ADF pointers OFF.</td></tr>
+<tr><td>Parking arrival</td><td>Parking brake set with the engines running, APU on (after the taxi lights flow if you asked for it)</td><td>APU generators 1 and 2 ON; APU bleed ON; engine bleeds 1 and 2 OFF.</td></tr>
 <tr><td>Taxi lights off</td><td>You press PRIMARY</td><td>Runway turnoff lights OFF; taxi light OFF.</td></tr>
-<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>Runway turnoff, taxi and wheel well lights OFF; transponder STBY (VATSIM policy); electric hydraulic pumps OFF; window heat (check); packs AUTO (check); APU bleed ON (check).</td></tr>
-<tr><td>Secure</td><td>Securing phase</td><td>IRS OFF; emergency exit lights OFF; window heat OFF; packs OFF (check).</td></tr>
+<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>Runway turnoff, taxi and wheel well lights OFF; transponder STBY (VATSIM policy); fuel pumps OFF; fasten belts OFF; electric hydraulic pumps OFF; window heat (check); packs AUTO; APU bleed ON.</td></tr>
+<tr><td>Secure</td><td>Securing phase</td><td>IRS OFF; emergency exit lights OFF; window heat OFF; packs OFF.</td></tr>
 </tbody>
 </table>
 

@@ -94,6 +94,25 @@ public:
         return std::find(spoken_.begin(), spoken_.end(), phrase) != spoken_.end();
     }
     [[nodiscard]] double value(std::string_view name) const { return aircraft_.read(name); }
+    /** Time of the first input event setting a variable to a value, -1 if it never did */
+    [[nodiscard]] domain::TimeMs eventTime(std::string_view name, double value, std::size_t occurrence = 0) const {
+        std::size_t seen = 0;
+        for (const auto& event : events_) {
+            if (event.name == name && event.value == value && seen++ == occurrence) {
+                return event.at;
+            }
+        }
+        return -1;
+    }
+    /** Time at which a phrase was first said ("PM:paSeatsForTakeoff"), -1 if never */
+    [[nodiscard]] domain::TimeMs speechTime(const std::string& phrase) const {
+        for (std::size_t i = 0; i < spoken_.size(); ++i) {
+            if (spoken_[i] == phrase) {
+                return spokenAt_[i];
+            }
+        }
+        return -1;
+    }
     domain::Crew& crew() { return crew_; }
     [[nodiscard]] const std::vector<std::string>& spoken() const { return spoken_; }
 
@@ -101,6 +120,7 @@ private:
     void apply(domain::CrewOutput output) {
         for (const auto& utterance : output.speech) {
             spoken_.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
+            spokenAt_.push_back(now_);
             execute(domain::flatten(utterance.actions));
         }
         execute(output.actions);
@@ -112,9 +132,10 @@ private:
                 set(action.name, action.value);
             } else if (action.kind == domain::CockpitAction::Kind::InputEvent) {
                 set("B:" + action.name, action.value);
+                events_.push_back({"B:" + action.name, action.value, now_});
                 // the speedbrake lever of the aircraft arms the spoilers
                 if ("B:" + action.name == var::SpeedbrakeLever) {
-                    set(var::SpeedbrakeArmed, action.value == b38m::speedbrake::Armed ? 1 : 0);
+                    set(var::SpeedbrakeArmed, std::abs(action.value - b38m::speedbrake::Armed) < 0.01 ? 1 : 0);
                 }
                 // the MCP altitude event shows in the selected altitude
                 if ("B:" + action.name == var::McpAltitude) {
@@ -140,6 +161,13 @@ private:
     domain::TimeMs now_ = 0;
     bool speaking_ = false;
     std::vector<std::string> spoken_;
+    std::vector<domain::TimeMs> spokenAt_;
+    struct InputEvent {
+        std::string name;
+        double value;
+        domain::TimeMs at;
+    };
+    std::vector<InputEvent> events_;
 };
 
 void startEngines(Flight& flight) {
@@ -180,6 +208,8 @@ static void completeFlight(bool lastFlight) {
     Flight flight;
     ASSERT_TRUE(flight.crew().startFlight(0));
     flight.set(var::BeaconLight, 0);
+    flight.set(var::FuelCenterQuantity, 400);
+    flight.set(var::Course1, 270);
 
     // takeoff briefing during the preflight, then the preflight ends early with the engine start
     EXPECT_TRUE(flight.crew().briefingAvailable(domain::BriefingKind::Takeoff));
@@ -191,6 +221,7 @@ static void completeFlight(bool lastFlight) {
                                                  {"v1", "140"},
                                                  {"cruiseAltitude", "FL350"},
                                                  {"antiIce", "eng"},
+                                                 {"packs", "OFF"},
                                                  {"landingElevation", "1200"}});
     EXPECT_TRUE(flight.said("PF:brReadyDeparture"));
     EXPECT_EQ(flight.spoken().back(), "PF:brDepartureCompleted");
@@ -235,6 +266,26 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::LandingAltitude), 1200.0);
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
     EXPECT_EQ(flight.value(var::TcasOrientation), b38m::xpdr::Normal);
+    // overhead panel: yaw damper, signs, air conditioning panel
+    EXPECT_EQ(flight.value(var::YawDamper), 0.0);
+    EXPECT_EQ(flight.value(var::NoSmoking), b38m::passengerSign::Auto);
+    EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::Off);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Auto);
+    EXPECT_EQ(flight.value(var::RecircFan2), 0.0);
+    EXPECT_EQ(flight.value(var::IsolationValve), b38m::isolationValve::Auto);
+    EXPECT_EQ(flight.value(var::EngineBleed1), 0.0);
+    EXPECT_EQ(flight.value(var::ApuBleed), 0.0);
+    // forward panel: the course of the captain, flight directors, VOR pointers, minimums; weather radar back to NORM
+    EXPECT_EQ(flight.value(var::Course2), 270.0);
+    EXPECT_EQ(flight.value(var::FlightDirector2), 1.0);
+    EXPECT_EQ(flight.value(var::FlightDirector1), 1.0);
+    EXPECT_EQ(flight.value(var::VorAdf1FirstOfficer), b38m::vorAdf::Vor);
+    EXPECT_EQ(flight.value(var::VorAdf2FirstOfficer), b38m::vorAdf::Vor);
+    EXPECT_EQ(flight.value(var::EfisMinimumsReset2), 0.0);
+    EXPECT_GE(flight.eventTime(var::EfisMinimumsReset2, 1.0), 0);
+    EXPECT_EQ(flight.value(var::WeatherRadarTest), b38m::weatherRadar::Norm);
+    EXPECT_GE(flight.eventTime(var::WeatherRadarTest, b38m::weatherRadar::Test), 0);
     // MCP altitude, heading bug and altimeters as briefed (runway 27L, FL070, QNH 1020)
     EXPECT_EQ(flight.value(var::SelectedAltitude), 7000.0);
     EXPECT_EQ(flight.value(var::HeadingBug), 270.0);
@@ -253,6 +304,11 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::TaRa);
     EXPECT_EQ(flight.value(var::HydElectric1Pump), 0.0);
     EXPECT_EQ(flight.value(var::HydElectric2Pump), 0.0);
+    // fuel pumps: the center tank holds 400 gallons
+    for (const auto pump : {var::FuelPumpForward1, var::FuelPumpAft1, var::FuelPumpForward2, var::FuelPumpAft2,
+                            var::FuelPumpCenterLeft, var::FuelPumpCenterRight}) {
+        EXPECT_EQ(flight.value(pump), 0.0) << pump;
+    }
 
     // engine start
     startEngines(flight);
@@ -269,6 +325,16 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::ProbeHeatB), 0.0);
     EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Five);
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Rto);
+    // generators pulsed to ON then back to neutral, APU bleed off before the APU switch, recall
+    EXPECT_GE(flight.eventTime(var::Generator1, b38m::generator::On), 0);
+    EXPECT_GE(flight.eventTime(var::Generator2, b38m::generator::On), flight.eventTime(var::Generator1, b38m::generator::On));
+    EXPECT_EQ(flight.value(var::Generator1), b38m::generator::Neutral);
+    EXPECT_EQ(flight.value(var::Generator2), b38m::generator::Neutral);
+    EXPECT_EQ(flight.value(var::ApuBleed), 1.0);
+    EXPECT_GE(flight.eventTime(var::ApuBleed, 1.0), 0);
+    EXPECT_EQ(flight.value(var::Recall2), 0.0);
+    EXPECT_GE(flight.eventTime(var::Recall2, 1.0), 0);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
 
     // flight control check
     EXPECT_EQ(flight.nextAction(), "Flight control check");
@@ -308,6 +374,19 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    // packs OFF as briefed (left, then right), autothrottle armed, LNAV pressed and released
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::Autothrottle), 1.0);
+    EXPECT_GE(flight.eventTime(var::Lnav, 1.0), 0);
+    EXPECT_EQ(flight.value(var::Lnav), 0.0);
+    // the fasten belts chime (OFF, pause, ON) comes before the announcement to the cabin
+    const auto beltsOff = flight.eventTime(var::FastenBelts, b38m::passengerSign::Off, 1);
+    const auto beltsOn = flight.eventTime(var::FastenBelts, b38m::passengerSign::On);
+    EXPECT_GE(beltsOff, 0);
+    EXPECT_GE(beltsOn, beltsOff + 300);
+    EXPECT_GT(flight.speechTime("PM:paSeatsForTakeoff"), beltsOn);
+    EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::On);
     EXPECT_EQ(flight.nextAction(), "Takeoff");
     flight.press();
     EXPECT_EQ(flight.phase(), FlightPhase::Takeoff);
@@ -351,6 +430,12 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Off);
     EXPECT_EQ(flight.value(var::WheelWellLight), 1.0);
     EXPECT_EQ(flight.value(var::WingLight), 0.0);
+    // packs back to AUTO after the gear up lights: left, one second, right, "packs on"
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Auto);
+    // (the first AUTO of each pack is the preflight)
+    EXPECT_GE(flight.eventTime(var::RightPack, b38m::pack::Auto, 1), flight.eventTime(var::LeftPack, b38m::pack::Auto, 1) + 900);
+    EXPECT_TRUE(flight.said("PM:packsOn"));
     EXPECT_EQ(flight.nextAction(), "AFTER TAKEOFF checklist");
     flight.readChecklist();
     flight.run(500);
@@ -366,6 +451,12 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 1.0);
     EXPECT_EQ(flight.value(var::WingLight), 1.0);
+    // the center tank is empty: the center pumps are switched off, the wing pumps stay on
+    flight.set(var::FuelCenterQuantity, 5);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpCenterRight), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpForward1), 0.0);
     flight.set(var::IndicatedAltitude, 34100);
     flight.run(500);
     EXPECT_TRUE(flight.said("PM:oneThousandToGo"));
@@ -407,6 +498,7 @@ static void completeFlight(bool lastFlight) {
     // night: the wing lights come on with the landing lights
     EXPECT_EQ(flight.value(var::WingLight), 0.0);
     EXPECT_TRUE(flight.said("PM:paSeatsForLanding"));
+    EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::On);
     EXPECT_EQ(flight.nextAction(), "APPROACH checklist");
     flight.readChecklist();
 
@@ -482,6 +574,14 @@ static void completeFlight(bool lastFlight) {
     // the APU was started (held at START) and the switch is back to ON
     EXPECT_EQ(flight.value(var::ApuSwitch), b38m::apu::On);
     EXPECT_EQ(flight.value(var::WingLight), 1.0);
+    // flight directors (first officer, then captain), autothrottle and the four pointers off
+    EXPECT_EQ(flight.value(var::FlightDirector1), 0.0);
+    EXPECT_EQ(flight.value(var::FlightDirector2), 0.0);
+    EXPECT_LT(flight.eventTime(var::FlightDirector2, 0.0), flight.eventTime(var::FlightDirector1, 0.0));
+    EXPECT_EQ(flight.value(var::Autothrottle), 0.0);
+    for (const auto pointer : {var::VorAdf1Captain, var::VorAdf2Captain, var::VorAdf1FirstOfficer, var::VorAdf2FirstOfficer}) {
+        EXPECT_EQ(flight.value(pointer), b38m::vorAdf::Off) << pointer;
+    }
 
     // taxi lights off on request, once clear of the runway
     EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
@@ -499,6 +599,13 @@ static void completeFlight(bool lastFlight) {
     flight.set(var::ParkingBrake, 1);
     flight.run(500);
     ASSERT_EQ(flight.phase(), FlightPhase::Parking);
+    // engines still running: the APU supplies the aircraft
+    flight.run(20000);
+    EXPECT_GE(flight.eventTime(var::ApuGenerator1, b38m::generator::On), 0);
+    EXPECT_GE(flight.eventTime(var::ApuGenerator2, b38m::generator::On), 0);
+    EXPECT_EQ(flight.value(var::ApuBleed), 0.0);
+    EXPECT_EQ(flight.value(var::EngineBleed1), 1.0);
+    EXPECT_EQ(flight.value(var::EngineBleed2), 1.0);
     flight.set(var::IrsLeft, b38m::irs::Nav);
     flight.set(var::IrsRight, b38m::irs::Nav);
     flight.set(var::Engine1Combustion, 0);
@@ -507,6 +614,10 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
     EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);
     EXPECT_EQ(flight.value(var::HydElectric1Pump), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpForward1), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpAft2), 1.0);
+    EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::Off);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
     EXPECT_EQ(flight.value(var::TaxiLight), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 1.0);
@@ -528,6 +639,9 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::IrsLeft), b38m::irs::Off);
     EXPECT_EQ(flight.value(var::EmergencyExitLights), b38m::exitLights::Off);
     EXPECT_EQ(flight.value(var::WindowHeatRightSide), 1.0);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
+    EXPECT_LT(flight.eventTime(var::LeftPack, b38m::pack::Off, 1), flight.eventTime(var::RightPack, b38m::pack::Off, 1));
     EXPECT_EQ(flight.nextAction(), "SECURE checklist");
     flight.readChecklist();
     flight.run(500);
@@ -856,4 +970,358 @@ TEST(B38mFlight, TaxiLightsOffFlowLeavesTheWheelWellLightsAlone) {
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), LIGHT_OFF);
     EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_OFF);
     EXPECT_EQ(flight.value(var::WheelWellLight), LIGHT_ON);
+}
+
+namespace {
+
+/** Runs the preflight (accelerated) until the before start phase */
+void runPreflight(Flight& flight) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::BeforeStart);
+}
+
+}  // namespace
+
+TEST(B38mFlight, PreflightLeavesWhatIsAlreadySetAlone) {
+    Flight flight;
+    flight.set(var::YawDamper, 0);
+    flight.set(var::NoSmoking, b38m::passengerSign::Auto);
+    flight.set(var::FastenBelts, b38m::passengerSign::Off);
+    for (const auto sw : {var::RecircFan1, var::RecircFan2, var::EngineBleed1, var::EngineBleed2, var::ApuBleed}) {
+        flight.set(sw, 0);
+    }
+    flight.set(var::LeftPack, b38m::pack::Auto);
+    flight.set(var::RightPack, b38m::pack::Auto);
+    flight.set(var::IsolationValve, b38m::isolationValve::Auto);
+    flight.set(var::Course1, 90);
+    flight.set(var::Course2, 90);
+    flight.set(var::FlightDirector1, 1);
+    flight.set(var::FlightDirector2, 1);
+    flight.set(var::VorAdf1FirstOfficer, b38m::vorAdf::Vor);
+    flight.set(var::VorAdf2FirstOfficer, b38m::vorAdf::Vor);
+    runPreflight(flight);
+    for (const auto name : {var::YawDamper, var::NoSmoking, var::FastenBelts, var::RecircFan1, var::LeftPack,
+                            var::RightPack, var::IsolationValve, var::EngineBleed1, var::ApuBleed, var::Course2,
+                            var::FlightDirector1, var::FlightDirector2, var::VorAdf1FirstOfficer}) {
+        EXPECT_EQ(flight.eventTime(name, flight.value(name)), -1) << name;
+    }
+}
+
+TEST(B38mFlight, FirstOfficerFlightDirectorComesBeforeTheCaptainsAfterAPause) {
+    Flight flight;
+    flight.set(var::FlightDirector1, 0);
+    flight.set(var::FlightDirector2, 0);
+    flight.set(var::Course1, 123);
+    runPreflight(flight);
+    const auto first = flight.eventTime(var::FlightDirector2, 1.0);
+    const auto second = flight.eventTime(var::FlightDirector1, 1.0);
+    EXPECT_GE(first, 0);
+    EXPECT_GE(second, first + 1500);
+    EXPECT_EQ(flight.value(var::Course2), 123.0);
+}
+
+TEST(B38mFlight, FlightDirectorOfTheCaptainAloneWhenTheFirstOfficersIsOn) {
+    Flight flight;
+    flight.set(var::FlightDirector2, 1);
+    flight.set(var::FlightDirector1, 0);
+    runPreflight(flight);
+    EXPECT_EQ(flight.eventTime(var::FlightDirector2, 1.0), -1);
+    EXPECT_GE(flight.eventTime(var::FlightDirector1, 1.0), 0);
+}
+
+TEST(B38mFlight, NightPreflightTurnsOnTheLogoAndWalkaroundLightsBeforeTheExteriorInspection) {
+    Flight flight;
+    flight.set(var::TimeOfDay, 3);
+    for (const auto light : {var::LogoLight, var::WingLight, var::WheelWellLight}) {
+        flight.set(light, 1);
+    }
+    runPreflight(flight);
+    for (const auto light : {var::LogoLight, var::WingLight, var::WheelWellLight}) {
+        const auto at = flight.eventTime(light, 0.0);
+        EXPECT_GE(at, 0) << light;
+        EXPECT_LT(at, flight.speechTime("PM:walkaroundGoingOut")) << light;
+    }
+}
+
+TEST(B38mFlight, DayPreflightLeavesTheLogoAndWalkaroundLightsOff) {
+    Flight flight;
+    flight.set(var::TimeOfDay, 1);
+    for (const auto light : {var::LogoLight, var::WingLight, var::WheelWellLight}) {
+        flight.set(light, 1);
+    }
+    runPreflight(flight);
+    for (const auto light : {var::LogoLight, var::WingLight, var::WheelWellLight}) {
+        EXPECT_EQ(flight.value(light), 1.0) << light;
+    }
+}
+
+namespace {
+
+/** Before start with the beacon on, the checklist read and the flow done */
+void beforeStartFlow(Flight& flight, double centerGallons) {
+    stepToPhase(flight, FlightPhase::BeforeStart);
+    flight.set(var::FuelCenterQuantity, centerGallons);
+    flight.readChecklist();
+    flight.set(var::BeaconLight, 1);
+    flight.settle();
+}
+
+const std::initializer_list<std::string_view> WING_PUMPS = {var::FuelPumpForward1, var::FuelPumpAft1,
+                                                            var::FuelPumpForward2, var::FuelPumpAft2};
+
+}  // namespace
+
+TEST(B38mFlight, BeforeStartTurnsOnAllTheFuelPumpsWhenTheCenterTankHoldsFuel) {
+    Flight flight;
+    beforeStartFlow(flight, 400);
+    for (const auto pump : WING_PUMPS) {
+        EXPECT_EQ(flight.value(pump), 0.0) << pump;
+    }
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 0.0);
+    EXPECT_EQ(flight.value(var::FuelPumpCenterRight), 0.0);
+    // the center pumps first
+    EXPECT_LT(flight.eventTime(var::FuelPumpCenterLeft, 0.0), flight.eventTime(var::FuelPumpForward1, 0.0));
+}
+
+TEST(B38mFlight, BeforeStartLeavesTheCenterPumpsOffWithoutCenterFuel) {
+    Flight flight;
+    flight.set(var::FuelPumpCenterLeft, 1);
+    flight.set(var::FuelPumpCenterRight, 1);
+    beforeStartFlow(flight, 100);
+    for (const auto pump : WING_PUMPS) {
+        EXPECT_EQ(flight.value(pump), 0.0) << pump;
+    }
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpCenterRight), 1.0);
+}
+
+TEST(B38mFlight, CenterPumpsGoOffInFlightWhenTheCenterTankIsEmpty) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Climb);
+    flight.set(var::OnGround, 0);
+    flight.set(var::FuelPumpCenterLeft, 0);
+    flight.set(var::FuelPumpCenterRight, 0);
+    flight.set(var::FuelPumpForward1, 0);
+    flight.set(var::FuelCenterQuantity, 300);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 0.0);
+    flight.set(var::FuelCenterQuantity, 3);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpCenterRight), 1.0);
+    EXPECT_EQ(flight.value(var::FuelPumpForward1), 0.0);
+}
+
+TEST(B38mFlight, CenterPumpsAreNotSwitchedOffOnTheGround) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Taxi);
+    flight.set(var::FuelPumpCenterLeft, 0);
+    flight.set(var::FuelPumpCenterRight, 0);
+    flight.set(var::FuelCenterQuantity, 3);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 0.0);
+}
+
+TEST(B38mFlight, AfterStartPulsesTheGeneratorsAndSwitchesTheApuBleedOffBeforeTheApu) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::AfterStart);
+    flight.set(var::ApuSwitch, b38m::apu::On);
+    flight.set(var::ApuBleed, 0);
+    flight.settle();
+    const auto first = flight.eventTime(var::Generator1, b38m::generator::On);
+    const auto neutral = flight.eventTime(var::Generator1, b38m::generator::Neutral);
+    EXPECT_GE(first, 0);
+    EXPECT_GT(neutral, first);
+    EXPECT_GT(flight.eventTime(var::Generator2, b38m::generator::On), neutral);
+    EXPECT_EQ(flight.value(var::Generator2), b38m::generator::Neutral);
+    const auto bleed = flight.eventTime(var::ApuBleed, 1.0);
+    EXPECT_GE(bleed, 0);
+    EXPECT_GT(flight.eventTime(var::ApuSwitch, b38m::apu::Off), bleed);
+}
+
+namespace {
+
+/** Line-up of a flight briefed with the packs for the takeoff, then the takeoff with the gear up */
+void lineUpAndGearUp(Flight& flight, const char* packs, double initialPack) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}, {"packs", packs}});
+    for (int i = 0; i < 20 && flight.phase() != FlightPhase::Taxi; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    flight.set(var::FlapsHandleIndex, b38m::flaps::Five);
+    flight.set(var::LeftPack, initialPack);
+    flight.set(var::RightPack, initialPack);
+    flight.readChecklist();
+    ASSERT_EQ(flight.nextAction(), "Line-up");
+    flight.press();
+    flight.settle();
+    flight.press();  // takeoff
+    flight.set(var::Throttle1, 95);
+    flight.set(var::Throttle2, 95);
+    flight.set(var::IndicatedAirspeed, 150);
+    flight.set(var::GroundSpeed, 150);
+    flight.run(500);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, 1);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.set(var::RadioAltitude, 100);
+    flight.run(500);
+    flight.set(var::GearHandleDown, 0);
+    flight.settle();
+}
+
+}  // namespace
+
+TEST(B38mFlight, PacksOffForTakeoffAreSetAtTheLineUpAndBackToAutoAfterTheGearUp) {
+    Flight flight;
+    lineUpAndGearUp(flight, "OFF", b38m::pack::Auto);
+    const auto leftOff = flight.eventTime(var::LeftPack, b38m::pack::Off);
+    const auto rightOff = flight.eventTime(var::RightPack, b38m::pack::Off);
+    EXPECT_GE(leftOff, 0);
+    EXPECT_GT(rightOff, leftOff);
+    const auto leftAuto = flight.eventTime(var::LeftPack, b38m::pack::Auto);
+    const auto rightAuto = flight.eventTime(var::RightPack, b38m::pack::Auto);
+    EXPECT_GT(leftAuto, rightOff);
+    EXPECT_GE(rightAuto, leftAuto + 900);
+    EXPECT_EQ(flight.speechTime("PM:packsOn") >= rightAuto, true);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Auto);
+}
+
+TEST(B38mFlight, PacksOnForTakeoffAreNotTouched) {
+    Flight flight;
+    lineUpAndGearUp(flight, "ON", b38m::pack::Auto);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off), -1);
+    EXPECT_EQ(flight.eventTime(var::RightPack, b38m::pack::Off), -1);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Auto), -1);
+    EXPECT_FALSE(flight.said("PM:packsOn"));
+}
+
+TEST(B38mFlight, DescentThroughTenThousandTurnsTheBeltsOnBeforeTheAnnouncement) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Descent);
+    flight.set(var::OnGround, 0);
+    flight.set(var::FastenBelts, b38m::passengerSign::Off);
+    flight.set(var::IndicatedAltitude, 9000);
+    flight.set(var::RadioAltitude, 8000);
+    flight.set(var::VerticalSpeed, -2000);
+    flight.settle();
+    const auto belts = flight.eventTime(var::FastenBelts, b38m::passengerSign::On);
+    EXPECT_GE(belts, 0);
+    EXPECT_GT(flight.speechTime("PM:paSeatsForLanding"), belts);
+}
+
+TEST(B38mFlight, DescentLeavesTheBeltsAloneWhenTheyAreOn) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Descent);
+    flight.set(var::OnGround, 0);
+    flight.set(var::FastenBelts, b38m::passengerSign::On);
+    flight.set(var::IndicatedAltitude, 9000);
+    flight.set(var::RadioAltitude, 8000);
+    flight.set(var::VerticalSpeed, -2000);
+    flight.settle();
+    EXPECT_EQ(flight.eventTime(var::FastenBelts, b38m::passengerSign::On), -1);
+}
+
+TEST(B38mFlight, ParkingWithTheEnginesRunningStartsTheApuFlowOnceTheApuIsOn) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Parking);
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::EngineBleed1, 0);
+    flight.set(var::EngineBleed2, 0);
+    flight.set(var::ApuBleed, 1);
+    flight.set(var::ApuSwitch, b38m::apu::Off);
+    flight.settle();
+    // the APU is not running: the flow waits
+    EXPECT_EQ(flight.eventTime(var::ApuGenerator1, b38m::generator::On), -1);
+    flight.set(var::ApuSwitch, b38m::apu::On);
+    flight.settle();
+    EXPECT_GE(flight.eventTime(var::ApuGenerator1, b38m::generator::On), 0);
+    EXPECT_GE(flight.eventTime(var::ApuGenerator2, b38m::generator::On), 0);
+    EXPECT_EQ(flight.value(var::ApuGenerator1), b38m::generator::Neutral);
+    EXPECT_EQ(flight.value(var::ApuBleed), 0.0);
+    EXPECT_EQ(flight.value(var::EngineBleed1), 1.0);
+    EXPECT_EQ(flight.value(var::EngineBleed2), 1.0);
+}
+
+TEST(B38mFlight, ParkingFlowWaitsForTheTaxiLightsWhenTheyWereRequested) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::AfterLanding);
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::ApuSwitch, b38m::apu::On);
+    flight.settle();
+    ASSERT_EQ(flight.nextAction(), "Taxi lights off");
+    flight.press();
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::Parking);
+    // the taxi lights flow is running: the APU flow has not started
+    EXPECT_EQ(flight.eventTime(var::ApuGenerator1, b38m::generator::On), -1);
+    flight.settle();
+    EXPECT_GE(flight.eventTime(var::ApuGenerator1, b38m::generator::On), 0);
+}
+
+TEST(B38mFlight, AfterLandingSwitchesFlightDirectorsAutothrottleAndPointersOff) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::AfterLanding);
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.set(var::FlightDirector1, 1);
+    flight.set(var::FlightDirector2, 1);
+    flight.set(var::Autothrottle, 1);
+    for (const auto pointer : {var::VorAdf1Captain, var::VorAdf2Captain, var::VorAdf1FirstOfficer, var::VorAdf2FirstOfficer}) {
+        flight.set(pointer, b38m::vorAdf::Vor);
+    }
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FlightDirector1), 0.0);
+    EXPECT_EQ(flight.value(var::FlightDirector2), 0.0);
+    EXPECT_LT(flight.eventTime(var::FlightDirector2, 0.0), flight.eventTime(var::FlightDirector1, 0.0));
+    EXPECT_EQ(flight.value(var::Autothrottle), 0.0);
+    for (const auto pointer : {var::VorAdf1Captain, var::VorAdf2Captain, var::VorAdf1FirstOfficer, var::VorAdf2FirstOfficer}) {
+        EXPECT_EQ(flight.value(pointer), b38m::vorAdf::Off) << pointer;
+    }
+}
+
+TEST(B38mFlight, ShutdownSwitchesThePumpsAndTheBeltsOffAndRestoresTheBleedAndPacks) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Parking);
+    for (const auto pump : {var::FuelPumpForward1, var::FuelPumpAft1, var::FuelPumpForward2, var::FuelPumpAft2,
+                            var::FuelPumpCenterLeft, var::FuelPumpCenterRight}) {
+        flight.set(pump, 0);
+    }
+    flight.set(var::FastenBelts, b38m::passengerSign::On);
+    flight.set(var::ApuBleed, 1);
+    flight.set(var::LeftPack, b38m::pack::Off);
+    flight.set(var::RightPack, b38m::pack::Off);
+    flight.settle();
+    for (const auto pump : {var::FuelPumpForward1, var::FuelPumpAft1, var::FuelPumpForward2, var::FuelPumpAft2,
+                            var::FuelPumpCenterLeft, var::FuelPumpCenterRight}) {
+        EXPECT_EQ(flight.value(pump), 1.0) << pump;
+    }
+    EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::Off);
+    EXPECT_EQ(flight.value(var::ApuBleed), 0.0);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Auto);
+}
+
+TEST(B38mFlight, SecureSwitchesThePacksOffLeftThenRight) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Securing);
+    flight.set(var::LeftPack, b38m::pack::Auto);
+    flight.set(var::RightPack, b38m::pack::Auto);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
+    EXPECT_LT(flight.eventTime(var::LeftPack, b38m::pack::Off), flight.eventTime(var::RightPack, b38m::pack::Off));
 }

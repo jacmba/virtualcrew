@@ -125,6 +125,62 @@ inline constexpr std::string_view RunwayTurnoffRight = "B:LIGHTING_RUNWAY_TURNOF
 inline constexpr std::string_view Autobrake = "B:FWD_PDSTL_AUTOBRAKE";
 inline constexpr std::string_view SeatBelts = "A:CABIN SEATBELTS ALERT SWITCH";
 inline constexpr std::string_view FuelQuantity = "A:FUEL TOTAL QUANTITY WEIGHT";
+/**
+ * Fuel in the center tank, in gallons (SimConnect gives a tank quantity as a volume: it cannot be read as a weight), see
+ * fuel::CenterMinGallons
+ */
+inline constexpr std::string_view FuelCenterQuantity = "A:FUEL TANK CENTER QUANTITY";
+/** Fuel pump switches, input events: 0 ON, 1 OFF */
+inline constexpr std::string_view FuelPumpForward1 = "B:FUEL_PUMP_FWD_1";
+inline constexpr std::string_view FuelPumpAft1 = "B:FUEL_PUMP_AFT_1";
+inline constexpr std::string_view FuelPumpForward2 = "B:FUEL_PUMP_FWD_2";
+inline constexpr std::string_view FuelPumpAft2 = "B:FUEL_PUMP_AFT_2";
+inline constexpr std::string_view FuelPumpCenterLeft = "B:FUEL_PUMP_CTR_L";
+inline constexpr std::string_view FuelPumpCenterRight = "B:FUEL_PUMP_CTR_R";
+/** Flight control panel: yaw damper, input event 0 ON, 1 OFF */
+inline constexpr std::string_view YawDamper = "B:FLT_CONTROLS_PANEL_YAW_DAMPER";
+/** Passenger signs, input events, see passengerSign:: */
+inline constexpr std::string_view NoSmoking = "B:PASSENGER_NO_SMOKING";
+inline constexpr std::string_view FastenBelts = "B:PASSENGER_FASTEN_BELTS";
+/** Logo light, input event: 0 ON, 1 OFF */
+inline constexpr std::string_view LogoLight = "B:LIGHTING_LOGO_LIGHT";
+/** MCP (FCC) and EFIS, input events: courses in degrees (captain 1, first officer 2) */
+inline constexpr std::string_view Course1 = "B:FCC_COURSE_1";
+inline constexpr std::string_view Course2 = "B:FCC_COURSE_2";
+/** Flight directors, input events: 0 OFF, 1 ON (not inverted, unlike the other switches) */
+inline constexpr std::string_view FlightDirector1 = "B:FCC_FD_1";
+inline constexpr std::string_view FlightDirector2 = "B:FCC_FD_2";
+/** Autothrottle arm switch, input event: 0 OFF, 1 ON */
+inline constexpr std::string_view Autothrottle = "B:FCC_AUTOTHROTTLE";
+/** LNAV push button, input event: held at 1 for about 2 s then released to 0 to engage it (not verified in the simulator) */
+inline constexpr std::string_view Lnav = "B:FCC_LNAV";
+/** Minimums reset push button of the first officer EFIS, input event: 1 pushed, 0 released */
+inline constexpr std::string_view EfisMinimumsReset2 = "B:EFIS_RST_2";
+/** VOR/ADF pointer selectors of the EFIS, input events (see vorAdf::): pointer 1 and 2 of the captain, then of the first officer */
+inline constexpr std::string_view VorAdf1Captain = "B:EFIS_VOR_ADF_1_1";
+inline constexpr std::string_view VorAdf2Captain = "B:EFIS_VOR_ADF_2_1";
+inline constexpr std::string_view VorAdf1FirstOfficer = "B:EFIS_VOR_ADF_1_2";
+inline constexpr std::string_view VorAdf2FirstOfficer = "B:EFIS_VOR_ADF_2_2";
+/** RECALL push button of the first officer, input event: 1 pushed, 0 released */
+inline constexpr std::string_view Recall2 = "B:ANNUNCIATION_RECALL_2";
+/** Weather radar TEST/NORM switch, see weatherRadar:: */
+inline constexpr std::string_view WeatherRadarTest = "B:WEATHER_RADAR_WXR_TEST_NORM";
+/** Air conditioning panel, input events: recirculation fans 0 ON, 1 OFF; packs, isolation valve, see pack:: and isolationValve:: */
+inline constexpr std::string_view RecircFan1 = "B:PNEUMATICS_RECIRC_FAN_1";
+inline constexpr std::string_view RecircFan2 = "B:PNEUMATICS_RECIRC_FAN_2";
+inline constexpr std::string_view LeftPack = "B:PNEUMATICS_L_PACK";
+inline constexpr std::string_view RightPack = "B:PNEUMATICS_R_PACK";
+inline constexpr std::string_view IsolationValve = "B:PNEUMATICS_ISOLATION_VALVE";
+/** Bleed air switches, input events: 0 ON, 1 OFF */
+inline constexpr std::string_view EngineBleed1 = "B:PNEUMATICS_ENGINE_BLEED_1";
+inline constexpr std::string_view EngineBleed2 = "B:PNEUMATICS_ENGINE_BLEED_2";
+inline constexpr std::string_view ApuBleed = "B:PNEUMATICS_APU_BLEED";
+/** Generator switches, input events, see generator:: (spring-loaded: ON is a pulse, they return to neutral) */
+inline constexpr std::string_view Generator1 = "B:ELECTRICAL_GENERATOR_1";
+inline constexpr std::string_view Generator2 = "B:ELECTRICAL_GENERATOR_2";
+/** APU generator switches: assumed to work like the engine generators (not verified) */
+inline constexpr std::string_view ApuGenerator1 = "B:ELECTRICAL_APU_GENERATOR_1";
+inline constexpr std::string_view ApuGenerator2 = "B:ELECTRICAL_APU_GENERATOR_2";
 /** Altimeter setting of the captain, in hectopascals */
 inline constexpr std::string_view Qnh = "A:KOHLSMAN SETTING MB:1";
 /** Altimeter setting of the first officer, in hectopascals */
@@ -272,11 +328,14 @@ inline constexpr int TaRa = 3;
 
 }  // namespace xpdr
 
-/** Positions of the speedbrake lever (HANDLING_SPEED_BRAKES) */
+/**
+ * Positions of the speedbrake lever (HANDLING_SPEED_BRAKES). The inspector of the simulator shows the input event in
+ * percent (ARMED 30.00), but SimConnect sets it as a fraction: 30 would be 3000 %, the lever full up.
+ */
 namespace speedbrake {
 
-inline constexpr int Down = 0;
-inline constexpr int Armed = 30;
+inline constexpr double Down = 0.0;
+inline constexpr double Armed = 0.30;
 
 }  // namespace speedbrake
 
@@ -297,6 +356,87 @@ inline constexpr int Start = 1;
 inline constexpr int Off = 2;
 
 }  // namespace apu
+
+/** Positions of the passenger signs (PASSENGER_NO_SMOKING, PASSENGER_FASTEN_BELTS) */
+namespace passengerSign {
+
+inline constexpr int On = 0;
+inline constexpr int Auto = 1;
+inline constexpr int Off = 2;
+
+}  // namespace passengerSign
+
+/** Flight director and autothrottle switches (FCC_FD_n, FCC_AUTOTHROTTLE): not inverted */
+namespace fcc {
+
+inline constexpr int Off = 0;
+inline constexpr int On = 1;
+
+}  // namespace fcc
+
+/** Positions of the VOR/ADF pointer selectors (EFIS_VOR_ADF_n_m) */
+namespace vorAdf {
+
+inline constexpr int Adf = 0;
+inline constexpr int Off = 1;
+inline constexpr int Vor = 2;
+
+}  // namespace vorAdf
+
+/** Positions of the weather radar switch (WEATHER_RADAR_WXR_TEST_NORM): there is no OFF position */
+namespace weatherRadar {
+
+inline constexpr int Test = 0;
+inline constexpr int Norm = 1;
+
+}  // namespace weatherRadar
+
+/** Positions of the air conditioning pack switches (PNEUMATICS_L_PACK, PNEUMATICS_R_PACK) */
+namespace pack {
+
+inline constexpr int High = 0;
+inline constexpr int Auto = 1;
+inline constexpr int Off = 2;
+
+}  // namespace pack
+
+/** Positions of the isolation valve switch (PNEUMATICS_ISOLATION_VALVE) */
+namespace isolationValve {
+
+inline constexpr int Open = 0;
+inline constexpr int Auto = 1;
+inline constexpr int Closed = 2;
+
+}  // namespace isolationValve
+
+/** Positions of the generator switches (ELECTRICAL_GENERATOR_n, ELECTRICAL_APU_GENERATOR_n) */
+namespace generator {
+
+inline constexpr int On = 0;
+inline constexpr int Neutral = 1;
+inline constexpr int Off = 2;
+
+}  // namespace generator
+
+/** Fuel pumps of the center tank */
+namespace fuel {
+
+/**
+ * The center tank pumps are used when the tank holds more than 453 kg (1000 lb): about 150 US gallons of Jet A. Below
+ * CenterEmptyGallons the tank is considered empty.
+ */
+inline constexpr double CenterMinGallons = 150.0;
+inline constexpr double CenterEmptyGallons = 15.0;
+
+}  // namespace fuel
+
+/** Packs for the takeoff as briefed (briefed::TakeoffPacks) */
+namespace takeoffPacks {
+
+inline constexpr int Off = 0;
+inline constexpr int On = 1;
+
+}  // namespace takeoffPacks
 
 /** Positions of the autobrake selector (input event FWD_PDSTL_AUTOBRAKE) */
 namespace autobrake {
@@ -327,6 +467,8 @@ inline constexpr const char* AntiIce = "antiIce";
 inline constexpr const char* InitialAltitude = "initialAltitude";
 inline constexpr const char* Qnh = "qnh";
 inline constexpr const char* RunwayHeading = "runwayHeading";
+/** Takeoff briefing: packs for the takeoff, OFF or ON (read as takeoffPacks::) */
+inline constexpr const char* TakeoffPacks = "packs";
 /** Approach briefing: last flight of the day, 0 NO or 1 YES (the aircraft is secured only then) */
 inline constexpr const char* LastFlight = "lastFlight";
 

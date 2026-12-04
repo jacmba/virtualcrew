@@ -569,6 +569,9 @@
     "taxiLightsOff": {
       "text": "Taxi lights off."
     },
+    "packsOn": {
+      "text": "Packs on."
+    },
     "letsGetStarted": {
       "text": "Well, let's get it started."
     },

@@ -26,6 +26,9 @@ constexpr double TAKEOFF_THRUST_LEVER = 85.0;
 /** N2 of a running engine, in percent */
 constexpr double RUNNING_N2 = 50.0;
 
+/** Pause between the fasten belts OFF and ON of the chime signal, in milliseconds */
+constexpr int BELTS_CHIME_PAUSE_MS = 400;
+
 constexpr int FLAPS_DEGREES[] = {0, 1, 2, 5, 10, 15, 25, 30, 40};
 
 }  // namespace
@@ -101,7 +104,7 @@ Gestures selector(std::string_view variable, int position) {
 }
 
 Gestures speedbrakeArm(bool armed) {
-    return selector(var::SpeedbrakeLever, armed ? speedbrake::Armed : speedbrake::Down);
+    return oneGesture({set(var::SpeedbrakeLever, armed ? speedbrake::Armed : speedbrake::Down)});
 }
 
 Gestures landingLights(bool on) {
@@ -211,6 +214,109 @@ Gestures transponderTaRa(bool on) {
 Gestures transponderPreflight() {
     return separately({set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
                        set(var::XpdrOperatingMode, xpdr::TaRa)});
+}
+
+Gestures yawDamper(bool on) {
+    return switches({var::YawDamper}, on);
+}
+
+Gestures passengerSign(std::string_view variable, int position) {
+    return selector(variable, position);
+}
+
+Gestures logoLight(bool on) {
+    return switches({var::LogoLight}, on);
+}
+
+Gestures centerFuelPumps(bool on) {
+    return switches({var::FuelPumpCenterLeft, var::FuelPumpCenterRight}, on);
+}
+
+Gestures wingFuelPumps(bool on) {
+    return switches({var::FuelPumpForward1, var::FuelPumpAft1, var::FuelPumpForward2, var::FuelPumpAft2}, on);
+}
+
+Gestures allFuelPumps(bool on) {
+    auto gestures = wingFuelPumps(on);
+    append(gestures, centerFuelPumps(on));
+    return gestures;
+}
+
+Gestures flightDirector(domain::Seat seat, bool on) {
+    // not inverted: 0 OFF, 1 ON
+    return selector(seat == domain::Seat::Captain ? var::FlightDirector1 : var::FlightDirector2,
+                    on ? fcc::On : fcc::Off);
+}
+
+Gestures firstOfficerCourse(int degrees) {
+    return selector(var::Course2, degrees);
+}
+
+Gestures autothrottle(bool on) {
+    return selector(var::Autothrottle, on ? fcc::On : fcc::Off);
+}
+
+Gestures minimumsReset() {
+    return oneGesture({set(var::EfisMinimumsReset2, test::Pushed), set(var::EfisMinimumsReset2, test::Released)});
+}
+
+Gestures vorAdfPointers(domain::Seat seat, int position) {
+    return seat == domain::Seat::Captain
+               ? separately({set(var::VorAdf1Captain, position), set(var::VorAdf2Captain, position)})
+               : separately({set(var::VorAdf1FirstOfficer, position), set(var::VorAdf2FirstOfficer, position)});
+}
+
+Gestures pushButton(std::string_view variable) {
+    return oneGesture({set(variable, test::Pushed), set(variable, test::Released)});
+}
+
+Gestures recall() {
+    return oneGesture({set(var::Recall2, test::Pushed), set(var::Recall2, test::Released)});
+}
+
+Gestures weatherRadar(int position) {
+    return selector(var::WeatherRadarTest, position);
+}
+
+Gestures recircFans(bool on) {
+    return switches({var::RecircFan1, var::RecircFan2}, on);
+}
+
+Gestures packs(int position) {
+    return separately({set(var::LeftPack, position), set(var::RightPack, position)});
+}
+
+Gestures leftPack(int position) {
+    return selector(var::LeftPack, position);
+}
+
+Gestures rightPack(int position) {
+    return selector(var::RightPack, position);
+}
+
+Gestures isolationValve(int position) {
+    return selector(var::IsolationValve, position);
+}
+
+Gestures engineBleeds(bool on) {
+    return switches({var::EngineBleed1, var::EngineBleed2}, on);
+}
+
+Gestures apuBleed(bool on) {
+    return switches({var::ApuBleed}, on);
+}
+
+Gestures generatorOn(std::string_view variable) {
+    return oneGesture({set(variable, generator::On), set(variable, generator::Neutral)});
+}
+
+Gestures fastenBeltsChime() {
+    // OFF, a short pause, ON
+    Gestures gestures = selector(var::FastenBelts, passengerSign::Off);
+    auto on = selector(var::FastenBelts, passengerSign::On);
+    on.front().pauseBeforeMs = BELTS_CHIME_PAUSE_MS;
+    append(gestures, std::move(on));
+    return gestures;
 }
 
 CockpitActions mcpAltitude(int feet) {
@@ -452,6 +558,29 @@ bool pressurizationSet(const VariableReader& aircraft) {
 bool apuOn(const VariableReader& aircraft) {
     const double value = aircraft.read(var::ApuSwitch);
     return value == apu::On || value == apu::Start;
+}
+
+bool packsAt(const VariableReader& aircraft, int position) {
+    return selector(aircraft, var::LeftPack) == position && selector(aircraft, var::RightPack) == position;
+}
+
+double centerFuelGallons(const VariableReader& aircraft) {
+    return aircraft.read(var::FuelCenterQuantity);
+}
+
+bool centerFuelAvailable(const VariableReader& aircraft) {
+    const double gallons = centerFuelGallons(aircraft);
+    return !std::isnan(gallons) && gallons > fuel::CenterMinGallons;
+}
+
+bool centerFuelEmpty(const VariableReader& aircraft) {
+    const double gallons = centerFuelGallons(aircraft);
+    return !std::isnan(gallons) && gallons < fuel::CenterEmptyGallons;
+}
+
+int briefedTakeoffPacks(const VariableReader& aircraft) {
+    const double value = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::TakeoffPacks));
+    return !std::isnan(value) && std::lround(value) == takeoffPacks::Off ? takeoffPacks::Off : takeoffPacks::On;
 }
 
 bool night(const VariableReader& aircraft) {

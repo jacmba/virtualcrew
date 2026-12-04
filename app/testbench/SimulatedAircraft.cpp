@@ -124,7 +124,7 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
             setValue("B:" + action.name, action.value);
             // the speedbrake lever of the Asobo 737 arms the spoilers at 30
             if (action.name == "HANDLING_SPEED_BRAKES") {
-                setValue("A:SPOILERS ARMED", action.value == 30.0 ? 1.0 : 0.0);
+                setValue("A:SPOILERS ARMED", std::abs(action.value - 0.30) < 0.01 ? 1.0 : 0.0);
             }
             // the MCP altitude input event shows in the selected altitude of the Asobo 737
             if (action.name == "FCC_ALTITUDE_SEL") {

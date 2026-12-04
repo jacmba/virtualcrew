@@ -358,6 +358,27 @@ void Timeline::initializeCockpit() {
                             var::HydElectric2Pump}) {
         simulator_.setValue(std::string(name), 1.0);
     }
+    // switches of the panels the first officer sets: 1 OFF for the 0 ON switches, positions not yet the SOP ones
+    for (const auto name : {var::YawDamper, var::LogoLight, var::FuelPumpForward1, var::FuelPumpAft1,
+                            var::FuelPumpForward2, var::FuelPumpAft2, var::FuelPumpCenterLeft,
+                            var::FuelPumpCenterRight, var::RecircFan1, var::RecircFan2, var::EngineBleed1,
+                            var::EngineBleed2, var::ApuBleed, var::Generator1, var::Generator2, var::ApuGenerator1,
+                            var::ApuGenerator2, var::WeatherRadarTest, var::Lnav, var::FlightDirector1,
+                            var::FlightDirector2, var::Autothrottle, var::VorAdf1FirstOfficer,
+                            var::VorAdf2FirstOfficer, var::VorAdf1Captain, var::VorAdf2Captain}) {
+        simulator_.setValue(std::string(name), 1.0);
+    }
+    // the flight directors and the autothrottle are 0 OFF; the pointers are OFF at 1 (set above), LNAV is released
+    for (const auto name : {var::FlightDirector1, var::FlightDirector2, var::Autothrottle, var::Lnav}) {
+        simulator_.setValue(std::string(name), 0.0);
+    }
+    simulator_.setValue(std::string(var::NoSmoking), b38m::passengerSign::On);
+    simulator_.setValue(std::string(var::FastenBelts), b38m::passengerSign::On);
+    simulator_.setValue(std::string(var::LeftPack), b38m::pack::Off);
+    simulator_.setValue(std::string(var::RightPack), b38m::pack::Off);
+    simulator_.setValue(std::string(var::IsolationValve), b38m::isolationValve::Closed);
+    simulator_.setValue(std::string(var::Course1), 270.0);
+    simulator_.setValue(std::string(var::Course2), 90.0);
     simulator_.setValue(std::string(var::PositionLight), b38m::positionLight::Off);
     simulator_.setValue(std::string(var::Autobrake), 1.0);
     simulator_.setValue(std::string(var::EngineStartSwitch1), b38m::ignition::Off);
@@ -531,7 +552,7 @@ void Timeline::pilot() {
         briefTryMs_ = now;
         briefedTakeoff_ = true;
         pilotAction("Takeoff briefing (runway 27L, flaps 5, initial altitude 5000, QNH 1013, V1/VR/V2 140/145/150, "
-                    "cruise FL350, landing elevation 500, anti-ice OFF)");
+                    "cruise FL350, landing elevation 500, anti-ice OFF, packs OFF)");
         session_->performBriefing(domain::BriefingKind::Takeoff, {{"runway", "27L"},
                                                                   {"sid", "LARA2A"},
                                                                   {"initialAltitude", "5000"},
@@ -542,6 +563,7 @@ void Timeline::pilot() {
                                                                   {"v2", "150"},
                                                                   {"thrust", "TO-1"},
                                                                   {"antiIce", "OFF"},
+                                                                  {"packs", "OFF"},
                                                                   {"cruiseAltitude", "FL350"},
                                                                   {"landingElevation", "500"},
                                                                   {"engineFailure", "STANDARD"},
@@ -572,6 +594,7 @@ void Timeline::pilot() {
         held("beacon", quiet, 2000)) {
         beaconOn_ = true;
         pilotSets(std::string(var::BeaconLight), 1.0, "Beacon ON");
+        pilotSets(std::string(var::FastenBelts), b38m::passengerSign::On, "Fasten belts ON (captain)");
     }
     if (status.flowName == "Before start") {
         sawBeforeStartFlow_ = true;
