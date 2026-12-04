@@ -47,8 +47,15 @@ CrewOutput FlowRunner::update(TimeMs now, const VariableReader& aircraft, bool s
                 delayed_ = true;
                 break;
             }
-            startItem(delayed_ ? now : readyAt_, aircraft, output);
-            delayed_ = false;
+            if (delayed_) {
+                // the crew member was busy (speaking, performing an order): a human pause before going on
+                delayed_ = false;
+                readyAt_ = now + humanPauseMs(static_cast<std::uint32_t>(itemIndex_), static_cast<std::uint32_t>(now));
+                if (now < readyAt_) {
+                    break;
+                }
+            }
+            startItem(readyAt_, aircraft, output);
             // the speech of the item has not started yet: nothing else starts in the meantime
             speaking = speaking || !current_->items[itemIndex_].speech.empty();
         }

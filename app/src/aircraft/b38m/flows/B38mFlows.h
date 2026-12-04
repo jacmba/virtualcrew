@@ -19,6 +19,10 @@ inline const std::string PedestalPreflight = "pedestalPreflight";
 inline const std::string BeforeStart = "beforeStartFlow";
 inline const std::string BeforeTaxi = "beforeTaxiFlow";
 inline const std::string LineUp = "lineUpFlow";
+/** Gear up: runway turnoff, taxi and wheel well lights off */
+inline const std::string GearUpLights = "gearUpLightsFlow";
+/** Gear down on the approach: runway turnoff and taxi lights on, wheel well lights on at night */
+inline const std::string GearDownLights = "gearDownLightsFlow";
 inline const std::string AfterTakeoff = "afterTakeoffFlow";
 inline const std::string ClimbTenThousand = "climbTenThousandFlow";
 inline const std::string DescentPreparation = "descentPreparationFlow";

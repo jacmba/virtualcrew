@@ -401,8 +401,9 @@ static void completeFlight(bool lastFlight) {
     ASSERT_EQ(flight.phase(), FlightPhase::Approach);
     EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
     EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
-    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
-    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    // the runway turnoff lights come on with the gear
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 1.0);
     // night: the wing lights come on with the landing lights
     EXPECT_EQ(flight.value(var::WingLight), 0.0);
     EXPECT_TRUE(flight.said("PM:paSeatsForLanding"));
@@ -429,6 +430,11 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::GearHandleDown), 1.0);
     EXPECT_EQ(flight.value(var::SpeedbrakeArmed), 1.0);
     EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Fifteen);
+    flight.run(6000);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
+    EXPECT_EQ(flight.value(var::WheelWellLight), 0.0);  // night
     flight.set(var::IndicatedAirspeed, 150);
     EXPECT_EQ(flight.nextAction(), "Flaps 30");
     flight.press();
@@ -719,4 +725,135 @@ TEST(B38mFlight, LevelOffBelowTheBriefedCruiseAltitudeIsNotCruise) {
     flight.set(var::VerticalSpeed, 0);
     flight.run(500);
     EXPECT_EQ(flight.phase(), FlightPhase::Climb);
+}
+
+namespace {
+
+constexpr double LIGHT_ON = 0.0;
+constexpr double LIGHT_OFF = 1.0;
+
+void allLightsOn(Flight& flight) {
+    for (const auto light : {var::LandingLightLeft, var::LandingLightRight, var::RunwayTurnoffLeft,
+                             var::RunwayTurnoffRight, var::TaxiLight, var::WheelWellLight, var::WingLight}) {
+        flight.set(light, LIGHT_ON);
+    }
+}
+
+void stepToPhase(Flight& flight, FlightPhase phase) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    for (int i = 0; i < 20 && flight.phase() != phase; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    ASSERT_EQ(flight.phase(), phase);
+}
+
+}  // namespace
+
+TEST(B38mFlight, LightsGoOffAfterGearUpWithoutFlapsOrChecklist) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Takeoff);
+    allLightsOn(flight);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, 1);
+    flight.set(var::IndicatedAltitude, 800);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.run(10000);
+    // the gear is down: nothing changes
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_ON);
+
+    // the pilot retracts the gear himself, the flaps stay where they are and the takeoff is not completed
+    flight.set(var::GearHandleDown, 0);
+    flight.run(10000);
+    EXPECT_NE(flight.phase(), FlightPhase::Climb);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::WheelWellLight), LIGHT_OFF);
+    // landing and wing lights stay on until 10000 ft
+    EXPECT_EQ(flight.value(var::LandingLightLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::WingLight), LIGHT_ON);
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::AfterTakeoff));
+}
+
+TEST(B38mFlight, LandingAndWingLightsGoOffAboveTenThousandWithoutTheClimbPhase) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::Takeoff);
+    allLightsOn(flight);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, 0);
+    flight.set(var::IndicatedAltitude, 9000);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.run(10000);
+    EXPECT_EQ(flight.value(var::LandingLightLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::WingLight), LIGHT_ON);
+
+    flight.set(var::IndicatedAltitude, 10500);
+    flight.run(10000);
+    EXPECT_NE(flight.phase(), FlightPhase::Climb);
+    EXPECT_EQ(flight.value(var::LandingLightLeft), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::LandingLightRight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::WingLight), LIGHT_OFF);
+}
+
+namespace {
+
+void approachWithGear(Flight& flight, bool night) {
+    stepToPhase(flight, FlightPhase::Approach);
+    flight.set(var::OnGround, 0);
+    flight.set(var::TimeOfDay, night ? 3 : 1);
+    flight.set(var::GearHandleDown, 0);
+    flight.set(var::IndicatedAltitude, 3000);
+    flight.set(var::RadioAltitude, 2500);
+    flight.set(var::VerticalSpeed, -700);
+    for (const auto light : {var::LandingLightLeft, var::LandingLightRight, var::RunwayTurnoffLeft,
+                             var::RunwayTurnoffRight, var::TaxiLight, var::WheelWellLight, var::WingLight}) {
+        flight.set(light, LIGHT_OFF);
+    }
+    flight.run(10000);
+    // the gear is still up
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_OFF);
+}
+
+}  // namespace
+
+TEST(B38mFlight, GearDownTurnsOnTheTurnoffAndTaxiLightsAndTheWheelWellAtNight) {
+    Flight flight;
+    approachWithGear(flight, true);
+    flight.set(var::GearHandleDown, 1);
+    flight.run(10000);
+    EXPECT_EQ(flight.phase(), FlightPhase::Approach);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::WheelWellLight), LIGHT_ON);
+}
+
+TEST(B38mFlight, GearDownLeavesTheWheelWellLightsOffByDay) {
+    Flight flight;
+    approachWithGear(flight, false);
+    flight.set(var::GearHandleDown, 1);
+    flight.run(10000);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::WheelWellLight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::WingLight), LIGHT_OFF);
+}
+
+TEST(B38mFlight, TaxiLightsOffFlowLeavesTheWheelWellLightsAlone) {
+    Flight flight;
+    stepToPhase(flight, FlightPhase::AfterLanding);
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    allLightsOn(flight);
+    flight.settle();
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
+    ASSERT_EQ(flight.nextAction(), "Taxi lights off");
+    flight.press();
+    flight.settle();
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::TaxiLight), LIGHT_OFF);
+    EXPECT_EQ(flight.value(var::WheelWellLight), LIGHT_ON);
 }

@@ -40,6 +40,8 @@ public:
 
     [[nodiscard]] bool speaking(domain::TimeMs now) const { return now < busyUntil_; }
     [[nodiscard]] std::size_t pending() const { return queue_.size(); }
+    /** Gestures of a phrase already started still to be performed (e.g. the flaps after the gear) */
+    [[nodiscard]] bool acting() const { return !plan_.empty(); }
     /** The last phrase started, if any */
     [[nodiscard]] const std::optional<SpokenPhrase>& lastPhrase() const { return last_; }
     /** Takes the phrases started since the last call */

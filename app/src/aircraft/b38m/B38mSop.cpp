@@ -247,6 +247,9 @@ domain::CrewOutput B38mSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
         // the approach and landing checklists are read again for the next approach
         control.forgetChecklist(checklist::Approach);
         control.forgetChecklist(checklist::Landing);
+        // the lights of the gear are changed again with the gear of the go-around and of the next approach
+        control.forgetFlow(flow::GearUpLights);
+        control.forgetFlow(flow::GearDownLights);
     }
     if (to == FlightPhase::Taxi && from == FlightPhase::Takeoff) {
         // after a rejected takeoff, the line-up and the takeoff are done again
@@ -293,12 +296,14 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         {FlightPhase::Taxi, Kind::Checklist, checklist::BeforeTakeoff},
         // the line-up is started from the taxi phase, entering the holding phase
         {FlightPhase::Taxi, Kind::Flow, flow::LineUp},
+        {FlightPhase::AfterTakeoff, Kind::Flow, flow::GearUpLights},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::AfterTakeoff},
         {FlightPhase::AfterTakeoff, Kind::Checklist, checklist::AfterTakeoff},
         {FlightPhase::Climb, Kind::Flow, flow::ClimbTenThousand},
         {FlightPhase::DescentPreparation, Kind::Flow, flow::DescentPreparation},
         {FlightPhase::Descent, Kind::Checklist, checklist::Descent},
         {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
+        {FlightPhase::Approach, Kind::Flow, flow::GearDownLights},
         {FlightPhase::Approach, Kind::Checklist, checklist::Approach},
         {FlightPhase::Approach, Kind::Checklist, checklist::Landing},
         {FlightPhase::AfterLanding, Kind::Flow, flow::AfterLanding},

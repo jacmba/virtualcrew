@@ -122,7 +122,8 @@ void CrewSession::tick() {
     simulationRunning_ = running;
     if (crew_ && running) {
         // the crew does not start anything while somebody speaks or is about to
-        const bool speaking = speech_.speaking(now) || speech_.pending() > 0;
+        // busy: speaking, phrases waiting, or the gestures of an order still being performed
+        const bool speaking = speech_.speaking(now) || speech_.pending() > 0 || speech_.acting();
         process(crew_->update(now, reader_, settings_.virtualSeat(), speaking));
     }
 

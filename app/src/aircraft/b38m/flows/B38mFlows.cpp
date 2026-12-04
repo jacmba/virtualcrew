@@ -353,6 +353,25 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                       }},
                      {}});
 
+    // gear up after takeoff (also in a go-around climb): runway turnoff, taxi and wheel well lights off, whatever the
+    // state of the flaps, the takeoff procedure and the checklists
+    flows.push_back({{flow::GearUpLights,
+                      "Gear up lights",
+                      {
+                          act("Runway turnoff lights ... OFF", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(false); },
+                              [](const VariableReader& a) { return state::runwayTurnoffLightsOn(a); }),
+                          act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
+                              [](const VariableReader& a) { return state::taxiLightOn(a); }),
+                          act("Wheel well lights ... OFF", 1500,
+                              [](const VariableReader&) { return controls::wheelWellLights(false); },
+                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
+                      }},
+                     [](const SopContext& c) {
+                         return state::airborne(c.aircraft) && !state::gearDown(c.aircraft) &&
+                                (inPhase(c, FlightPhase::Takeoff) || inPhase(c, FlightPhase::AfterTakeoff) ||
+                                 inPhase(c, FlightPhase::Climb) || inPhase(c, FlightPhase::GoAround));
+                     }});
+
     // after takeoff: once the flaps are up
     flows.push_back({{flow::AfterTakeoff,
                       "After takeoff",
@@ -362,11 +381,6 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader&) { return controls::autobrake(autobrake::Off); },
                               [](const VariableReader& a) { return state::autobrake(a) != autobrake::Off; }),
                           verify("Engine start switches ... As needed", 2000),
-                          act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
-                              [](const VariableReader& a) { return state::taxiLightOn(a); }),
-                          act("Wheel well lights ... OFF", 1500,
-                              [](const VariableReader&) { return controls::wheelWellLights(false); },
-                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
                       }},
                      [](const SopContext& c) {
                          const auto* takeoff = c.crew.procedure(TAKEOFF_PROCEDURE_ID);
@@ -379,13 +393,14 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                       {
                           act("Landing lights ... OFF", 2000, [](const VariableReader&) { return controls::landingLights(false); },
                               [](const VariableReader& a) { return state::landingLightsOn(a); }),
-                          act("Runway turnoff lights ... OFF", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(false); },
-                              [](const VariableReader& a) { return state::runwayTurnoffLightsOn(a); }),
                           act("Wing lights ... OFF", 1500, [](const VariableReader&) { return controls::wingLights(false); },
                               [](const VariableReader& a) { return state::wingLightsOn(a); }),
                       }},
                      [](const SopContext& c) {
-                         return inPhase(c, FlightPhase::Climb) &&
+                         const auto phase = c.crew.phase();
+                         return state::airborne(c.aircraft) &&
+                                (phase == FlightPhase::Takeoff || phase == FlightPhase::AfterTakeoff ||
+                                 phase == FlightPhase::Climb || phase == FlightPhase::Cruise) &&
                                 c.aircraft.read(var::IndicatedAltitude) > TEN_THOUSAND_FEET;
                      }});
 
@@ -411,8 +426,6 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                       {
                           act("Landing lights ... ON", 2000, [](const VariableReader&) { return controls::landingLights(true); },
                               [](const VariableReader& a) { return !state::landingLightsOn(a); }),
-                          act("Runway turnoff lights ... ON", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
-                              [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
                           act("Wing lights ... ON (night)", 1500, [](const VariableReader&) { return controls::wingLights(true); },
                               [](const VariableReader& a) { return state::night(a) && !state::wingLightsOn(a); }),
                           announce("Cabin ... Notify", 1500, "paSeatsForLanding"),
@@ -421,6 +434,25 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                          const auto phase = c.crew.phase();
                          return (phase == FlightPhase::Descent || phase == FlightPhase::Approach) &&
                                 c.aircraft.read(var::IndicatedAltitude) < TEN_THOUSAND_FEET;
+                     }});
+
+    // gear down on the approach (also a new approach after a go-around): runway turnoff and taxi lights on, wheel well
+    // lights at night
+    flows.push_back({{flow::GearDownLights,
+                      "Gear down lights",
+                      {
+                          act("Runway turnoff lights ... ON", 1500, [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
+                              [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
+                          act("Taxi light ... ON", 1500, [](const VariableReader&) { return controls::taxiLight(true); },
+                              [](const VariableReader& a) { return !state::taxiLightOn(a); }),
+                          act("Wheel well lights ... ON (night)", 1500,
+                              [](const VariableReader&) { return controls::wheelWellLights(true); },
+                              [](const VariableReader& a) { return state::night(a) && !state::wheelWellLightsOn(a); }),
+                      }},
+                     [](const SopContext& c) {
+                         const auto phase = c.crew.phase();
+                         return state::airborne(c.aircraft) && state::gearDown(c.aircraft) &&
+                                (phase == FlightPhase::Descent || phase == FlightPhase::Approach);
                      }});
 
     Flow afterLanding{flow::AfterLanding,
@@ -462,9 +494,6 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader& a) { return !state::switchesOff(a, {var::RunwayTurnoffLeft, var::RunwayTurnoffRight}); }),
                           act("Taxi light ... OFF", 1500, [](const VariableReader&) { return controls::taxiLight(false); },
                               [](const VariableReader& a) { return !state::switchesOff(a, {var::TaxiLight}); }),
-                          act("Wheel well lights ... OFF", 1500,
-                              [](const VariableReader&) { return controls::wheelWellLights(false); },
-                              [](const VariableReader& a) { return state::wheelWellLightsOn(a); }),
                       }},
                      {}});
 

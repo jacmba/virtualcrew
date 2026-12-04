@@ -181,9 +181,9 @@ TEST(FlowRunner, NothingStartsWhileSomebodySpeaks) {
 
     const auto actions = timeline(runner, aircraft, 15000, [speechEnd](TimeMs now) { return now < speechEnd; });
     ASSERT_EQ(actions.size(), 2u);
-    // the first item waited for the end of the speech, the second one follows its duration
-    EXPECT_GE(actions[0].first, speechEnd);
-    EXPECT_LE(actions[0].first, speechEnd + 100);
+    // the first item waited for the end of the speech and a human pause, the second one follows its duration
+    EXPECT_GE(actions[0].first, speechEnd + 400);
+    EXPECT_LE(actions[0].first, speechEnd + 800);
     EXPECT_GE(actions[1].first - actions[0].first, 1000);
 }
 
@@ -201,7 +201,9 @@ TEST(FlowRunner, TheNextItemWaitsForTheSpeechOfTheCurrentOne) {
     ASSERT_EQ(first.speech.size(), 1u);
     EXPECT_TRUE(runner.update(reaction + 600, aircraft, true).actions.empty());
     EXPECT_TRUE(runner.update(reaction + 3000, aircraft, true).actions.empty());
-    EXPECT_EQ(names(runner.update(reaction + 3100, aircraft, false).actions), (Names{"NEXT"}));
+    // the speech is over: a human pause before the next item
+    EXPECT_TRUE(runner.update(reaction + 3100, aircraft, false).actions.empty());
+    EXPECT_EQ(names(runner.update(reaction + 3900, aircraft, false).actions), (Names{"NEXT"}));
 }
 
 namespace {
