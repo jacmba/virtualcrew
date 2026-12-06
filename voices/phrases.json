@@ -14,8 +14,11 @@
     "eightyKnots": {
       "text": "Eighty knots."
     },
-    "checked": {
-      "text": "Checked."
+    "check": {
+      "text": "Check."
+    },
+    "v1Rotate": {
+      "text": "Vee one, rotate."
     },
     "v1": {
       "text": "Vee one."
@@ -573,7 +576,7 @@
       "text": "Packs on."
     },
     "letsGetStarted": {
-      "text": "Well, let's get it started."
+      "text": "OK, let's get it started."
     },
     "okay": {
       "text": "OK!"

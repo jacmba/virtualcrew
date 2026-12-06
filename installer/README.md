@@ -96,7 +96,7 @@ installer/
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build.ps1                 # dev build + tests
-powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload <payload.zip> -Version 0.2.0
+powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload <payload.zip> -Version 0.3.0
 ```
 
 The wizard cannot be exercised by the unit tests (the logic it calls is); check the look with `/preview`.

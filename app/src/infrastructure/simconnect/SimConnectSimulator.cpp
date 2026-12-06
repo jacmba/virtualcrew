@@ -21,6 +21,14 @@ namespace {
 
 constexpr qint64 kRetryIntervalMs = 3000;
 constexpr qint64 kEnumerateRetryMs = 5000;
+// Input events set by us are read back right away and once more after this delay
+constexpr auto kReadBackDelay = std::chrono::milliseconds(1000);
+// Every subscribed input event is read again at this interval, to catch changes the subscription did not report
+constexpr qint64 kRefreshIntervalMs = 5000;
+// A refresh whose answers did not arrive in this time is abandoned
+constexpr qint64 kRefreshTimeoutMs = 15000;
+// Differences found by the refresh which are logged (the rest is silent)
+constexpr unsigned kMaxLoggedDifferences = 20;
 constexpr const char* kShowEventName = "VirtualCrew.SHOW";
 constexpr const char* kClientName = "Virtual Crew";
 
@@ -139,6 +147,7 @@ void SimConnectSimulator::poll() {
         (!enumerateTimer_.isValid() || enumerateTimer_.elapsed() >= kEnumerateRetryMs)) {
         enumerateInputEvents();
     }
+    serviceInputEventReads();
 }
 
 void SimConnectSimulator::tryConnect() {
@@ -172,7 +181,7 @@ void SimConnectSimulator::setupConnection() {
     eventRequests_.clear();
     groupEvents_.clear();
     subscribedInputs_.clear();
-    pendingGets_.clear();
+    clearInputEventReads();
     inputEvents_.clear();
     inputEventsComplete_ = false;
     warnedMissing_.clear();
@@ -231,7 +240,7 @@ void SimConnectSimulator::closeConnection() {
     inputEventsComplete_ = false;
     warnedMissing_.clear();
     subscribedInputs_.clear();
-    pendingGets_.clear();
+    clearInputEventReads();
     retryTimer_.start();
 }
 
@@ -285,10 +294,13 @@ void SimConnectSimulator::dispatch(const void* raw) {
         case SIMCONNECT_RECV_ID_GET_INPUT_EVENT: {
             const auto* m = static_cast<const SIMCONNECT_RECV_GET_INPUT_EVENT*>(raw);
             const auto it = pendingGets_.find(m->dwRequestID);
-            if (it != pendingGets_.end()) {
-                const std::uint64_t hash = it->second;
+            if (it != pendingGets_.end()) {  // an unknown request id (stale, other aircraft) is ignored
+                const PendingGet request = it->second;
                 pendingGets_.erase(it);
-                onInputEventValue(hash, m->eType, &m->Value);
+                if (request.source == ReadSource::Periodic && refreshOutstanding_ > 0) {
+                    --refreshOutstanding_;
+                }
+                onInputEventValue(request.hash, m->eType, &m->Value, request.source);
             }
             break;
         }
@@ -459,11 +471,22 @@ void SimConnectSimulator::warnMissingInputEvent(const std::string& name) {
     }
 }
 
-void SimConnectSimulator::onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value) {
+void SimConnectSimulator::onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value,
+                                            ReadSource source) {
     if (type != SIMCONNECT_INPUT_EVENT_TYPE_DOUBLE) {
         return;
     }
     const double number = readDouble(value);
+    if (source != ReadSource::Immediate && refreshDifferences_ < kMaxLoggedDifferences) {
+        // A delayed or periodic read found a value the subscription did not report
+        if (const auto* known = inputEvents_.findByHash(hash); known != nullptr && !std::isnan(known->value) &&
+                                                               known->value != number) {
+            ++refreshDifferences_;
+            qInfo("SimConnect: input event \"%s\" was stale in the cache (%g, now %g, %s) [%u/%u]",
+                  known->name.c_str(), known->value, number, source == ReadSource::Delayed ? "read-back" : "periodic",
+                  refreshDifferences_, kMaxLoggedDifferences);
+        }
+    }
     if (!inputEvents_.setValue(hash, number)) {
         return;
     }
@@ -491,7 +514,7 @@ void SimConnectSimulator::onAircraftLoaded() {
     inputEventsComplete_ = false;
     warnedMissing_.clear();
     subscribedInputs_.clear();
-    pendingGets_.clear();
+    clearInputEventReads();
     enumerateTimer_.invalidate();
     resetInputEventValues();
 }
@@ -510,7 +533,7 @@ void SimConnectSimulator::updateIdentity(const app::AircraftIdentity& identity) 
     inputEventsComplete_ = false;
     warnedMissing_.clear();
         subscribedInputs_.clear();
-        pendingGets_.clear();
+        clearInputEventReads();
         resetInputEventValues();
     }
     enumerateTimer_.invalidate();  // poll() asks for the input events
@@ -650,10 +673,76 @@ void SimConnectSimulator::applyInputEventSubscriptions() {
         subscribedInputs_.insert(hash);
         succeeded(SimConnect_SubscribeInputEvent(h, hash), "subscribe input event");
         // Subscribing only reports changes: read the current value too
-        const unsigned requestId = ReqGetInputFirst + (nextGetRequest_++ % 100000);
-        pendingGets_[requestId] = hash;
-        succeeded(SimConnect_GetInputEvent(h, requestId, hash), "get input event");
+        requestInputEvent(hash, ReadSource::Immediate);
     }
+}
+
+void SimConnectSimulator::requestInputEvent(std::uint64_t hash, ReadSource source) {
+    if (handle_ == nullptr) {
+        return;
+    }
+    const unsigned requestId = ReqGetInputFirst + (nextGetRequest_++ % 100000);
+    if (SUCCEEDED(SimConnect_GetInputEvent(static_cast<HANDLE>(handle_), requestId, hash))) {
+        pendingGets_[requestId] = PendingGet{hash, source};
+        if (source == ReadSource::Periodic) {
+            ++refreshOutstanding_;
+        }
+    }
+}
+
+void SimConnectSimulator::scheduleReadBack(std::uint64_t hash) {
+    // No read right now: it would fix the cache and hide a subscription which does not report our own change
+    const auto due = std::chrono::steady_clock::now() + kReadBackDelay;
+    for (auto& read : delayedReads_) {
+        if (read.hash == hash) {  // one pending delayed read per input event
+            read.due = due;
+            return;
+        }
+    }
+    delayedReads_.push_back(DelayedRead{hash, due});
+}
+
+void SimConnectSimulator::serviceInputEventReads() {
+    if (handle_ == nullptr || !inFlight_) {
+        return;
+    }
+    const auto now = std::chrono::steady_clock::now();
+    for (auto it = delayedReads_.begin(); it != delayedReads_.end();) {
+        if (it->due <= now) {
+            const std::uint64_t hash = it->hash;
+            it = delayedReads_.erase(it);
+            if (subscribedInputs_.contains(hash)) {
+                requestInputEvent(hash, ReadSource::Delayed);
+            }
+        } else {
+            ++it;
+        }
+    }
+
+    if (subscribedInputs_.empty() || (refreshTimer_.isValid() && refreshTimer_.elapsed() < kRefreshIntervalMs)) {
+        return;
+    }
+    if (refreshOutstanding_ > 0) {
+        if (refreshTimer_.elapsed() < kRefreshTimeoutMs) {
+            return;  // the previous refresh is still pending
+        }
+        // Its answers are lost: forget them and start again
+        for (auto it = pendingGets_.begin(); it != pendingGets_.end();) {
+            it = it->second.source == ReadSource::Periodic ? pendingGets_.erase(it) : std::next(it);
+        }
+        refreshOutstanding_ = 0;
+    }
+    refreshTimer_.start();
+    for (const std::uint64_t hash : subscribedInputs_) {
+        requestInputEvent(hash, ReadSource::Periodic);
+    }
+}
+
+void SimConnectSimulator::clearInputEventReads() {
+    pendingGets_.clear();
+    delayedReads_.clear();
+    refreshOutstanding_ = 0;
+    refreshTimer_.invalidate();
 }
 
 // --- Actions ----------------------------------------------------------------------------------------------------------
@@ -703,8 +792,11 @@ void SimConnectSimulator::executeAction(const domain::CockpitAction& action) {
                 return;
             }
             double value = action.value;
-            succeeded(SimConnect_SetInputEvent(h, entry->hash, static_cast<DWORD>(sizeof(value)), &value),
-                      action.name.c_str());
+            if (succeeded(SimConnect_SetInputEvent(h, entry->hash, static_cast<DWORD>(sizeof(value)), &value),
+                      action.name.c_str())) {
+                // The subscription may not report our own change: read it back later
+                scheduleReadBack(entry->hash);
+            }
             break;
         }
         case Kind::SetVariable: {

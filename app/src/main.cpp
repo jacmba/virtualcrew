@@ -18,6 +18,7 @@
 #include "infrastructure/clock/SteadyClock.h"
 #include "infrastructure/input/JoystickCapture.h"
 #include "infrastructure/input/WindowsButtonInput.h"
+#include "infrastructure/logging/FileLog.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
 #include "infrastructure/simconnect/SimConnectSimulator.h"
 #include "infrastructure/web/WebPanelServer.h"
@@ -62,6 +63,7 @@ int main(int argc, char* argv[]) {
     if (!lock.tryLock(100)) {
         return 0;
     }
+    vc::infra::installFileLog();  // after the lock: a second instance must not rotate the log of the first
 
     vc::infra::SteadyClock clock;
     vc::infra::SimConnectSimulator simulator;

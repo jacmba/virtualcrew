@@ -20,6 +20,12 @@ constexpr double TAKEOFF_ROLL_SPEED = 40.0;
 constexpr double EIGHTY_KNOTS = 80.0;
 /** "Thrust set" is announced before this speed */
 constexpr double THRUST_SET_LATEST_SPEED = 80.0;
+/** Lever position (percent) from which "thrust set" is called at 40 kt: derated and autothrottle takeoffs stay low */
+constexpr double THRUST_SET_LEVER = 60.0;
+/** "Thrust set" is called at this speed whatever the levers show */
+constexpr double THRUST_SET_ANY_LEVER_SPEED = 60.0;
+/** VR - V1 up to this gap, or an unknown VR: one combined "V1, rotate" call, in knots */
+constexpr double COMBINED_V1_ROTATE_GAP = 3.0;
 /** Radio altitude above which the climb is considered established, in feet */
 constexpr double POSITIVE_RATE_RADIO_ALTITUDE = 20.0;
 /** Acceleration height: flaps retraction above it, in feet */
@@ -50,6 +56,17 @@ bool climbing(const VariableReader& aircraft) {
 
 bool aboveAccelerationHeight(const VariableReader& aircraft) {
     return airborne(aircraft) && aircraft.read(var::RadioAltitude) > ACCELERATION_HEIGHT;
+}
+
+/** One call "V1, rotate" when VR is unknown or at most 3 kt above V1 (V1 itself must be known) */
+bool combinedV1Rotate(const VariableReader& aircraft) {
+    const auto v1 = state::v1(aircraft);
+    const auto vr = state::vr(aircraft);
+    return v1 && (!vr || *vr - *v1 <= COMBINED_V1_ROTATE_GAP);
+}
+
+bool tooLateForV1(const VariableReader& aircraft) {
+    return ias(aircraft) > state::v1(aircraft).value_or(0.0) + LATE_CALLOUT_MARGIN;
 }
 
 std::function<std::optional<PhraseId>(const VariableReader&)> confirm(PhraseId phrase) {
@@ -106,14 +123,17 @@ domain::Procedure takeoffProcedure() {
         // the takeoff was started without the announcement, the crew goes on with the callouts
         [](const VariableReader& a) { return ias(a) >= TAKEOFF_ROLL_SPEED; },
         "takeoff",
-        {},
+        confirm("check"),
         std::nullopt,
         // the landing and runway turnoff lights are switched on by the line-up flow
         {},
     });
     procedure.steps.emplace_back(CalloutStep{
         "thrustSet",
-        [](const VariableReader& a) { return state::takeoffThrust(a) && ias(a) >= TAKEOFF_ROLL_SPEED; },
+        [](const VariableReader& a) {
+            return (state::thrustLeversAbove(a, THRUST_SET_LEVER) && ias(a) >= TAKEOFF_ROLL_SPEED) ||
+                   ias(a) >= THRUST_SET_ANY_LEVER_SPEED;
+        },
         [](const VariableReader& a) { return ias(a) >= THRUST_SET_LATEST_SPEED || airborne(a); },
         "thrustSet",
         std::nullopt,
@@ -123,21 +143,26 @@ domain::Procedure takeoffProcedure() {
         [](const VariableReader& a) { return ias(a) >= EIGHTY_KNOTS; },
         [](const VariableReader& a) { return airborne(a); },
         "eightyKnots",
-        PhraseId("checked"),
+        PhraseId("check"),
     });
     procedure.steps.emplace_back(CalloutStep{
         "v1",
-        [](const VariableReader& a) { return ias(a) >= a.read(var::V1); },
-        [](const VariableReader& a) {
-            return !state::hasValue(a, var::V1) || ias(a) > a.read(var::V1) + LATE_CALLOUT_MARGIN;
-        },
+        [](const VariableReader& a) { return ias(a) >= state::v1(a).value_or(0.0); },
+        [](const VariableReader& a) { return !state::v1(a) || combinedV1Rotate(a) || tooLateForV1(a); },
         "v1",
         std::nullopt,
     });
     procedure.steps.emplace_back(CalloutStep{
+        "v1Rotate",
+        [](const VariableReader& a) { return ias(a) >= state::v1(a).value_or(0.0); },
+        [](const VariableReader& a) { return !combinedV1Rotate(a) || tooLateForV1(a); },
+        "v1Rotate",
+        std::nullopt,
+    });
+    procedure.steps.emplace_back(CalloutStep{
         "rotate",
-        [](const VariableReader& a) { return ias(a) >= a.read(var::VR); },
-        [](const VariableReader& a) { return !state::hasValue(a, var::VR) || airborne(a); },
+        [](const VariableReader& a) { return ias(a) >= state::vr(a).value_or(0.0); },
+        [](const VariableReader& a) { return !state::vr(a) || combinedV1Rotate(a) || airborne(a); },
         "rotate",
         std::nullopt,
     });
@@ -149,7 +174,8 @@ domain::Procedure takeoffProcedure() {
 
     procedure.abort = domain::Procedure::Abort{
         [](const VariableReader& a, std::size_t) {
-            return state::onGround(a) && (!state::hasValue(a, var::V1) || ias(a) < a.read(var::V1));
+            const auto v1 = state::v1(a);
+            return state::onGround(a) && (!v1 || ias(a) < *v1);
         },
         "reject",
         {},

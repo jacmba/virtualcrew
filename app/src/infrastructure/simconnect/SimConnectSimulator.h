@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <set>
@@ -46,6 +47,9 @@ public:
         const std::vector<std::string>& names) const override;
 
 private:
+    /** Why an input event is read: Delayed and Periodic reads log a cache value which was stale (Immediate: at subscribe time) */
+    enum class ReadSource { Immediate, Delayed, Periodic };
+
     /** A crew button (primary or secondary) bound to a local variable */
     struct VariableButton {
         std::string variable;  // "L:NAME", empty if not bound
@@ -67,7 +71,7 @@ private:
     void onSystemState(const void* message);
     void onSimObjectData(const void* message);
     void onEnumerateInputEvents(const void* message);
-    void onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value);
+    void onInputEventValue(std::uint64_t hash, std::uint32_t type, const void* value, ReadSource source = ReadSource::Immediate);
 
     // State
     void setInFlight(bool inFlight);
@@ -77,6 +81,13 @@ private:
     // Requests to the simulator
     void applyVariableSubscription();
     void applyInputEventSubscriptions();
+    /** Asks for the current value of an input event; the answer goes through pendingGets_ */
+    void requestInputEvent(std::uint64_t hash, ReadSource source);
+    /** Re-reads an input event ~1 s after a SetInputEvent (the simulator may apply it on a later frame); one per hash */
+    void scheduleReadBack(std::uint64_t hash);
+    /** Runs the delayed read backs and the periodic refresh which are due */
+    void serviceInputEventReads();
+    void clearInputEventReads();
     void warnMissingInputEvent(const std::string& name);
     void enumerateInputEvents();
     void applyBindings();
@@ -115,8 +126,21 @@ private:
     std::set<std::string> warnedMissing_;    // input events reported as missing, once per name
     QElapsedTimer enumerateTimer_;
     std::set<std::uint64_t> subscribedInputs_;
-    std::unordered_map<unsigned, std::uint64_t> pendingGets_;  // GetInputEvent request id -> hash
+    /** An outstanding SimConnect_GetInputEvent */
+    struct PendingGet {
+        std::uint64_t hash = 0;
+        ReadSource source = ReadSource::Immediate;
+    };
+    struct DelayedRead {
+        std::uint64_t hash = 0;
+        std::chrono::steady_clock::time_point due;
+    };
+    std::unordered_map<unsigned, PendingGet> pendingGets_;  // GetInputEvent request id -> request
     unsigned nextGetRequest_ = 0;
+    std::vector<DelayedRead> delayedReads_;  // read backs after SetInputEvent, one per hash
+    QElapsedTimer refreshTimer_;             // last periodic refresh
+    unsigned refreshOutstanding_ = 0;        // periodic reads not answered yet
+    unsigned refreshDifferences_ = 0;        // differences found (logged up to a limit)
 
     // Actions
     std::unordered_map<std::string, unsigned> clientEvents_;  // event name -> client event id (this connection)

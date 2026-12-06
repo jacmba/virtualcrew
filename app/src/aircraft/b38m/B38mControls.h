@@ -67,7 +67,7 @@ domain::Gestures apuStart();
 domain::Gestures apuOff();
 /** Autobrake selector to a position of autobrake:: */
 domain::Gestures autobrake(int position);
-/** Transponder TA/RA (mode ON, TCAS TA/RA) or standby (mode STBY, TCAS XPNDR) */
+/** Transponder TA/RA (mode ON, TCAS TA/RA) or standby (mode STBY, operating mode ALT OFF as at the start) */
 domain::Gestures transponderTaRa(bool on);
 /** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
 domain::Gestures transponderPreflight();
@@ -96,7 +96,7 @@ domain::Gestures vorAdfPointers(domain::Seat seat, int position);
 /** Short press of a push button: pushed, then released */
 domain::Gestures pushButton(std::string_view variable);
 domain::Gestures recall();
-/** Weather radar switch to a position of weatherRadar:: */
+/** Weather radar switch to a position of weatherRadar:: (TEST is OFF, NORM is ON: two stable positions) */
 domain::Gestures weatherRadar(int position);
 domain::Gestures recircFans(bool on);
 /** Both pack switches, left then right, to a position of pack:: */
@@ -140,6 +140,8 @@ bool enginesShutDown(const domain::VariableReader& aircraft);
 bool starting(const domain::VariableReader& aircraft);
 /** Both thrust levers forward (takeoff or go-around thrust) */
 bool takeoffThrust(const domain::VariableReader& aircraft);
+/** Both thrust levers are at or above a position (percent): "thrust set" on a derated or autothrottle takeoff */
+bool thrustLeversAbove(const domain::VariableReader& aircraft, double percent);
 /** A positive value is set, e.g. a V speed of the FMC */
 bool hasValue(const domain::VariableReader& aircraft, std::string_view name);
 /** The SSR policy of IVAO: TA/RA at the line-up, STBY after landing (VATSIM: before start, at the parking) */
@@ -156,6 +158,9 @@ bool headingBugSet(const domain::VariableReader& aircraft);
 bool altimetersSet(const domain::VariableReader& aircraft);
 /** Last flight of the day as briefed in the approach briefing: the aircraft is secured only then */
 bool lastFlight(const domain::VariableReader& aircraft);
+/** V1 and VR in knots: the briefed value if there is one, else the aircraft's (FMC), nullopt if unknown */
+std::optional<double> v1(const domain::VariableReader& aircraft);
+std::optional<double> vr(const domain::VariableReader& aircraft);
 /** Flaps index for the takeoff as briefed (5 by default) */
 int briefedTakeoffFlaps(const domain::VariableReader& aircraft);
 /** Flaps index for the landing as briefed (30 by default) */
@@ -167,7 +172,12 @@ bool switchesOff(const domain::VariableReader& aircraft, std::initializer_list<s
 int selector(const domain::VariableReader& aircraft, std::string_view variable);
 /** Position of the position light switch, -1 if unknown */
 int positionLight(const domain::VariableReader& aircraft);
+/**
+ * The OFF variants are true only when every switch reads OFF: an unknown or partial reading is not "off". An item that
+ * switches a light OFF acts unless this holds (like an ON item acts unless the switches are confirmed ON).
+ */
 bool taxiLightOn(const domain::VariableReader& aircraft);
+bool taxiLightOff(const domain::VariableReader& aircraft);
 bool probeHeatOn(const domain::VariableReader& aircraft);
 bool probeHeatOff(const domain::VariableReader& aircraft);
 bool windowHeatOn(const domain::VariableReader& aircraft);
@@ -192,8 +202,11 @@ std::optional<int> briefedLandingAltitude(const domain::VariableReader& aircraft
 bool pressurizationSet(const domain::VariableReader& aircraft);
 /** Both fixed landing lights are on */
 bool landingLightsOn(const domain::VariableReader& aircraft);
+bool landingLightsOff(const domain::VariableReader& aircraft);
 /** APU running (or starting): its switch is not OFF */
 bool apuOn(const domain::VariableReader& aircraft);
+/** The APU runs: its speed is above 95 % (independent of the reading of its switch) */
+bool apuRunning(const domain::VariableReader& aircraft);
 /** Both pack switches at a position of pack:: */
 bool packsAt(const domain::VariableReader& aircraft, int position);
 /** Fuel in the center tank, in gallons; NaN if unknown */
@@ -207,9 +220,12 @@ int briefedTakeoffPacks(const domain::VariableReader& aircraft);
 /** Dusk or night (E:TIME OF DAY 2 or 3) */
 bool night(const domain::VariableReader& aircraft);
 bool wingLightsOn(const domain::VariableReader& aircraft);
+bool wingLightsOff(const domain::VariableReader& aircraft);
 bool wheelWellLightsOn(const domain::VariableReader& aircraft);
+bool wheelWellLightsOff(const domain::VariableReader& aircraft);
 /** Both runway turnoff lights are on */
 bool runwayTurnoffLightsOn(const domain::VariableReader& aircraft);
+bool runwayTurnoffLightsOff(const domain::VariableReader& aircraft);
 /** Position of the autobrake selector, -1 if unknown */
 int autobrake(const domain::VariableReader& aircraft);
 /** Position of the autobrake selector for the landing as briefed (2 by default) */

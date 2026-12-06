@@ -121,6 +121,8 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
     switch (action.kind) {
         case Kind::SetVariable: setValue(action.name, action.value); break;
         case Kind::InputEvent:
+            // every input event keeps its value (stable switches, e.g. the weather radar TEST/NORM switch); the
+            // spring-loaded ones are sent repeatedly by the crew and set back to neutral at the end of the hold
             setValue("B:" + action.name, action.value);
             // the speedbrake lever of the Asobo 737 arms the spoilers at 30
             if (action.name == "HANDLING_SPEED_BRAKES") {

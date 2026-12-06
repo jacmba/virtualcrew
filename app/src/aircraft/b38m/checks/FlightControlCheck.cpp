@@ -12,11 +12,18 @@ using domain::Utterance;
 
 namespace {
 
-constexpr double FULL = 0.9;
-constexpr double NEUTRAL = 0.05;
+// The rudder gets more tolerance than the yoke: with the pedal sensitivity curves users apply, the pedals often never
+// reach 0.9 and the calls would never happen.
+constexpr double YOKE_FULL = 0.9;
+constexpr double YOKE_NEUTRAL = 0.05;
+constexpr double RUDDER_FULL = 0.7;
+constexpr double RUDDER_NEUTRAL = 0.1;
 
 struct Axis {
     std::string_view variable;
+    /** Deflection (absolute value) from which the axis counts as full, and below which as neutral */
+    double full;
+    double neutral;
     /** Phrases of the negative and positive full deflections */
     const char* negative;
     const char* positive;
@@ -24,9 +31,9 @@ struct Axis {
 
 // TODO(b38m): verify the signs of the yoke axes in the Asobo 737 (positive Y assumed aft)
 constexpr Axis AXES[] = {
-    {var::YokeY, "fullForward", "fullAft"},
-    {var::YokeX, "fullLeft", "fullRight"},
-    {var::RudderPedal, "fullLeft", "fullRight"},
+    {var::YokeY, YOKE_FULL, YOKE_NEUTRAL, "fullForward", "fullAft"},
+    {var::YokeX, YOKE_FULL, YOKE_NEUTRAL, "fullLeft", "fullRight"},
+    {var::RudderPedal, RUDDER_FULL, RUDDER_NEUTRAL, "fullLeft", "fullRight"},
 };
 
 }  // namespace
@@ -51,13 +58,13 @@ CrewOutput FlightControlCheck::update(const domain::SopContext& context) {
             continue;
         }
         auto& axis = axes_[i];
-        if (value <= -FULL && !axis.negative) {
+        if (value <= -AXES[i].full && !axis.negative) {
             axis.negative = true;
             output.say(Utterance::pm(AXES[i].negative));
-        } else if (value >= FULL && !axis.positive) {
+        } else if (value >= AXES[i].full && !axis.positive) {
             axis.positive = true;
             output.say(Utterance::pm(AXES[i].positive));
-        } else if (std::abs(value) <= NEUTRAL && axis.negative && axis.positive && !axis.neutral) {
+        } else if (std::abs(value) <= AXES[i].neutral && axis.negative && axis.positive && !axis.neutral) {
             axis.neutral = true;
             output.say(Utterance::pm("neutral"));
         }

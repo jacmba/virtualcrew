@@ -139,7 +139,7 @@ kept. If <span class="mono">virtualcrew.exe</span> is running from the install f
 <p>If the <span class="mono">exe.xml</span> option is used, the installer only adds its own entry. The rest of the file, and any other add-on in it, stays as it was;
 a backup copy <span class="mono">exe.xml.virtualcrew.bak</span> is written before the first change.</p>
 </div>
-<p><strong>Silent installation.</strong> For automation, <span class="mono">VirtualCrewSetup.exe /S</span> installs without a user interface, with
+<p><strong>Silent installation.</strong> For automation, <span class="mono">VirtualCrewSetup-&lt;version&gt;.exe /S</span> installs without a user interface, with
 the detected MSFS installation. The options (<span class="mono">/dir=</span>, <span class="mono">/community=</span>, <span class="mono">/exexml=</span>,
 <span class="mono">/noexexml</span>, <span class="mono">/noshortcut</span>) are described in <span class="mono">installer\README.md</span> of the source repository.</p>
 
@@ -274,8 +274,8 @@ manages the transponder, depending on the online network you fly on:</p>
 <table>
 <thead><tr><th class="w20">Policy</th><th>Behaviour</th></tr></thead>
 <tbody>
-<tr><td>VATSIM (default)</td><td>Transponder to TA/RA in the Before start flow; to STBY in the Shutdown flow at the parking.</td></tr>
-<tr><td>IVAO</td><td>Transponder to TA/RA in the line-up flow (Before takeoff); to STBY in the After landing flow.</td></tr>
+<tr><td>VATSIM (default)</td><td>Transponder to TA/RA in the Before start flow; to STBY (TCAS mode selector at ALT OFF) in the Shutdown flow at the parking.</td></tr>
+<tr><td>IVAO</td><td>Transponder to TA/RA in the line-up flow (Before takeoff); to STBY (TCAS mode selector at ALT OFF) in the After landing flow.</td></tr>
 </tbody>
 </table>
 
@@ -407,7 +407,7 @@ cancel or skip. What each does depends on the moment:</p>
 <dt>You</dt>
 <dd><ul>
 <li>Load the flight cold and dark or at the gate with the Asobo 737 MAX 8; Virtual Crew detects the aircraft.</li>
-<li>Press <span class="btn sec">Start flight</span>. The FO says <em>&ldquo;Well, let&rsquo;s get it started.&rdquo;</em></li>
+<li>Press <span class="btn sec">Start flight</span>. The FO says <em>&ldquo;OK, let&rsquo;s get it started.&rdquo;</em></li>
 <li>Do the <strong>takeoff briefing</strong> (see <a href="#briefings">Briefings</a>) at any time before the engine start.</li>
 </ul></dd>
 <dt>The FO</dt>
@@ -465,7 +465,7 @@ left and right (rudder). He calls every deflection and <em>&ldquo;Neutral&rdquo;
 <li>At the holding point, <span class="btn">PRIMARY</span> (<em>Line-up</em>).</li>
 </ul></dd>
 <dt>The FO</dt>
-<dd>He performs the <strong>Before takeoff flow</strong>: position lights STROBE &amp; STEADY, transponder TA/RA (with the IVAO policy) and the announcement to the cabin,
+<dd>He performs the <strong>Before takeoff flow</strong>: position lights STROBE &amp; STEADY, weather radar ON (NORM), transponder TA/RA (with the IVAO policy) and the announcement to the cabin,
 <em>&ldquo;Cabin crew, seats for takeoff.&rdquo;</em></dd>
 </dl></div>
 </div>
@@ -475,14 +475,14 @@ left and right (rudder). He calls every deflection and <em>&ldquo;Neutral&rdquo;
 <div class="body"><dl>
 <dt>You</dt>
 <dd><ul>
-<li><span class="btn">PRIMARY</span> (<em>Takeoff</em>): you say <em>&ldquo;Takeoff.&rdquo;</em> and the FO switches on the landing and runway turnoff lights. Advance the thrust.</li>
+<li><span class="btn">PRIMARY</span> (<em>Takeoff</em>): you say <em>&ldquo;Takeoff.&rdquo;</em>, the FO answers <em>&ldquo;Check.&rdquo;</em> and switches on the landing and runway turnoff lights. Advance the thrust.</li>
 <li>At positive rate, <span class="btn">PRIMARY</span> (<em>Gear up</em>). At the acceleration height (1000 ft above the ground) press it again for <em>Flaps 5</em>, <em>Flaps 1</em> and <em>Flaps up</em>
 as the speed allows.</li>
 <li>A takeoff rejected below V1: <span class="btn sec">SECONDARY</span> (<em>&ldquo;Reject!&rdquo;</em>). When the aircraft slows below 30 kt the phase goes back to Taxi and the line-up and the takeoff are prepared again.</li>
 </ul></dd>
 <dt>The FO</dt>
-<dd>Callouts: <em>&ldquo;Thrust set&rdquo;</em>, <em>&ldquo;Eighty knots&rdquo;</em> (you answer &ldquo;Checked&rdquo;), <em>&ldquo;Vee one&rdquo;</em>, <em>&ldquo;Rotate&rdquo;</em>, <em>&ldquo;Positive rate&rdquo;</em>.
-He repeats and executes each order. As soon as the gear is up, the <strong>Gear up lights flow</strong> switches the runway turnoff, taxi and wheel well lights off, whatever the flaps are doing. When the flaps are up, the <strong>After takeoff flow</strong> runs (gear lever off, autobrake off) and you can call the <em>AFTER TAKEOFF checklist</em>.
+<dd>Callouts: <em>&ldquo;Check&rdquo;</em> in answer to your <em>&ldquo;Takeoff&rdquo;</em>, <em>&ldquo;Thrust set&rdquo;</em>, <em>&ldquo;Eighty knots&rdquo;</em> (you answer &ldquo;Check&rdquo;), <em>&ldquo;Vee one&rdquo;</em>, <em>&ldquo;Rotate&rdquo;</em> (a single <em>&ldquo;V1, rotate&rdquo;</em> when VR is unknown or within 3 kt of V1), <em>&ldquo;Positive rate&rdquo;</em>.
+He repeats and executes each order. As soon as the gear is up, the <strong>Gear up lights flow</strong> switches the runway turnoff, taxi and wheel well lights off, whatever the flaps are doing. When the flaps are up, the <strong>After takeoff flow</strong> runs (gear lever off, autobrake off, engine start switches OFF unless the engine anti-ice is ON) and you can call the <em>AFTER TAKEOFF checklist</em>.
 The phase is Climb when flow and checklist are done. Passing 10000 ft he does the <strong>Climb through 10000 ft flow</strong> (landing and wing lights off, in any phase of the climb).</dd>
 </dl></div>
 </div>
@@ -494,7 +494,7 @@ The phase is Climb when flow and checklist are done. Passing 10000 ft he does th
 <dd>Fly. Cruise is detected when you are above 10000 ft and level, at the cruise altitude of the takeoff briefing or at the altitude selected on the MCP (if no cruise altitude was briefed, above 18000 ft).
 Do the <strong>approach briefing</strong> when you are ready.</dd>
 <dt>The FO</dt>
-<dd>Calls <em>&ldquo;One thousand to go&rdquo;</em> when you approach an altitude change selected on the MCP.</dd>
+<dd>Calls <em>&ldquo;One thousand to go&rdquo;</em> when you approach an altitude change selected on the MCP; you answer &ldquo;Check&rdquo;.</dd>
 </dl></div>
 </div>
 
@@ -506,14 +506,14 @@ Do the <strong>approach briefing</strong> when you are ready.</dd>
 <li>After the approach briefing the FO runs the <strong>Descent preparation flow</strong> (the landing autobrake as briefed). Then <span class="btn">PRIMARY</span> (<em>DESCENT checklist</em>).</li>
 <li>The phase becomes Descent at more than 1000 ft/min down, and Approach below 10000 ft in descent.</li>
 <li>Below 10000 ft <span class="btn">PRIMARY</span> gives you the <em>APPROACH checklist</em> (altimeters).</li>
-<li>Order the configuration: <em>Flaps 1</em>, <em>Flaps 5</em> (below 250 kt), <em>Gear down, flaps 15</em> (below 200 kt), then <em>Flaps 30</em> or <em>Flaps 40</em> as briefed.
+<li>Order the configuration (<em>Flaps 1</em> and the following orders are offered only in the Approach phase, not in the Descent phase): <em>Flaps 1</em>, <em>Flaps 5</em> (below 250 kt), <em>Gear down, flaps 15</em> (below 200 kt), then <em>Flaps 30</em> or <em>Flaps 40</em> as briefed.
 If you are too fast the FO says <em>&ldquo;Check speed&rdquo;</em> and waits.</li>
 <li>With the gear down and the landing flaps set, <span class="btn">PRIMARY</span> for the <em>LANDING checklist</em> (start switches, speedbrake armed, gear down, flaps).</li>
 </ul></dd>
 <dt>The FO</dt>
 <dd>Descending through 10000 ft he does the <strong>Descent through 10000 ft flow</strong>: landing lights on, wing lights on at night, and the cabin announcement
 <em>&ldquo;Cabin crew, prepare for landing.&rdquo;</em> He calls <em>&ldquo;Localizer alive&rdquo;</em>, <em>&ldquo;Glideslope alive&rdquo;</em> and <em>&ldquo;One thousand&rdquo;</em> (1000 ft above the ground).
-With <em>Gear down, flaps 15</em> he also arms the speedbrake, and once the gear is down the <strong>Gear down lights flow</strong> switches the runway turnoff and taxi lights on (and the wheel well lights at night).</dd>
+With <em>Gear down, flaps 15</em> he also arms the speedbrake, and once the gear is down the <strong>Gear down lights flow</strong> switches the runway turnoff and taxi lights on (and the wheel well lights at night) and the <strong>Final approach flow</strong> sets the engine start switches to CONT.</dd>
 </dl></div>
 </div>
 
@@ -533,7 +533,7 @@ With <em>Gear down, flaps 15</em> he also arms the speedbrake, and once the gear
 <div class="body"><dl>
 <dt>The FO</dt>
 <dd>When the aircraft is below 30 kt with the speedbrake stowed he performs the <strong>After landing flow</strong>: position lights steady, landing lights off, taxi light on, probe heat off, wing lights off,
-<strong>APU start</strong>, engine start switches off, flaps up, autobrake off, transponder STBY (IVAO policy), flight directors, autothrottle and VOR/ADF pointers off.</dd>
+<strong>APU start</strong>, weather radar off (TEST), engine start switches off, flaps up, autobrake off, transponder STBY with the TCAS mode selector at ALT OFF (IVAO policy), flight directors, autothrottle and VOR/ADF pointers off.</dd>
 <dt>You</dt>
 <dd>Press <span class="btn">PRIMARY</span> (<em>Taxi lights off</em>) when you want the FO to turn off the runway turnoff and taxi lights, and he says <em>&ldquo;Taxi lights off.&rdquo;</em> This can be done until the shutdown.</dd>
 </dl></div>
@@ -546,7 +546,7 @@ With <em>Gear down, flaps 15</em> he also arms the speedbrake, and once the gear
 <dd>Set the parking brake and shut the engines down (you do it, as captain). The phase becomes Parking when the aircraft is stopped with the brake set.
 Then <span class="btn">PRIMARY</span> (<em>SHUTDOWN checklist</em>).</dd>
 <dt>The FO</dt>
-<dd>With the engines shut down he performs the <strong>Shutdown flow</strong>: runway turnoff, taxi and wheel well lights off, transponder STBY (VATSIM policy), electric hydraulic pumps off, window heat, packs and APU bleed check.</dd>
+<dd>With the engines shut down he performs the <strong>Shutdown flow</strong>: runway turnoff, taxi and wheel well lights off, transponder STBY with the TCAS mode selector at ALT OFF (VATSIM policy), electric hydraulic pumps off, window heat, packs and APU bleed check.</dd>
 <dt>End of the flight</dt>
 <dd>After the SHUTDOWN checklist the flight ends (the phase returns to Idle), unless it was marked as the <strong>last flight of the day</strong> in the approach briefing. In that case it continues with the securing.</dd>
 </dl></div>
@@ -586,7 +586,7 @@ In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</
 <tr><td>Initial altitude</td><td>Feet or FLxxx</td><td>Spoken; set on the MCP altitude.</td></tr>
 <tr><td>QNH (hPa)</td><td>Number</td><td>Used to set the altimeters.</td></tr>
 <tr><td>Flaps</td><td>1, 5, 10, 15, 25 (default 5)</td><td>Spoken; the FO sets them in the Before taxi flow and the BEFORE TAKEOFF checklist checks them.</td></tr>
-<tr><td>V1, VR, V2</td><td>Numbers</td><td>Spoken; V1 and VR are used for the callouts. They are filled from the aircraft when it provides them.</td></tr>
+<tr><td>V1, VR, V2</td><td>Numbers</td><td>Spoken; V1 and VR are used for the callouts (the briefing values; the aircraft values are used when they are not briefed). They are filled from the aircraft when it provides them.</td></tr>
 <tr><td>Takeoff thrust</td><td>Text</td><td>Spoken.</td></tr>
 <tr><td>Anti-ice after start</td><td>OFF, ENG, ENG+WING</td><td>Set by the FO in the Before taxi flow.</td></tr>
 <tr><td>Packs for takeoff</td><td>OFF, ON (default OFF)</td><td>With OFF the FO switches the packs off at the line-up and back to AUTO after the gear up (&ldquo;Packs on.&rdquo;).</td></tr>
@@ -638,22 +638,23 @@ done only if the switch is not already in the right position.</p>
 <tr><td>Exterior inspection</td><td>4:00 and 12:00</td><td>He tells you he goes out; later that he is back and there are no findings.</td></tr>
 <tr><td>Overhead panel</td><td>13:00</td><td>Yaw damper ON; fuel and electrical panels (check); CAB/UTIL and IFE/PASS SEATS ON; probe heat OFF; window heat ON; wing and engine anti-ice OFF; engine hydraulic pumps ON; electric hydraulic pumps OFF; no smoking AUTO, fasten belts OFF; air conditioning panel (packs AUTO, recirculation fans ON, isolation valve AUTO, engine and APU bleeds ON); the panel tests (voice recorder, Mach/airspeed warning, stall warning, duct overheat, window heat, TAT, fire detection, extinguishers and cargo fire); lighting, ignition and start switches (check).</td></tr>
 <tr><td>Forward panel</td><td>19:00</td><td>Master lights TEST then BRT; MCP altitude, heading bug and altimeters (if the takeoff briefing is done); oxygen and clock (check); EFIS minimums reset and VOR/ADF pointers to VOR; MCP course copied from yours, both flight directors ON (his first, then yours); flight instruments, landing gear panel and ground proximity panel (check).</td></tr>
-<tr><td>Pedestal</td><td>24:00</td><td>Weather radar TEST (held) then NORM; radio tuning and audio panels (check); transponder STBY, TCAS N, TA/RA; FMC CDU check and crosscheck.</td></tr>
+<tr><td>Pedestal</td><td>24:00</td><td>Weather radar OFF (TEST); radio tuning and audio panels (check); transponder STBY, TCAS N, TA/RA; FMC CDU check and crosscheck.</td></tr>
 <tr><td>Before start</td><td>BEFORE START checklist done and beacon on</td><td>Doors (check); electric hydraulic pumps ON; fuel pumps ON (center pumps only if the center tank holds more than 453 kg); pressurization FLT ALT and LAND ALT; MCP altitude, heading bug, altimeters (from the briefing); transponder TA/RA (VATSIM policy).</td></tr>
 <tr><td>Before taxi</td><td>Both engines running</td><td>Generators 1 and 2 ON; probe heat ON; engine start switches CONT; anti-ice as briefed; packs and isolation valve AUTO; APU bleed OFF; APU switch OFF; takeoff flaps (from the briefing); autobrake RTO; recall pressed.</td></tr>
-<tr><td>Before takeoff (line-up)</td><td>You press PRIMARY (Line-up)</td><td>Position lights STROBE &amp; STEADY; landing and turnoff lights ON; packs OFF (if briefed); autothrottle armed; LNAV; transponder TA/RA (IVAO policy); fasten belts OFF then ON (chime); cabin announcement.</td></tr>
-<tr><td>After takeoff</td><td>Flaps up after takeoff</td><td>Autobrake OFF; engine start switches (check).</td></tr>
+<tr><td>Before takeoff (line-up)</td><td>You press PRIMARY (Line-up)</td><td>Position lights STROBE &amp; STEADY; landing and turnoff lights ON; weather radar ON (NORM); packs OFF (if briefed); autothrottle armed; LNAV; transponder TA/RA (IVAO policy); fasten belts OFF then ON (chime); cabin announcement.</td></tr>
+<tr><td>After takeoff</td><td>Flaps up after takeoff</td><td>Autobrake OFF; engine start switches OFF, unless the engine anti-ice is ON.</td></tr>
 <tr><td>Gear up lights</td><td>Airborne, gear up (takeoff or go-around climb)</td><td>Runway turnoff lights OFF; taxi light OFF; wheel well lights OFF.</td></tr>
 <tr><td>Packs on</td><td>Gear up lights done, packs briefed OFF</td><td>Left pack AUTO, a second later right pack AUTO, &ldquo;Packs on.&rdquo;</td></tr>
 <tr><td>Center fuel pumps off</td><td>In flight, center tank empty, center pumps ON</td><td>Center fuel pumps OFF.</td></tr>
 <tr><td>Climb through 10000 ft</td><td>Airborne, above 10000 ft after takeoff</td><td>Landing lights OFF; wing lights OFF.</td></tr>
+<tr><td>Final approach</td><td>Descent or approach, gear down</td><td>Engine start switches CONT.</td></tr>
 <tr><td>Descent preparation</td><td>Approach briefing done</td><td>Autobrake set as briefed.</td></tr>
 <tr><td>Descent through 10000 ft</td><td>Descent or approach, below 10000 ft</td><td>Landing lights ON; wing lights ON (night); fasten belts ON; cabin announcement.</td></tr>
 <tr><td>Gear down lights</td><td>Descent or approach, gear down</td><td>Runway turnoff lights ON; taxi light ON; wheel well lights ON (night).</td></tr>
-<tr><td>After landing</td><td>After landing phase</td><td>Position lights STEADY; landing lights OFF; taxi light ON; probe heat OFF; wing lights OFF; APU START (held 3 s, then ON); engine start switches OFF; flaps UP; autobrake OFF; transponder STBY (IVAO policy); flight directors OFF (his, then yours); autothrottle OFF; the four VOR/ADF pointers OFF.</td></tr>
-<tr><td>Parking arrival</td><td>Parking brake set with the engines running, APU on (after the taxi lights flow if you asked for it)</td><td>APU generators 1 and 2 ON; APU bleed ON; engine bleeds 1 and 2 OFF.</td></tr>
+<tr><td>After landing</td><td>After landing phase</td><td>Position lights STEADY; landing lights OFF; taxi light ON; probe heat OFF; wing lights OFF; APU START (held 3 s, then ON); weather radar OFF (TEST); engine start switches OFF; flaps UP; autobrake OFF; transponder STBY, TCAS mode selector ALT OFF (IVAO policy); flight directors OFF (his, then yours); autothrottle OFF; the four VOR/ADF pointers OFF.</td></tr>
+<tr><td>Parking arrival</td><td>Parking brake set with the engines running, once the APU is available (switch ON, APU running, or After landing flow done)</td><td>APU generators 1 and 2 ON; APU bleed ON; engine bleeds 1 and 2 OFF.</td></tr>
 <tr><td>Taxi lights off</td><td>You press PRIMARY</td><td>Runway turnoff lights OFF; taxi light OFF.</td></tr>
-<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>Runway turnoff, taxi and wheel well lights OFF; transponder STBY (VATSIM policy); fuel pumps OFF; fasten belts OFF; electric hydraulic pumps OFF; window heat (check); packs AUTO; APU bleed ON.</td></tr>
+<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>Runway turnoff, taxi and wheel well lights OFF; transponder STBY, TCAS mode selector ALT OFF (VATSIM policy); fuel pumps OFF; fasten belts OFF; electric hydraulic pumps OFF; window heat (check); packs AUTO; APU bleed ON.</td></tr>
 <tr><td>Secure</td><td>Securing phase</td><td>IRS OFF; emergency exit lights OFF; window heat OFF; packs OFF.</td></tr>
 </tbody>
 </table>
@@ -739,13 +740,14 @@ A blank <em>Verified against</em> means that the response is given without check
 <tr><td>Starter cutout.</td><td>FO</td><td>During the preparation or engine start, when an engine starter switches off normally (N2 above 50 %).</td></tr>
 <tr><td>Flight control check. Full forward / full aft / full left / full right / neutral.</td><td>PF, then FO</td><td>During the flight control check, at each deflection of yoke and rudder.</td></tr>
 <tr><td>Takeoff.</td><td>PF (you)</td><td>When you press PRIMARY (<em>Takeoff</em>).</td></tr>
-<tr><td>Thrust set.</td><td>FO</td><td>Takeoff thrust set, before 80 kt.</td></tr>
-<tr><td>Eighty knots. / Checked.</td><td>FO / PF</td><td>At 80 kt.</td></tr>
-<tr><td>Vee one.</td><td>FO</td><td>At V1 (needs the V1 speed, from the briefing or from the aircraft).</td></tr>
-<tr><td>Rotate.</td><td>FO</td><td>At VR.</td></tr>
+<tr><td>Check.</td><td>FO</td><td>Answer to your &ldquo;Takeoff.&rdquo;</td></tr>
+<tr><td>Thrust set.</td><td>FO</td><td>Both thrust levers above 60 %, from 40 kt, or at 60 kt at the latest.</td></tr>
+<tr><td>Eighty knots. / Check.</td><td>FO / PF</td><td>At 80 kt.</td></tr>
+<tr><td>Vee one.</td><td>FO</td><td>At V1 (from the takeoff briefing, otherwise from the aircraft).</td></tr>
+<tr><td>Rotate.</td><td>FO</td><td>At VR (from the takeoff briefing, otherwise from the aircraft). When VR is unknown or within 3 kt of V1, a single &ldquo;V1, rotate.&rdquo; at V1.</td></tr>
 <tr><td>Positive rate.</td><td>FO</td><td>Climbing above 20 ft, on takeoff and after a go-around.</td></tr>
 <tr><td>Reject!</td><td>PF</td><td>When you press SECONDARY on the ground below V1 during the takeoff.</td></tr>
-<tr><td>One thousand to go.</td><td>FO</td><td>Approaching, within 1000 ft, an altitude selected on the MCP, in a climb or descent.</td></tr>
+<tr><td>One thousand to go. / Check.</td><td>FO / PF</td><td>Approaching, within 1000 ft, an altitude selected on the MCP, in a climb or descent.</td></tr>
 <tr><td>Localizer alive. / Glideslope alive.</td><td>FO</td><td>In the descent or approach, when the localizer or the glideslope are received and the deviation is within the scale.</td></tr>
 <tr><td>One thousand.</td><td>FO</td><td>Descending through 1000 ft above the ground.</td></tr>
 <tr><td>Speedbrakes up. / Speedbrakes not up.</td><td>FO</td><td>After touchdown; &ldquo;not up&rdquo; if not extended within 3 seconds.</td></tr>
@@ -819,6 +821,9 @@ after 60 seconds without activity, and when you leave the field, send or cancel 
 <h2>The crew is in the wrong phase, or a flow does not start</h2>
 <p>Use the previous/next phase buttons to move to the right phase, or <em>Reset flight</em> and start again. A flow only starts in its own phase and, for some of them, after a checklist or a briefing is done
 (for example the Descent preparation needs the approach briefing).</p>
+
+<h2>Report a problem</h2>
+<p>Virtual Crew writes a diagnostic log to <span class="mono">Documents\VirtualCrew\virtualcrew.log</span> (the log of the previous run is kept as <span class="mono">virtualcrew.previous.log</span>); attach it when you report a problem.</p>
 
 <h2>Reset the settings</h2>
 <p>Quit the application and delete <span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span>. The defaults are used the next time.</p>

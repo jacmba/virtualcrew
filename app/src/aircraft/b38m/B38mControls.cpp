@@ -25,6 +25,8 @@ constexpr double FLAPS_SET_MAX = 16383.0;
 constexpr double TAKEOFF_THRUST_LEVER = 85.0;
 /** N2 of a running engine, in percent */
 constexpr double RUNNING_N2 = 50.0;
+/** The APU is running above this speed, in percent */
+constexpr double APU_RUNNING_RPM = 95.0;
 
 /** Pause between the fasten belts OFF and ON of the chime signal, in milliseconds */
 constexpr int BELTS_CHIME_PAUSE_MS = 400;
@@ -205,8 +207,8 @@ Gestures autobrake(int position) {
 Gestures transponderTaRa(bool on) {
     // the mode and the operating mode of the panel are turned in one gesture
     if (!on) {
-        // the TCAS leaves TA/RA too: XPNDR, ready to be set to TA/RA again
-        return oneGesture({set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::Xpndr)});
+        // standby, and the TCAS leaves TA/RA too: ALT OFF, the initial state of the panel
+        return oneGesture({set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::AltOff)});
     }
     return oneGesture({set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)});
 }
@@ -386,6 +388,34 @@ bool takeoffThrust(const VariableReader& aircraft) {
     return aircraft.read(var::Throttle1) >= TAKEOFF_THRUST_LEVER && aircraft.read(var::Throttle2) >= TAKEOFF_THRUST_LEVER;
 }
 
+bool thrustLeversAbove(const VariableReader& aircraft, double percent) {
+    return aircraft.read(var::Throttle1) >= percent && aircraft.read(var::Throttle2) >= percent;
+}
+
+namespace {
+
+/** A takeoff speed: briefed first, then the aircraft's variable */
+std::optional<double> takeoffSpeed(const VariableReader& aircraft, const std::string& briefedField,
+                                   std::string_view variable) {
+    const double briefedValue =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefedField));
+    if (!std::isnan(briefedValue) && briefedValue > 0.0) {
+        return briefedValue;
+    }
+    const double value = aircraft.read(variable);
+    return std::isnan(value) || value <= 0.0 ? std::nullopt : std::optional(value);
+}
+
+}  // namespace
+
+std::optional<double> v1(const VariableReader& aircraft) {
+    return takeoffSpeed(aircraft, "v1", var::V1);
+}
+
+std::optional<double> vr(const VariableReader& aircraft) {
+    return takeoffSpeed(aircraft, "vr", var::VR);
+}
+
 bool hasValue(const VariableReader& aircraft, std::string_view name) {
     const double value = aircraft.read(name);
     return !std::isnan(value) && value > 0.0;
@@ -471,8 +501,16 @@ bool landingLightsOn(const VariableReader& aircraft) {
     return switchesOn(aircraft, {var::LandingLightLeft, var::LandingLightRight});
 }
 
+bool landingLightsOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::LandingLightLeft, var::LandingLightRight});
+}
+
 bool taxiLightOn(const VariableReader& aircraft) {
     return switchesOn(aircraft, {var::TaxiLight});
+}
+
+bool taxiLightOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::TaxiLight});
 }
 
 bool probeHeatOn(const VariableReader& aircraft) {
@@ -560,6 +598,11 @@ bool apuOn(const VariableReader& aircraft) {
     return value == apu::On || value == apu::Start;
 }
 
+bool apuRunning(const VariableReader& aircraft) {
+    const double rpm = aircraft.read(var::ApuRpm);
+    return !std::isnan(rpm) && rpm > APU_RUNNING_RPM;
+}
+
 bool packsAt(const VariableReader& aircraft, int position) {
     return selector(aircraft, var::LeftPack) == position && selector(aircraft, var::RightPack) == position;
 }
@@ -592,12 +635,24 @@ bool wingLightsOn(const VariableReader& aircraft) {
     return switchesOn(aircraft, {var::WingLight});
 }
 
+bool wingLightsOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::WingLight});
+}
+
 bool wheelWellLightsOn(const VariableReader& aircraft) {
     return switchesOn(aircraft, {var::WheelWellLight});
 }
 
+bool wheelWellLightsOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::WheelWellLight});
+}
+
 bool runwayTurnoffLightsOn(const VariableReader& aircraft) {
     return switchesOn(aircraft, {var::RunwayTurnoffLeft, var::RunwayTurnoffRight});
+}
+
+bool runwayTurnoffLightsOff(const VariableReader& aircraft) {
+    return switchesOff(aircraft, {var::RunwayTurnoffLeft, var::RunwayTurnoffRight});
 }
 
 int autobrake(const VariableReader& aircraft) {

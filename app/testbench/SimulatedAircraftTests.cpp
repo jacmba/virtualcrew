@@ -71,6 +71,15 @@ TEST(SimulatedAircraft, VariablesAndInputEventsAreSetAndEverythingIsLogged) {
     EXPECT_EQ(sim.executed().size(), 2u);
 }
 
+TEST(SimulatedAircraft, WeatherRadarSwitchStaysAtItsTwoStablePositions) {
+    SimulatedAircraft sim;
+    // WEATHER_RADAR_WXR_TEST_NORM: TEST (0) is OFF, NORM (1) is ON; it is not spring-loaded
+    sim.execute({CockpitAction::inputEvent("WEATHER_RADAR_WXR_TEST_NORM", 0.0)});
+    EXPECT_EQ(sim.value("B:WEATHER_RADAR_WXR_TEST_NORM"), 0.0);
+    sim.execute({CockpitAction::inputEvent("WEATHER_RADAR_WXR_TEST_NORM", 1.0)});
+    EXPECT_EQ(sim.value("B:WEATHER_RADAR_WXR_TEST_NORM"), 1.0);
+}
+
 TEST(SimulatedAircraft, RequestsAreQueuedOnce) {
     SimulatedAircraft sim;
     sim.injectRequest(app::SimulatorRequest::PrimaryButton);

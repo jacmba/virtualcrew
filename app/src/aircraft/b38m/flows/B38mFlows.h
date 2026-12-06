@@ -23,6 +23,8 @@ inline const std::string LineUp = "lineUpFlow";
 inline const std::string GearUpLights = "gearUpLightsFlow";
 /** Gear down on the approach: runway turnoff and taxi lights on, wheel well lights on at night */
 inline const std::string GearDownLights = "gearDownLightsFlow";
+/** Gear down on the approach: engine start switches to CONT */
+inline const std::string FinalApproach = "finalApproachFlow";
 inline const std::string AfterTakeoff = "afterTakeoffFlow";
 inline const std::string ClimbTenThousand = "climbTenThousandFlow";
 inline const std::string DescentPreparation = "descentPreparationFlow";

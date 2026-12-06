@@ -163,7 +163,7 @@ inline constexpr std::string_view VorAdf1FirstOfficer = "B:EFIS_VOR_ADF_1_2";
 inline constexpr std::string_view VorAdf2FirstOfficer = "B:EFIS_VOR_ADF_2_2";
 /** RECALL push button of the first officer, input event: 1 pushed, 0 released */
 inline constexpr std::string_view Recall2 = "B:ANNUNCIATION_RECALL_2";
-/** Weather radar TEST/NORM switch, see weatherRadar:: */
+/** Weather radar TEST/NORM switch, see weatherRadar:: (two stable positions, not spring-loaded) */
 inline constexpr std::string_view WeatherRadarTest = "B:WEATHER_RADAR_WXR_TEST_NORM";
 /** Air conditioning panel, input events: recirculation fans 0 ON, 1 OFF; packs, isolation valve, see pack:: and isolationValve:: */
 inline constexpr std::string_view RecircFan1 = "B:PNEUMATICS_RECIRC_FAN_1";
@@ -383,7 +383,10 @@ inline constexpr int Vor = 2;
 
 }  // namespace vorAdf
 
-/** Positions of the weather radar switch (WEATHER_RADAR_WXR_TEST_NORM): there is no OFF position */
+/**
+ * Positions of the weather radar switch (WEATHER_RADAR_WXR_TEST_NORM): there are only TEST and NORM. The crew treats TEST
+ * as OFF (the radar does not transmit weather) and NORM as ON.
+ */
 namespace weatherRadar {
 
 inline constexpr int Test = 0;

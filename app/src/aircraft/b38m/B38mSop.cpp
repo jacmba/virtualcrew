@@ -250,6 +250,7 @@ domain::CrewOutput B38mSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
         // the lights of the gear are changed again with the gear of the go-around and of the next approach
         control.forgetFlow(flow::GearUpLights);
         control.forgetFlow(flow::GearDownLights);
+        control.forgetFlow(flow::FinalApproach);
     }
     if (to == FlightPhase::Taxi && from == FlightPhase::Takeoff) {
         // after a rejected takeoff, the line-up and the takeoff are done again
@@ -306,6 +307,7 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         {FlightPhase::Descent, Kind::Checklist, checklist::Descent},
         {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
         {FlightPhase::Approach, Kind::Flow, flow::GearDownLights},
+        {FlightPhase::Approach, Kind::Flow, flow::FinalApproach},
         {FlightPhase::Approach, Kind::Checklist, checklist::Approach},
         {FlightPhase::Approach, Kind::Checklist, checklist::Landing},
         {FlightPhase::AfterLanding, Kind::Flow, flow::AfterLanding},
@@ -367,7 +369,7 @@ bool B38mSop::isProcedureActive(const std::string& id, const SopContext& context
                           FlightPhase::Climb});
     }
     if (id == APPROACH_PROCEDURE_ID) {
-        return in(phase, {FlightPhase::Descent, FlightPhase::Approach});
+        return phase == FlightPhase::Approach;
     }
     if (id == GO_AROUND_PROCEDURE_ID) {
         return in(phase, {FlightPhase::GoAround, FlightPhase::Climb});

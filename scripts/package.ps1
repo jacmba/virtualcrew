@@ -1,5 +1,5 @@
 # Builds everything and writes a single installer: the release application, the toolbar and EFB Community
-# packages, then installer\ with the payload embedded as dist\VirtualCrewSetup-<version>-<commit>.exe.
+# packages, then installer\ with the payload embedded as dist\VirtualCrewSetup-<version>.exe.
 # The application carries the VC++ runtime next to the exe (app-local deployment), so a clean machine needs nothing.
 # Usage: powershell -ExecutionPolicy Bypass -File scripts\package.ps1 [-Sign]
 #   -Sign  sign virtualcrew.exe (in the payload) and the setup exe with signtool
@@ -43,7 +43,6 @@ $efb = Join-Path $root "efb\Packages\virtualcrew-efb"
 if (-not (Test-Path $efb)) { Write-Error "EFB package not found in $efb"; exit 1 }
 
 $version = (Select-String -Path (Join-Path $root "CMakeLists.txt") -Pattern 'project\(VirtualCrew VERSION ([0-9.]+)').Matches[0].Groups[1].Value
-$commit = (git -C $root rev-parse --short HEAD).Trim()
 $work = Join-Path ([System.IO.Path]::GetTempPath()) ("virtualcrew-package-" + [guid]::NewGuid().ToString("N"))
 $stage = Join-Path $work "stage"
 $zip = Join-Path $work "payload.zip"
@@ -111,7 +110,7 @@ try {
 
     $dist = Join-Path $root "dist"
     New-Item -ItemType Directory -Force $dist | Out-Null
-    $setup = Join-Path $dist "VirtualCrewSetup-$version-$commit.exe"
+    $setup = Join-Path $dist "VirtualCrewSetup-$version.exe"
     Copy-Item (Join-Path $root "build\installer\VirtualCrewSetup.exe") $setup -Force
     if ($Sign) {
         Sign-File $setup $signtool

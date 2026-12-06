@@ -66,6 +66,7 @@ public:
     [[nodiscard]] const ChecklistRunner& checklistRunner() const { return checklistRunner_; }
     [[nodiscard]] const FlowRunner& flowRunner() const { return flowRunner_; }
     [[nodiscard]] const std::set<std::string>& doneChecklists() const { return doneChecklists_; }
+    [[nodiscard]] const std::set<std::string>& doneFlows() const { return doneFlows_; }
     [[nodiscard]] std::optional<std::string> runningCheckId() const;
     [[nodiscard]] bool briefingDone(BriefingKind kind) const { return isBriefingDone(kind); }
     /** The briefing is expected now and not performed yet */

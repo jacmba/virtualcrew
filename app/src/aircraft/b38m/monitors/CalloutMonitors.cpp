@@ -83,6 +83,7 @@ CrewOutput AltitudeMonitor::update(const domain::SopContext& context) {
     if (armed_ && towards && std::abs(distance) <= ONE_THOUSAND) {
         armed_ = false;
         output.say(Utterance::pm("oneThousandToGo"));
+        output.say(Utterance::pf("check"));
     }
     return output;
 }
