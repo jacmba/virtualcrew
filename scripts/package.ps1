@@ -75,10 +75,27 @@ try {
         Copy-Item $source $app
     }
     Write-Host "VC++ runtime: $crtDir"
-    foreach ($voice in "male", "female") {
-        $target = Join-Path $app "voices\$voice"
-        New-Item -ItemType Directory -Force $target | Out-Null
-        Copy-Item (Join-Path $root "voices\$voice\*.wav") $target
+    # Voices: one folder per language (voices\<lang>\phrases.json, voices\<lang>\<voice>\*.wav)
+    $languages = Get-ChildItem (Join-Path $root "voices") -Directory |
+        Where-Object { Test-Path (Join-Path $_.FullName "phrases.json") }
+    if (-not $languages) { Write-Error "No voice language (voices\<lang>\phrases.json) found"; exit 1 }
+    foreach ($language in $languages) {
+        New-Item -ItemType Directory -Force (Join-Path $app "voices\$($language.Name)") | Out-Null
+        foreach ($voiceDir in Get-ChildItem $language.FullName -Directory) {
+            $target = Join-Path $app "voices\$($language.Name)\$($voiceDir.Name)"
+            New-Item -ItemType Directory -Force $target | Out-Null
+            # the cabin crew folders (attendant-female, attendant-male) may have no recording yet: the app copes
+            if (Test-Path (Join-Path $voiceDir.FullName "*.wav")) {
+                Copy-Item (Join-Path $voiceDir.FullName "*.wav") $target
+            }
+        }
+        Copy-Item (Join-Path $language.FullName "phrases.json") (Join-Path $app "voices\$($language.Name)")
+    }
+    # Sound effects shared by all the languages (door knock, chimes), possibly not recorded yet
+    $effects = Join-Path $root "voices\effects"
+    if (Test-Path (Join-Path $effects "*.wav")) {
+        New-Item -ItemType Directory -Force (Join-Path $app "voices\effects") | Out-Null
+        Copy-Item (Join-Path $effects "*.wav") (Join-Path $app "voices\effects")
     }
 
     # User manual (HTML printed to PDF by Edge/Chrome headless), next to the exe

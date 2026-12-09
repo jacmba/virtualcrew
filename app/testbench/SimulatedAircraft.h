@@ -28,6 +28,9 @@ class SimulatedAircraft final : public QObject, public app::SimulatorPort {
     Q_OBJECT
 public:
     static constexpr std::size_t MAX_LOGGED = 1000;
+    /** State of the ground services of the simulation (the real simulator has no variable for them): 1 attached */
+    static constexpr const char* JETWAY_ATTACHED = "SIM:JETWAY ATTACHED";
+    static constexpr const char* STAIRS_ATTACHED = "SIM:STAIRS ATTACHED";
 
     explicit SimulatedAircraft(QObject* parent = nullptr);
 
@@ -42,6 +45,8 @@ public:
     /** Sets a variable (any name, subscribed or not) and emits valueChanged if it changed */
     void setValue(const std::string& name, double value);
     [[nodiscard]] double value(const std::string& name) const { return snapshot_.read(name); }
+    /** Sets a text variable (e.g. "A:ATC ID") */
+    void setText(const std::string& name, const std::string& value) { snapshot_.setText(name, value); }
     /** Queues a request as if it came from the simulator (button, toolbar) */
     void injectRequest(app::SimulatorRequest request);
 

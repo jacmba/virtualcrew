@@ -8,9 +8,9 @@ namespace vc::b38m {
  * Boeing 737 MAX SOP for the Asobo 737 MAX 8. The user is the pilot flying, the virtual crew member the pilot
  * monitoring (the first officer when the user sits in the left seat).
  *
- * The primary button does the next thing of the SOP, in this order: request the checklist available, start the flight
- * control check before taxi, start the line-up at the holding point, give the next order of the active procedure
- * (takeoff, approach, go-around).
+ * The primary button does the next thing of the SOP, in this order: "Clear on the left" (taxi lights) after the before
+ * taxi checklist, request the checklist available, start the flight control check before taxi, start the line-up at
+ * the holding point, give the next order of the active procedure (engine start, takeoff, approach, go-around).
  */
 class B38mSop final : public domain::Sop {
 public:

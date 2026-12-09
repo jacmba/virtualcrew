@@ -63,12 +63,16 @@ private:
 /** The real durations and texts of the recordings, nothing is played */
 class TimingVoice final : public app::VoicePort {
 public:
-    using PlayCallback = std::function<void(const std::string& voice, const domain::PhraseId&, int durationMs)>;
+    using PlayCallback =
+        std::function<void(const std::string& voice, const domain::PhraseId&, int durationMs, bool cabin)>;
 
     TimingVoice(app::VoicePort& inner, PlayCallback onPlay) : inner_(inner), onPlay_(std::move(onPlay)) {}
 
     void play(const std::string& voice, const domain::PhraseId& phrase) override {
-        onPlay_(voice, phrase, inner_.durationMs(voice, phrase).value_or(app::SpeechQueue::UNKNOWN_DURATION_MS));
+        onPlay_(voice, phrase, duration(voice, phrase), false);
+    }
+    void playCabin(const std::string& voice, const domain::PhraseId& phrase) override {
+        onPlay_(voice, phrase, duration(voice, phrase), true);
     }
     [[nodiscard]] std::optional<int> durationMs(const std::string& voice,
                                                 const domain::PhraseId& phrase) const override {
@@ -79,8 +83,19 @@ public:
     }
     void stop() override {}
     void setVolume(double) override {}
+    void setCabinVolume(double) override {}
+    void setLanguage(const std::string& language) override { inner_.setLanguage(language); }
 
 private:
+    /** The real duration; a missing recording lasts as long as its text takes to be read (see QtVoicePlayer) */
+    [[nodiscard]] int duration(const std::string& voice, const domain::PhraseId& phrase) const {
+        if (const auto ms = inner_.durationMs(voice, phrase)) {
+            return *ms;
+        }
+        const auto text = inner_.text(phrase);
+        return text ? app::estimatedSpeechMs(*text) : app::SpeechQueue::UNKNOWN_DURATION_MS;
+    }
+
     app::VoicePort& inner_;
     PlayCallback onPlay_;
 };
@@ -146,13 +161,15 @@ public:
     Timeline(const TimelineOptions& options, const QString& settingsFile)
         : options_(options),
           player_(options.voicesDir),
-          voices_(player_, [this](const std::string& voice, const domain::PhraseId& phrase, int ms) {
-              spoke(voice, phrase, ms);
+          voices_(player_, [this](const std::string& voice, const domain::PhraseId& phrase, int ms, bool cabin) {
+              spoke(voice, phrase, ms, cabin);
           }),
           settingsRepository_(settingsFile),
           scenario_(simulator_) {
         app::Settings settings;
         settings.volume = 0.0;
+        settings.cabinCrew = options.cabinCrew;
+        settings.dispatcher = options.dispatcher;
         if (options.ivao) {
             settings.aircraftOptions["b38m"]["ssrPolicy"] = "ivao";
         }
@@ -202,7 +219,8 @@ private:
         const int batch = nextBatch_++;
         const TimeMs now = clock_.nowMs();
         for (const auto& action : actions) {
-            if (action.name == app::CrewSession::INPUT_FOCUS_VARIABLE) {
+            if (action.name == app::CrewSession::INPUT_FOCUS_VARIABLE ||
+                action.name == app::CrewSession::LOAD_SHEET_REQUEST_VARIABLE) {
                 continue;
             }
             Row& row = add("FO", "action", describe(action) + (repeat ? " (hold, repeated)" : ""), RankOutput);
@@ -215,9 +233,37 @@ private:
         }
     }
 
-    void spoke(const std::string& voice, const domain::PhraseId& phrase, int durationMs) {
+    void spoke(const std::string& voice, const domain::PhraseId& phrase, int durationMs, bool cabin) {
         const TimeMs now = clock_.nowMs();
+        if (voice == app::Settings::dispatcherVoiceName()) {
+            // the dispatcher in the cockpit: in turn with the crew
+            lastSpeechEnd_ = std::max(lastSpeechEnd_, now + durationMs);
+            if (recording_) {
+                add("DI", "speech", "\"" + voices_.text(phrase).value_or("?") + "\" (" + phrase + ") [" + seconds(durationMs) + " s]",
+                    RankOutput);
+            }
+            return;
+        }
+        if (voice == app::EFFECTS_VOICE || voice.starts_with("attendant")) {
+            // the cabin crew: FA on the interphone, PA on the cabin channel (in parallel, the crew does not wait), FX effects
+            const bool effect = voice == app::EFFECTS_VOICE;
+            if (!cabin) {
+                lastSpeechEnd_ = std::max(lastSpeechEnd_, now + durationMs);
+            }
+            if (recording_) {
+                const std::string who = effect ? "FX" : (cabin ? "PA" : "FA");
+                const auto text = voices_.text(phrase);
+                add(who, effect ? "effect" : "speech",
+                    effect ? phrase + (cabin ? " (cabin channel)" : "") + " [" + seconds(durationMs) + " s]"
+                           : "\"" + text.value_or("?") + "\" (" + phrase + ") [" + seconds(durationMs) + " s]",
+                    RankOutput);
+            }
+            return;
+        }
         const domain::Seat seat = voice == settings_.captainVoice ? domain::Seat::Captain : domain::Seat::FirstOfficer;
+        if (phrase == "cabinSecure") {
+            cabinSecureHeard_ = true;
+        }
         speechStart_[seat] = now;
         speechEnd_[seat] = now + durationMs;
         lastSpeechEnd_ = std::max(lastSpeechEnd_, now + durationMs);
@@ -238,6 +284,8 @@ private:
             "A:GENERAL ENG STARTER:1",        "A:GENERAL ENG STARTER:2",
             "A:GENERAL ENG COMBUSTION:1",     "A:GENERAL ENG COMBUSTION:2",
             "A:TURB ENG REVERSE NOZZLE PERCENT:1", "A:SPOILERS HANDLE POSITION",
+            "A:INTERACTIVE POINT OPEN:0",     "SIM:JETWAY ATTACHED",
+            "SIM:STAIRS ATTACHED",
         };
         const std::string name = qname.toStdString();
         if (watched.contains(name)) {
@@ -327,11 +375,13 @@ private:
     std::string lastActionLabel_;
     std::map<std::string, TimeMs> lastOrderMs_;
     bool briefedTakeoff_ = false;
+    bool cabinSecureHeard_ = false;
     TimeMs briefTryMs_ = -100000;
     bool beaconOn_ = false;
     bool sawBeforeStartFlow_ = false;
-    bool enginesStarted_ = false;
-    bool taxiLightOn_ = false;
+    bool leverMoved_[2] = {false, false};
+    bool taxiLightsAsked_ = false;
+    bool taxiStarted_ = false;
     TimeMs taxiStartAt_ = -1;
     TimeMs takeoffRollAt_ = -1;
     bool descentStarted_ = false;
@@ -386,6 +436,28 @@ void Timeline::initializeCockpit() {
     simulator_.setValue(std::string(var::GearHandleDown), 1.0);
     simulator_.setValue(std::string(var::FlapsHandleIndex), 0.0);
     simulator_.setValue(std::string(var::FuelQuantity), 12400.0);
+    // load sheet: a loaded aircraft, 137 passengers in two sections and two holds
+    simulator_.setValue(std::string(var::TotalWeight), 12400.0 + 41900.0 + 165.0 + 11508.0 + 2980.0);
+    simulator_.setValue(std::string(var::EmptyWeight), 41900.0);
+    simulator_.setValue(std::string(var::MaxGrossWeight), 82191.0);
+    simulator_.setValue(std::string(var::CgPercent), 23.4);
+    simulator_.setValue(std::string(var::PayloadStationCount), 6.0);
+    const struct {
+        const char* name;
+        double kg;
+    } stations[] = {{"PILOT", 80.0},        {"COPILOT", 85.0},       {"ECONOMY FWD", 4620.0},
+                    {"ECONOMY AFT", 6888.0}, {"CARGO FWD", 1480.0}, {"CARGO AFT", 1500.0}};
+    for (std::size_t i = 0; i < 6; ++i) {
+        simulator_.setValue(std::string(var::PayloadStationWeight[i]), stations[i].kg);
+        simulator_.setText(std::string(var::PayloadStationName[i]), stations[i].name);
+    }
+    simulator_.setValue(std::string(var::ZuluYear), 2026.0);
+    simulator_.setValue(std::string(var::ZuluMonth), 12.0);
+    simulator_.setValue(std::string(var::ZuluDay), 9.0);
+    simulator_.setValue(std::string(var::ZuluTime), 10.0 * 3600.0 + 45.0 * 60.0);
+    simulator_.setText(std::string(var::AtcId), "EC-LAE");
+    simulator_.setText(std::string(var::AtcAirline), "LAE");
+    simulator_.setText(std::string(var::AtcFlightNumber), "1234");
     simulator_.setValue(std::string(var::Heading), 270.0);
     simulator_.setValue(std::string(var::Qnh), 1017.0);
     simulator_.setValue(std::string(var::QnhFirstOfficer), 1017.0);
@@ -394,6 +466,8 @@ void Timeline::initializeCockpit() {
     scenario_.setClimbEnd(CLIMB_END_RA);
     scenario_.setHold(FlightScenario::Step::Cruise, true);
     scenario_.setHold(FlightScenario::Step::TaxiIn, true);
+    // the engines start when the first officer sets their start switch to GND, on the order of the captain
+    scenario_.setEngineStartFollowsSwitches(true);
 }
 
 void Timeline::newLogEntries(const std::deque<app::LogEntry>& log) {
@@ -546,13 +620,20 @@ void Timeline::pilot() {
         scenario_.start(FlightScenario::Step::Taxi);
     }
 
+    // the dispatcher brought the load sheet: the captain reviews it and signs half a minute later
+    if (held("signLoadSheet", status.loadSheetAvailable && !status.loadSheetSigned, 30000)) {
+        fire("signLoadSheet");
+        pilotAction("Reviews the load sheet in the window and signs it as \"J. Mba\"");
+        session_->signLoadSheet("J. Mba");
+    }
+
     // Takeoff briefing during the preflight
     if (!briefedTakeoff_ && status.takeoffBriefingAvailable && !status.takeoffBriefingDone &&
         now - t0_ >= 20000 && now - briefTryMs_ >= 5000 && quiet) {
         briefTryMs_ = now;
         briefedTakeoff_ = true;
         pilotAction("Takeoff briefing (runway 27L, flaps 5, initial altitude 5000, QNH 1013, V1/VR/V2 140/145/150, "
-                    "cruise FL350, landing elevation 500, anti-ice OFF, packs OFF)");
+                    "cruise FL350, landing elevation 500, anti-ice OFF, packs OFF, start sequence 2 then 1)");
         session_->performBriefing(domain::BriefingKind::Takeoff, {{"runway", "27L"},
                                                                   {"sid", "LARA2A"},
                                                                   {"initialAltitude", "5000"},
@@ -564,6 +645,7 @@ void Timeline::pilot() {
                                                                   {"thrust", "TO-1"},
                                                                   {"antiIce", "OFF"},
                                                                   {"packs", "OFF"},
+                                                                  {"startSequence", "2 then 1"},
                                                                   {"cruiseAltitude", "FL350"},
                                                                   {"landingElevation", "500"},
                                                                   {"engineFailure", "STANDARD"},
@@ -599,19 +681,21 @@ void Timeline::pilot() {
     if (status.flowName == "Before start") {
         sawBeforeStartFlow_ = true;
     }
-    if (phase == FlightPhase::BeforeStart && beaconOn_ && sawBeforeStartFlow_ && !enginesStarted_ &&
-        held("engines", foIdle && quiet, 3000)) {
-        enginesStarted_ = true;
-        pilotAction("Starts the engines (engine 2, then engine 1)");
-        scenario_.start(FlightScenario::Step::EngineStart);
+    // The captain orders the engine start with the primary button (generic loop below): the first officer sets the start
+    // switch to GND, the captain moves the start lever to IDLE at 25 % N2 (the simulated starter is engaged)
+    for (int engine = 1; engine <= 2; ++engine) {
+        const bool starterOn = simulator_.value(std::string(engine == 1 ? var::Engine1Starter : var::Engine2Starter)) > 0.5;
+        if (starterOn && !leverMoved_[engine - 1]) {
+            leverMoved_[engine - 1] = true;
+            pilotAction("Moves the engine start lever " + std::to_string(engine) + " to IDLE (starter engaged)");
+        }
     }
 
-    // After the before taxi checklist: taxi light on, off the brake and taxi
-    if (phase == FlightPhase::AfterStart && checklistDone(b38m::checklist::BeforeTaxi) && !taxiLightOn_ &&
-        held("taxi", foIdle && quiet, 3000)) {
-        taxiLightOn_ = true;
-        pilotSets(std::string(var::TaxiLight), 0.0, "Taxi light ON");
-        taxiStartAt_ = now + 1500;
+    // After the before taxi checklist: "Clear on the left" (taxi lights), then off the brake and taxi
+    if (phase == FlightPhase::AfterStart && checklistDone(b38m::checklist::BeforeTaxi) && taxiLightsAsked_ &&
+        !taxiStarted_ && held("taxi", foIdle && quiet, 1500)) {
+        taxiStarted_ = true;
+        taxiStartAt_ = now + 500;
     }
 
     // The cruise is released when the descent checklist is read
@@ -658,12 +742,16 @@ void Timeline::pilot() {
         const bool repeatedTooSoon = order && lastOrderMs_.contains(label) && now - lastOrderMs_[label] < ORDER_REPEAT_MS;
         // the gear is called after the positive rate
         const bool airborne = label != "Gear up" || simulator_.value(std::string(var::OnGround)) == 0.0;
-        if (held(key, foIdle && canPress && !repeatedTooSoon && airborne, -1)) {
+        // the captain does not take off before "Cabin secure"
+        const bool cabinSecure = label != "Takeoff" || cabinSecureHeard_ || !settings_.cabinCrew;
+        if (held(key, foIdle && canPress && !repeatedTooSoon && airborne && cabinSecure, -1)) {
             fire(key);
             lastOrderMs_[label] = now;
             press(label);
             if (label == "Takeoff") {
                 takeoffRollAt_ = now + 1500;
+            } else if (label == "Clear on the left") {
+                taxiLightsAsked_ = true;
             } else if (label == "Taxi lights off") {
                 taxiLightsOffPressed_ = true;
             }
@@ -811,6 +899,7 @@ void Timeline::write(const std::string& failure) {
     out << "## Options\n\n";
     out << "- Lighting: " << (options_.night ? "night (E:TIME OF DAY 3)" : "day (E:TIME OF DAY 1)") << "\n";
     out << "- SSR policy: " << (options_.ivao ? "IVAO" : "VATSIM") << "\n";
+    out << "- Cabin crew: " << (options_.cabinCrew ? "on" : "off") << "\n";
     out << "- Last flight of the day: " << (options_.lastFlight ? "yes" : "no") << "\n";
     out << "- Step: " << STEP_MS << " ms, voices: real durations, muted\n";
     out << "- Result: " << (failure.empty() ? "completed" : QString::fromStdString("FAILED: " + failure)) << "\n\n";

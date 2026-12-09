@@ -12,6 +12,10 @@ struct TimelineOptions {
     bool ivao = false;
     /** The approach briefing says it is the last flight of the day (the aircraft is secured) */
     bool lastFlight = false;
+    /** The setting "Cabin crew" (default on); --no-cabin flies the same flight without it, to compare */
+    bool cabinCrew = true;
+    /** The setting "Dispatcher (load sheet)" (default on); --no-dispatcher flies the flight without him */
+    bool dispatcher = true;
     QString voicesDir;
 };
 

@@ -53,3 +53,65 @@ TEST(SpeechQueue, GesturesOfAnUtteranceStartWithItAndTheNextOnesFollowAfterTheir
     EXPECT_EQ(executed[1], (std::pair<domain::TimeMs, std::string>{1500, "FLAPS_SET"}));
     EXPECT_EQ(executed[2], (std::pair<domain::TimeMs, std::string>{2500, "SPEEDBRAKE"}));
 }
+
+TEST(SpeechQueue, CabinPaPlaysInParallelAndNeverMakesTheCockpitWait) {
+    test::FakeVoices voices;
+    voices.durations["attendantSafetyDemo"] = 240000;  // four minutes
+    app::SpeechQueue queue(voices, {});
+    app::Settings settings;
+
+    queue.enqueue({domain::Utterance::cabinEffect("paChime"), domain::Utterance::pa("attendantSafetyDemo"),
+                   domain::Utterance::pm("gearUp")});
+    queue.update(0, settings);
+    EXPECT_EQ(voices.played, (std::vector<std::string>{"female:gearUp"}));
+    EXPECT_EQ(voices.playedCabin, (std::vector<std::string>{"effects:paChime"}));
+    EXPECT_TRUE(queue.cabinBusy(0));
+
+    // the chime is over: the PA starts, the crew is free to speak again
+    queue.update(1500, settings);
+    EXPECT_EQ(voices.playedCabin, (std::vector<std::string>{"effects:paChime", "attendant-female:attendantSafetyDemo"}));
+    EXPECT_TRUE(queue.cabinBusy(100000));
+    EXPECT_FALSE(queue.speaking(100000));
+    EXPECT_EQ(queue.pending(), 0u);
+
+    queue.enqueue({domain::Utterance::pm("flapsUp")});
+    queue.update(100000, settings);
+    EXPECT_EQ(voices.played, (std::vector<std::string>{"female:gearUp", "female:flapsUp"}));
+    EXPECT_TRUE(queue.cabinBusy(100000));
+    EXPECT_FALSE(queue.cabinBusy(245000));
+}
+
+TEST(SpeechQueue, InterphoneAndEffectsWaitForTheirTurnWithTheCrewAndTheAttendantVoiceFollowsTheSetting) {
+    test::FakeVoices voices;
+    app::SpeechQueue queue(voices, {});
+    app::Settings settings;
+    settings.attendantVoice = "male";
+
+    queue.enqueue({domain::Utterance::effect("doorKnock"), domain::Utterance::interphone("attendantCabinReady"),
+                   domain::Utterance::pf("boardingApproved")});
+    domain::TimeMs now = 0;
+    for (; now < 5000; now += 100) {
+        queue.update(now, settings);
+    }
+    EXPECT_EQ(voices.played,
+              (std::vector<std::string>{"effects:doorKnock", "attendant-male:attendantCabinReady", "male:boardingApproved"}));
+    EXPECT_TRUE(voices.playedCabin.empty());
+
+    std::vector<std::string> tags;
+    for (const auto& phrase : queue.takeStarted()) {
+        tags.emplace_back(std::string(phrase.tag()) + ":" + phrase.phrase);
+    }
+    EXPECT_EQ(tags, (std::vector<std::string>{"FX:doorKnock", "FA:attendantCabinReady", "PF:boardingApproved"}));
+}
+
+TEST(SpeechQueue, ClearStopsTheCabinChannelToo) {
+    test::FakeVoices voices;
+    app::SpeechQueue queue(voices, {});
+    app::Settings settings;
+    queue.enqueue({domain::Utterance::pa("attendantDescent"), domain::Utterance::pa("attendantArrivalWelcome")});
+    queue.update(0, settings);
+    EXPECT_TRUE(queue.cabinBusy(10));
+    queue.clear();
+    EXPECT_FALSE(queue.cabinBusy(10));
+    EXPECT_EQ(voices.stops, 1);
+}

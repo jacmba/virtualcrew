@@ -2,6 +2,9 @@
 
 #include <QMainWindow>
 #include <QStringList>
+#include <vector>
+
+#include "application/VoiceLanguage.h"
 #include <functional>
 #include <optional>
 
@@ -26,7 +29,7 @@ class MainWindow final : public QMainWindow, public app::StatusObserver, public 
     Q_OBJECT
 public:
     MainWindow(app::CrewCommands& commands, app::CrewQueries& queries, QWidget* parent = nullptr,
-               QStringList availableVoices = {"male", "female"},
+               std::vector<app::VoiceLanguage> voiceLanguages = {{"en", "English", {"male", "female"}}},
                app::ControllerCapture* controllers = nullptr);
     ~MainWindow() override;
 
@@ -59,7 +62,7 @@ private:
 
     app::CrewCommands& commands_;
     app::CrewQueries& queries_;
-    QStringList voices_;
+    std::vector<app::VoiceLanguage> voiceLanguages_;
     app::ControllerCapture* controllers_ = nullptr;
     std::function<void()> dumpInputEvents_;
     bool quitting_ = false;

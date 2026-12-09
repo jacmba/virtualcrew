@@ -5,6 +5,19 @@ MSFS 2024 Community package with the toolbar panel of Virtual Crew: an iframe wi
 "Virtual Crew is not running" and probes again every 3 seconds (XMLHttpRequest to `/api/status`, which is why the web
 server sends CORS headers).
 
+## Load sheet panel
+
+A second panel, `PANEL_VIRTUAL_CREW_LOADSHEET` (`html_ui/InGamePanels/VirtualCrewLoadSheet`, own definition
+`virtualcrew-loadsheet.xml` and `.spb`), shows the load sheet brought by the dispatcher. It polls `/api/loadsheet`
+of the app and signs with `POST /api/loadsheet/sign`; after signing it closes itself 5 s later. It is opened when the
+app changes `L:VCREW_LOADSHEET_REQ` (polled by the Virtual Crew panel and the EFB app) with
+`Coherent.trigger("TOOLBAR_BUTTON_TOGGLE", "PANEL_VIRTUAL_CREW_LOADSHEET", true)`, or by the toolbar icon. UNVERIFIED in
+the simulator: that trigger opening a panel from a panel/EFB, the CSS that tightens the frame, and Kalam loading from
+the package. `prebuilt/virtualcrew-loadsheet.spb` must be compiled once with `build.ps1 -CompilePanel` (starts the
+simulator); until then `build.ps1` fails: without that definition the trigger above crashes MSFS 2024 (Coherent GT,
+access violation) when the dispatcher brings the sheet. Outside the simulator open the page with `?mock=unsigned`,
+`signing`, `signed` or `missing`.
+
 ## Panel and iframe messages
 
 The panel is only the iframe with the web panel of the app (the app window button and the minimize button are in the

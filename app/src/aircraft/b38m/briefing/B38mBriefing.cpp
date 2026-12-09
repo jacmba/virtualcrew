@@ -130,6 +130,7 @@ std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::
             {"thrust", "Takeoff thrust (e.g. TO-1, assumed temperature)", ""},
             {briefed::AntiIce, "Anti-ice after start", "OFF", Type::Choice, {"OFF", "ENG", "ENG+WING"}},
             {briefed::TakeoffPacks, "Packs for takeoff", "OFF", Type::Choice, {"OFF", "ON"}},
+            {briefed::StartSequence, "Start sequence", "2 then 1", Type::Choice, {"2 then 1", "1 then 2"}},
             {briefed::CruiseAltitude, "Cruise altitude for the pressurization (e.g. FL350)", ""},
             {briefed::LandingElevation, "Landing elevation for the pressurization (ft)", "", Type::Number, {}, true},
             {"engineFailure", "Engine failure procedure", ""},

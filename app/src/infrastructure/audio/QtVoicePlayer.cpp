@@ -6,9 +6,12 @@
 #include <QFileInfo>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QLocale>
 #include <QSoundEffect>
 #include <QUrl>
 #include <QtGlobal>
+
+#include <algorithm>
 
 namespace vc::infra {
 
@@ -23,17 +26,63 @@ quint32 readLe32(const QByteArray& data, int pos) {
 
 }  // namespace
 
-QtVoicePlayer::QtVoicePlayer(QString voicesRoot) : root_(std::move(voicesRoot)) {
-    QFile file(QStringLiteral(":/voices/phrases.json"));
+QtVoicePlayer::QtVoicePlayer(QString voicesRoot, const std::string& language) : root_(std::move(voicesRoot)) {
+    setLanguage(language);
+}
+
+void QtVoicePlayer::setLanguage(const std::string& language) {
+    const QString resolved = resolveLanguage(root_, QString::fromStdString(language));
+    if (resolved == language_) {
+        return;
+    }
+    language_ = resolved;
+    durations_.clear();
+    warned_.clear();
+    loadTexts();
+}
+
+void QtVoicePlayer::loadTexts() {
+    texts_.clear();
+    effectDurations_.clear();
+    QFile file(QDir(root_).filePath(language_ + "/phrases.json"));
+    if (!file.exists()) {
+        file.setFileName(QStringLiteral(":/voices/en/phrases.json"));  // embedded English catalogue
+    }
+    QJsonObject effects;
     if (file.open(QIODevice::ReadOnly)) {
-        const QJsonObject lines = QJsonDocument::fromJson(file.readAll()).object().value("lines").toObject();
+        const QJsonObject catalogue = QJsonDocument::fromJson(file.readAll()).object();
+        const QJsonObject lines = catalogue.value("lines").toObject();
         for (auto it = lines.begin(); it != lines.end(); ++it) {
             const QString text = it.value().toObject().value("text").toString();
             if (!text.isEmpty()) {
                 texts_.emplace(it.key().toStdString(), text.toStdString());
             }
         }
+        effects = catalogue.value("effects").toObject();
     }
+    if (effects.isEmpty() && language_ != QLatin1String(app::DEFAULT_VOICE_LANGUAGE)) {
+        // the effects do not depend on the language: the English catalogue describes them
+        QFile english(QDir(root_).filePath(QStringLiteral("en/phrases.json")));
+        if (!english.exists()) {
+            english.setFileName(QStringLiteral(":/voices/en/phrases.json"));
+        }
+        if (english.open(QIODevice::ReadOnly)) {
+            effects = QJsonDocument::fromJson(english.readAll()).object().value("effects").toObject();
+        }
+    }
+    for (auto it = effects.begin(); it != effects.end(); ++it) {
+        const double seconds = it.value().toObject().value("durationSeconds").toDouble();
+        if (seconds > 0.0) {
+            effectDurations_.emplace(it.key().toStdString(), static_cast<int>(seconds * 1000.0 + 0.5));
+        }
+    }
+}
+
+QString QtVoicePlayer::resolveLanguage(const QString& voicesRoot, const QString& language) {
+    if (!language.isEmpty() && QFileInfo::exists(QDir(voicesRoot).filePath(language + "/phrases.json"))) {
+        return language;
+    }
+    return QString::fromLatin1(app::DEFAULT_VOICE_LANGUAGE);
 }
 
 std::optional<std::string> QtVoicePlayer::text(const domain::PhraseId& phrase) const {
@@ -58,8 +107,34 @@ QString QtVoicePlayer::snakeCase(const QString& phrase) {
     return out.toLower();
 }
 
+namespace {
+
+/** Folders of voices that are not a pilot's: the flight attendant (two variants) and the dispatcher */
+bool isNonPilotVoice(const QString& voice) {
+    return voice.startsWith(QLatin1String("attendant")) || voice == QLatin1String("dispatcher");
+}
+
+}  // namespace
+
 QString QtVoicePlayer::filePath(const QString& voice, const QString& phrase) const {
-    return QDir(root_).filePath(voice + "/vcrew_" + voice + "_" + snakeCase(phrase) + ".wav");
+    const QString path = filePath(root_, language_, voice, phrase);
+    // a flight attendant line not recorded in the chosen voice yet is played with the other one
+    if (voice.startsWith(QLatin1String("attendant-")) && !QFileInfo::exists(path)) {
+        const QString other = voice == QLatin1String("attendant-male") ? QStringLiteral("attendant-female")
+                                                                        : QStringLiteral("attendant-male");
+        if (const QString fallback = filePath(root_, language_, other, phrase); QFileInfo::exists(fallback)) {
+            return fallback;
+        }
+    }
+    return path;
+}
+
+QString QtVoicePlayer::filePath(const QString& voicesRoot, const QString& language, const QString& voice,
+                                const QString& phrase) {
+    if (voice == QLatin1String(app::EFFECTS_VOICE)) {
+        return QDir(voicesRoot).filePath("effects/vcrew_effect_" + snakeCase(phrase) + ".wav");
+    }
+    return QDir(voicesRoot).filePath(language + "/" + voice + "/vcrew_" + voice + "_" + snakeCase(phrase) + ".wav");
 }
 
 std::optional<int> QtVoicePlayer::wavDurationMs(const QString& path) {
@@ -109,7 +184,46 @@ bool QtVoicePlayer::hasRecording(const QString& voice, const QString& phrase) co
 }
 
 QStringList QtVoicePlayer::availableVoices() const {
-    return QDir(root_).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    QStringList voices = QDir(QDir(root_).filePath(language_)).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name);
+    voices.erase(std::remove_if(voices.begin(), voices.end(),
+                                [](const QString& voice) { return isNonPilotVoice(voice); }),
+                 voices.end());
+    return voices;
+}
+
+std::vector<app::VoiceLanguage> QtVoicePlayer::availableLanguages() const {
+    return availableLanguages(root_);
+}
+
+std::vector<app::VoiceLanguage> QtVoicePlayer::availableLanguages(const QString& voicesRoot) {
+    std::vector<app::VoiceLanguage> languages;
+    const QDir root(voicesRoot);
+    for (const QString& code : root.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+        QFile catalogue(root.filePath(code + "/phrases.json"));
+        if (!catalogue.open(QIODevice::ReadOnly)) {
+            continue;
+        }
+        app::VoiceLanguage language;
+        language.code = code.toStdString();
+        QString name = QJsonDocument::fromJson(catalogue.readAll())
+                           .object()
+                           .value("language")
+                           .toObject()
+                           .value("name")
+                           .toString();
+        if (name.isEmpty()) {
+            const QLocale locale(code);
+            name = locale.language() == QLocale::C ? code : locale.nativeLanguageName();
+        }
+        language.name = name.toStdString();
+        for (const QString& voice : QDir(root.filePath(code)).entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
+            if (!isNonPilotVoice(voice)) {  // the flight attendant and the dispatcher are not pilot voices
+                language.voices.push_back(voice.toStdString());
+            }
+        }
+        languages.push_back(std::move(language));
+    }
+    return languages;
 }
 
 std::optional<int> QtVoicePlayer::durationMs(const std::string& voice, const domain::PhraseId& phrase) const {
@@ -118,31 +232,58 @@ std::optional<int> QtVoicePlayer::durationMs(const std::string& voice, const dom
         return it->second;
     }
     const QString path = filePath(QString::fromStdString(voice), QString::fromStdString(phrase));
-    const std::optional<int> duration = wavDurationMs(path);
-    if (!duration && !warned_.contains(path)) {
-        warned_.insert(path);
-        qWarning().noquote() << "Missing or invalid voice recording:" << path;
+    std::optional<int> duration = wavDurationMs(path);
+    if (!duration) {
+        // not recorded (yet): silent, as long as the text takes to be read, so the crew keeps its timing
+        if (voice == app::EFFECTS_VOICE) {
+            if (const auto effect = effectDurations_.find(phrase); effect != effectDurations_.end()) {
+                duration = effect->second;
+            }
+        } else if (const auto text = texts_.find(phrase); text != texts_.end()) {
+            duration = app::estimatedSpeechMs(text->second);
+        }
+        if (!warned_.contains(path)) {
+            warned_.insert(path);
+            const QString note = duration ? "(silent, estimated " + QString::number(*duration) + " ms)" : QString();
+            qWarning().noquote() << "Missing or invalid voice recording:" << path << note;
+        }
     }
     durations_[key] = duration;
     return duration;
 }
 
+void QtVoicePlayer::playOn(std::unique_ptr<QSoundEffect>& effect, double volume, const std::string& voice,
+                           const domain::PhraseId& phrase) {
+    const QString path = filePath(QString::fromStdString(voice), QString::fromStdString(phrase));
+    if (!durationMs(voice, phrase) || !QFileInfo::exists(path)) {
+        if (effect) {
+            effect->stop();
+        }
+        return;  // missing recording, already logged: silent
+    }
+    if (!effect) {
+        effect = std::make_unique<QSoundEffect>();
+    }
+    effect->stop();
+    effect->setVolume(static_cast<float>(volume));
+    effect->setSource(QUrl::fromLocalFile(path));
+    effect->play();
+}
+
 void QtVoicePlayer::play(const std::string& voice, const domain::PhraseId& phrase) {
-    if (!durationMs(voice, phrase)) {
-        return;  // missing recording, already logged
-    }
-    if (!effect_) {
-        effect_ = std::make_unique<QSoundEffect>();
-    }
-    effect_->stop();
-    effect_->setVolume(static_cast<float>(volume_));
-    effect_->setSource(QUrl::fromLocalFile(filePath(QString::fromStdString(voice), QString::fromStdString(phrase))));
-    effect_->play();
+    playOn(effect_, volume_, voice, phrase);
+}
+
+void QtVoicePlayer::playCabin(const std::string& voice, const domain::PhraseId& phrase) {
+    playOn(cabinEffect_, volume_ * cabinVolume_, voice, phrase);
 }
 
 void QtVoicePlayer::stop() {
     if (effect_) {
         effect_->stop();
+    }
+    if (cabinEffect_) {
+        cabinEffect_->stop();
     }
 }
 
@@ -150,6 +291,16 @@ void QtVoicePlayer::setVolume(double volume) {
     volume_ = qBound(0.0, volume, 1.0);
     if (effect_) {
         effect_->setVolume(static_cast<float>(volume_));
+    }
+    if (cabinEffect_) {
+        cabinEffect_->setVolume(static_cast<float>(volume_ * cabinVolume_));
+    }
+}
+
+void QtVoicePlayer::setCabinVolume(double volume) {
+    cabinVolume_ = qBound(0.0, volume, 1.0);
+    if (cabinEffect_) {
+        cabinEffect_->setVolume(static_cast<float>(volume_ * cabinVolume_));
     }
 }
 

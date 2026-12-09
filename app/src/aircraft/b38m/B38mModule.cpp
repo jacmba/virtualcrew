@@ -38,7 +38,7 @@ bool B38mModule::matches(const app::AircraftIdentity& aircraft) const {
 }
 
 std::vector<app::VariableSpec> B38mModule::variables() const {
-    return {
+    std::vector<app::VariableSpec> list = {
         spec(var::OnGround, "bool"),
         spec(var::IndicatedAirspeed, "knots"),
         spec(var::GroundSpeed, "knots"),
@@ -159,6 +159,27 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::VR, "knots"),
         spec(var::V2, "knots"),
     };
+    for (const auto door : var::DoorOpen) {
+        list.push_back(spec(door, "percent over 100"));
+    }
+    // load sheet
+    list.push_back(spec(var::TotalWeight, "kilograms"));
+    list.push_back(spec(var::EmptyWeight, "kilograms"));
+    list.push_back(spec(var::MaxGrossWeight, "kilograms"));
+    list.push_back(spec(var::CgPercent, "percent"));
+    list.push_back(spec(var::PayloadStationCount, "number"));
+    list.push_back(spec(var::ZuluYear, "number"));
+    list.push_back(spec(var::ZuluMonth, "number"));
+    list.push_back(spec(var::ZuluDay, "number"));
+    list.push_back(spec(var::ZuluTime, "seconds"));
+    for (int i = 0; i < var::PAYLOAD_STATIONS; ++i) {
+        list.push_back(spec(var::PayloadStationWeight[static_cast<std::size_t>(i)], "kilograms"));
+        list.push_back(spec(var::PayloadStationName[static_cast<std::size_t>(i)], app::TEXT_UNIT));
+    }
+    list.push_back(spec(var::AtcId, app::TEXT_UNIT));
+    list.push_back(spec(var::AtcAirline, app::TEXT_UNIT));
+    list.push_back(spec(var::AtcFlightNumber, app::TEXT_UNIT));
+    return list;
 }
 
 std::unique_ptr<domain::Sop> B38mModule::createSop() const {

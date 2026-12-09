@@ -81,6 +81,9 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 .ddopt:last-child{border-bottom:none}
 .ddopt.sel{background:#1e3a52}
 .ddopt:active{background:#2a5a82}
+#sheet{background:#1a232d;padding:10px 8px;margin-bottom:6px;font-size:15px;font-weight:bold}
+#sheet.sign{background:#b26a00;border-color:#ffb74d}
+#sheet:active{background:#26323f}
 #bnote{color:#8fa3b8;font-size:13px;padding:8px 0}
 #bperform{background:#2e7d32;border-color:#66bb6a;padding:12px 8px;font-size:16px;font-weight:bold;margin-top:6px}
 #bperform:active{background:#1b5e20}
@@ -95,6 +98,7 @@ constexpr const char* kBody = R"HTML(<body>
 <div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="win" title="Show the Virtual Crew window"></div><div id="min" class="hidden" title="Minimize"></div></div>
 <div id="phaserow" class="row"><div id="phase" class="grow">&nbsp;</div><div id="pprev" class="pbtn hidden" title="Previous phase"></div><div id="pnext" class="pbtn hidden" title="Next phase"></div></div>
 <div id="brief" class="btn hidden">Briefing</div>
+<div id="sheet" class="btn hidden">Load sheet</div>
 <div id="pre"><div class="row"><div class="lbl">PREFLIGHT</div><div class="time" id="pretime">00:00</div></div><div id="bar"><div id="barfill"></div></div><div id="accel" class="btn">Accelerate &times;30</div></div>
 <div id="info"><div class="lbl" id="infolbl">Checklist</div><div id="item">&nbsp;</div></div>
 <div id="log"></div>
@@ -154,6 +158,7 @@ constexpr const char* kScript = R"HTML(<script>
       dot.className = '';
       setText('conn', 'App not reachable');
       show('brief', false);
+      show('sheet', false);
       return;
     }
     dot.className = s.connection === 'connected' ? 'on' : (s.connection === 'connecting' ? 'wait' : '');
@@ -167,6 +172,11 @@ constexpr const char* kScript = R"HTML(<script>
     show('brief', available !== '');
     el('brief').setAttribute('data-kind', available);
     setText('brief', available === 'takeoff' ? 'Takeoff briefing' : 'Approach briefing');
+    // the load sheet the dispatcher brought: hidden until he arrives, then to sign it, then to read it
+    var sheet = s.loadSheet || {};
+    el('sheet').className = sheet.available && !sheet.signed ? 'btn sign' : 'btn';
+    show('sheet', !!sheet.available);
+    setText('sheet', sheet.signed ? 'Load sheet' : 'Load sheet — sign');
     var pf = s.preflight || {};
     var showPre = s.phase === 'Preflight' && pf.durationS > 0;
     el('pre').style.display = showPre ? 'block' : 'none';
@@ -407,6 +417,12 @@ constexpr const char* kScript = R"HTML(<script>
   bind('pnext', '/api/phase/next');
   bind('reset', '/api/reset');
   el('brief').onclick = function () { openBriefing(el('brief').getAttribute('data-kind')); };
+  // opens the load sheet window of the simulator: the app writes L:VCREW_LOADSHEET_REQ (polled by the EFB app and the
+  // toolbar panel); the message to the host does the same at once if it reaches it
+  el('sheet').onclick = function () {
+    notifyParent({ type: 'openLoadSheet' });
+    request('POST', '/api/loadsheet/open', null, function () { });
+  };
   el('bperform').onclick = performBriefing;
   el('bcancel').onclick = closeBriefing;
   // the toolbar panel of MSFS can be closed from the page; the EFB app (?host=efb) cannot

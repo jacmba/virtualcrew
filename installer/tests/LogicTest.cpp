@@ -115,7 +115,7 @@ TEST(Manifest, RoundTrip)
     m.shortcutPath = L"C:\\Menu\\Virtual Crew.lnk";
     m.manualShortcutPath = L"C:\\Menu\\Virtual Crew User Manual.lnk";
     m.registry = true;
-    m.files = {L"virtualcrew.exe", L"voices\\male\\a.wav"};
+    m.files = {L"virtualcrew.exe", L"voices\\en\\male\\a.wav"};
     const auto parsed = parseManifest(serializeManifest(m));
     ASSERT_TRUE(parsed);
     EXPECT_EQ(parsed->version, m.version);

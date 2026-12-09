@@ -100,3 +100,29 @@ TEST(FlightScenario, GearAndFlapsAreLeftToTheCrew) {
     EXPECT_TRUE(std::isnan(sim.value("A:GEAR HANDLE POSITION")));
     EXPECT_TRUE(std::isnan(sim.value("A:FLAPS HANDLE INDEX")));
 }
+
+TEST(FlightScenario, EngineStartsWhenItsStartSwitchGoesToGndAndTheSwitchDropsBackToOff) {
+    SimulatedAircraft sim;
+    FlightScenario scenario(sim);
+    scenario.setEngineStartFollowsSwitches(true);
+    scenario.start(Step::Parked);
+    sim.setValue("B:ENGINE_IGNITION_1", 1.0);
+    sim.setValue("B:ENGINE_IGNITION_2", 1.0);
+    run(scenario, 20.0);
+    // nothing starts by itself
+    EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:1"), 0.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:2"), 0.0);
+
+    // engine 2 only: the starter engages, then the engine runs and the starter cuts out
+    sim.setValue("B:ENGINE_IGNITION_2", 0.0);
+    run(scenario, 1.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG STARTER:2"), 1.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:2"), 0.0);
+    run(scenario, FlightScenario::STARTER_SECONDS);
+    EXPECT_EQ(sim.value("A:GENERAL ENG STARTER:2"), 0.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:2"), 1.0);
+    EXPECT_GT(sim.value("A:TURB ENG N2:2"), 50.0);
+    EXPECT_EQ(sim.value("B:ENGINE_IGNITION_2"), 1.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:1"), 0.0);
+    EXPECT_EQ(sim.value("A:GENERAL ENG STARTER:1"), 0.0);
+}

@@ -255,6 +255,10 @@ domain::Procedure goAroundProcedure() {
 
 std::string orderLabel(const std::string& orderId) {
     static const std::map<std::string, std::string> labels = {
+        {"startFirstTwo", "Start engine 2"},
+        {"startSecondTwo", "Start engine 2"},
+        {"startFirstOne", "Start engine 1"},
+        {"startSecondOne", "Start engine 1"},
         {"announceTakeoff", "Takeoff"},
         {"gearUp", "Gear up"},
         {"flapsFive", "Flaps 5"},

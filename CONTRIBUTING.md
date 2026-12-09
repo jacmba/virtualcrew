@@ -41,7 +41,7 @@ the simulator: use it to check flows and checklists before testing in MSFS.
 - Code, comments, docs, commit messages and voice phrases in English.
 - Add or update unit tests (GoogleTest) for domain, application and aircraft changes; the complete-flight replay of
   the aircraft module must still pass.
-- New voice phrases go in `voices/phrases.json` and are generated for both voices with `voices/generate_voices.py`
+- New voice phrases go in `voices/en/phrases.json` (and the other languages) and are generated for both voices with `voices/generate_voices.py --lang <lang>`
   (see [voices/README.md](voices/README.md)). Commit the WAV files.
 - Do not commit build outputs, the MSFS SDK files (`efb/sdk/`) or anything under `dist/`.
 

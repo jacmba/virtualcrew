@@ -24,6 +24,9 @@ struct AircraftIdentity {
     bool operator==(const AircraftIdentity&) const = default;
 };
 
+/** Unit of a text variable (e.g. "A:ATC ID"): read as a string, see domain::VariableReader::text */
+inline constexpr const char* TEXT_UNIT = "string";
+
 /** A variable the crew reads, e.g. {"A:INDICATED ALTITUDE", "feet"}, {"L:SOME_VAR", "number"}, {"B:SOME_EVENT", ""} */
 struct VariableSpec {
     std::string name;

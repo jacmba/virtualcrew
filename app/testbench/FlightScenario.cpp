@@ -23,6 +23,11 @@ constexpr const char* COMBUSTION_1 = "A:GENERAL ENG COMBUSTION:1";
 constexpr const char* COMBUSTION_2 = "A:GENERAL ENG COMBUSTION:2";
 constexpr const char* STARTER_1 = "A:GENERAL ENG STARTER:1";
 constexpr const char* STARTER_2 = "A:GENERAL ENG STARTER:2";
+constexpr const char* IGNITION_1 = "B:ENGINE_IGNITION_1";
+constexpr const char* IGNITION_2 = "B:ENGINE_IGNITION_2";
+/** Positions of the engine start switches: GND starts the engine, OFF is the rest position */
+constexpr double IGNITION_GND = 0.0;
+constexpr double IGNITION_OFF = 1.0;
 constexpr const char* N2_1 = "A:TURB ENG N2:1";
 constexpr const char* N2_2 = "A:TURB ENG N2:2";
 constexpr const char* REVERSER_1 = "A:TURB ENG REVERSE NOZZLE PERCENT:1";
@@ -103,6 +108,31 @@ void FlightScenario::shutDownEngines() {
 void FlightScenario::setEngines(bool running) {
     engine1_ = engine2_ = running;
     starter1_ = starter2_ = false;
+    starterElapsed1_ = starterElapsed2_ = 0.0;
+}
+
+void FlightScenario::followStartSwitches(double dt) {
+    struct Engine {
+        const char* ignition;
+        bool& engine;
+        bool& starter;
+        double& elapsed;
+    };
+    for (auto& e : {Engine{IGNITION_1, engine1_, starter1_, starterElapsed1_},
+                    Engine{IGNITION_2, engine2_, starter2_, starterElapsed2_}}) {
+        if (!e.engine && !e.starter && aircraft_.value(e.ignition) == IGNITION_GND) {
+            e.starter = true;  // start switch at GND: the starter engages
+            e.elapsed = 0.0;
+        } else if (e.starter) {
+            e.elapsed += dt;
+            if (e.elapsed >= STARTER_SECONDS) {
+                // starter cutout: the engine runs on its own and the start switch drops back to OFF
+                e.starter = false;
+                e.engine = true;
+                aircraft_.setValue(e.ignition, IGNITION_OFF);
+            }
+        }
+    }
 }
 
 void FlightScenario::enter(Step step) {
@@ -212,8 +242,16 @@ void FlightScenario::tick(qint64 elapsedMs) {
 
     std::optional<Step> next;
     switch (step_) {
-        case Step::Parked: break;
+        case Step::Parked:
+            if (followStartSwitches_) {
+                followStartSwitches(dt);
+            }
+            break;
         case Step::EngineStart:
+            if (followStartSwitches_) {
+                followStartSwitches(dt);
+                break;
+            }
             // engine 2 first, then engine 1; the step then waits for the user (before taxi)
             starter2_ = elapsed_ < STARTER_SECONDS;
             engine2_ = elapsed_ >= STARTER_SECONDS;

@@ -31,11 +31,27 @@ EFB API of the MSFS 2024 SDK (@efb/efb-api), bundled in the EFB app - Microsoft 
 miniz 3.0.2 (installer) - Rich Geldreich, RAD Game Tools, Valve Software and contributors
   https://github.com/richgel999/miniz  -  MIT License
 
-Voices (WAV files in voices\)
+Voices (WAV files in voices\<language>\)
   Generated with the Piper speech synthesiser (https://github.com/OHF-Voice/piper1-gpl, GPL-3.0; build-time tool,
-  not shipped) and the following voice models (https://huggingface.co/rhasspy/piper-voices):
+  not shipped) and the following voice models (English) (https://huggingface.co/rhasspy/piper-voices):
   - male:   en_US-joe-medium      - training data: CC0
   - female: en_US-kristin-medium  - training data: public domain
+
+Cabin crew audio (voices\<language>ttendant-female, attendant-male, and voices\effects)
+  The flight attendant voices and the cabin sound effects were generated with ElevenLabs (https://elevenlabs.io)
+  text to speech and sound effects. Voices used, from the ElevenLabs voice library: "Alice" (female) and
+  "Daniel" (male). They were created with a free ElevenLabs plan, which requires attribution and does not allow
+  commercial use. These audio files are NOT covered by the GPL of Virtual Crew; they are distributed under the
+  ElevenLabs terms of service (https://elevenlabs.io/terms), and anyone reusing them must comply with those terms.
+  The PA lines are post-processed (loudspeaker effect, voices/pa_effect.py) and the effects edited
+  (voices/effect_edit.py).
+
+Dispatcher audio (voices\<language>\dispatcher)
+  The dispatcher lines were generated with ElevenLabs text to speech, voice "Brian" from the ElevenLabs voice library,
+  under the same terms as the cabin crew audio above (not covered by the GPL).
+
+Kalam (toolbar\...\VirtualCrewLoadSheet\fonts\kalam-regular.ttf) - Indian Type Foundry
+  Handwriting font of the load sheet window. SIL Open Font License 1.1 (fonts\OFL.txt next to the font).
 
 
 MIT License (miniz, EFB API)

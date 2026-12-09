@@ -116,6 +116,7 @@ private:
     // Subscriptions
     std::vector<app::VariableSpec> specs_;
     std::vector<std::string> dataNames_;  // names of the specs in the current data definition, in order
+    std::vector<std::string> textNames_;  // names of the text variables of the current definition, in order
     std::vector<std::string> inputNames_; // "B:" specs, without the prefix
     unsigned varsDefineId_ = 0;            // alternates between two ids so stale messages are recognised
     domain::VariableSnapshot values_;

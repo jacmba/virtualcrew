@@ -56,6 +56,10 @@ struct CrewStatusView {
     bool takeoffBriefingAvailable = false;
     bool approachBriefingAvailable = false;
 
+    /** The dispatcher delivered the load sheet, and the captain has signed it */
+    bool loadSheetAvailable = false;
+    bool loadSheetSigned = false;
+
     /** Last entries of the log, the most recent last */
     std::deque<LogEntry> log;
 };

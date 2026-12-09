@@ -70,11 +70,11 @@ QString percent(int value) {
 }  // namespace
 
 SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
-                               QStringList availableVoices, app::ControllerCapture* controllers, QWidget* parent)
+                               std::vector<app::VoiceLanguage> languages, app::ControllerCapture* controllers, QWidget* parent)
     : QDialog(parent),
       commands_(commands),
       queries_(queries),
-      voices_(std::move(availableVoices)),
+      languages_(std::move(languages)),
       controllers_(controllers),
       settings_(queries.settings()) {
     setWindowTitle(tr("Settings"));
@@ -103,8 +103,28 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     seatNote->setProperty("role", "muted");
     seatNote->setWordWrap(true);
     crewForm->addRow(seatNote);
+    language_ = new QComboBox(crew);
+    for (const auto& language : languages_) {
+        language_->addItem(QString::fromStdString(language.name), QString::fromStdString(language.code));
+    }
+    const QString storedLanguage = QString::fromStdString(settings_.voiceLanguage);
+    int languageIndex = language_->findData(storedLanguage);
+    if (languageIndex < 0) {
+        languageIndex = language_->findData(QString::fromLatin1(app::DEFAULT_VOICE_LANGUAGE));  // not installed
+    }
+    if (languageIndex < 0 && language_->count() == 0) {
+        language_->addItem(storedLanguage, storedLanguage);
+        languageIndex = 0;
+    }
+    language_->setCurrentIndex(qMax(languageIndex, 0));
+    language_->setEnabled(language_->count() > 1);
+    crewForm->addRow(tr("Voice language"), language_);
     captainVoice_ = makeVoiceCombo(settings_.captainVoice);
     officerVoice_ = makeVoiceCombo(settings_.firstOfficerVoice);
+    connect(language_, &QComboBox::currentIndexChanged, this, [this] {
+        fillVoiceCombo(captainVoice_, captainVoice_->currentText());
+        fillVoiceCombo(officerVoice_, officerVoice_->currentText());
+    });
     crewForm->addRow(tr("Captain voice"), captainVoice_);
     crewForm->addRow(tr("First officer voice"), officerVoice_);
     volume_ = new QSlider(Qt::Horizontal, crew);
@@ -118,6 +138,41 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     volumeRow->addWidget(volumeLabel);
     crewForm->addRow(tr("Volume"), volumeRow);
     layout->addWidget(crew);
+
+    auto* cabin = new QGroupBox(tr("Cabin crew"), content);
+    auto* cabinForm = new QFormLayout(cabin);
+    cabinForm->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    cabinCrew_ = new QCheckBox(tr("Cabin crew enabled"), cabin);
+    cabinCrew_->setToolTip(tr("The flight attendant calls the cockpit and makes the cabin announcements of the flight"));
+    cabinCrew_->setChecked(settings_.cabinCrew);
+    cabinForm->addRow(cabinCrew_);
+    attendantVoice_ = new QComboBox(cabin);
+    attendantVoice_->addItem(tr("Female"), QStringLiteral("female"));
+    attendantVoice_->addItem(tr("Male"), QStringLiteral("male"));
+    attendantVoice_->setCurrentIndex(settings_.attendantVoice == "male" ? 1 : 0);
+    cabinForm->addRow(tr("Flight attendant voice"), attendantVoice_);
+    cabinVolume_ = new QSlider(Qt::Horizontal, cabin);
+    cabinVolume_->setRange(0, 100);
+    cabinVolume_->setValue(static_cast<int>(settings_.cabinVolume * 100.0 + 0.5));
+    cabinVolume_->setToolTip(tr("Volume of the announcements to the cabin, heard through the cockpit door"));
+    auto* cabinVolumeLabel = new QLabel(percent(cabinVolume_->value()), cabin);
+    cabinVolumeLabel->setMinimumWidth(44);
+    connect(cabinVolume_, &QSlider::valueChanged, cabinVolumeLabel,
+            [cabinVolumeLabel](int value) { cabinVolumeLabel->setText(percent(value)); });
+    auto* cabinVolumeRow = new QHBoxLayout();
+    cabinVolumeRow->addWidget(cabinVolume_, 1);
+    cabinVolumeRow->addWidget(cabinVolumeLabel);
+    cabinForm->addRow(tr("Cabin volume"), cabinVolumeRow);
+    layout->addWidget(cabin);
+
+    auto* dispatch = new QGroupBox(tr("Dispatcher"), content);
+    auto* dispatchLayout = new QVBoxLayout(dispatch);
+    dispatcher_ = new QCheckBox(tr("Dispatcher (load sheet)"), dispatch);
+    dispatcher_->setToolTip(tr("Ten minutes before the departure the dispatcher knocks and brings the load sheet, which "
+                               "opens in the simulator for the captain to sign"));
+    dispatcher_->setChecked(settings_.dispatcher);
+    dispatchLayout->addWidget(dispatcher_);
+    layout->addWidget(dispatch);
 
     auto* application = new QGroupBox(tr("Application"), content);
     auto* applicationLayout = new QVBoxLayout(application);
@@ -193,13 +248,24 @@ void SettingsDialog::setDumpInputEventsHandler(std::function<void()> handler) {
 
 QComboBox* SettingsDialog::makeVoiceCombo(const std::string& current) {
     auto* combo = new QComboBox(this);
-    combo->addItems(voices_);
-    const auto name = QString::fromStdString(current);
-    if (combo->findText(name) < 0) {
-        combo->addItem(name);
-    }
-    combo->setCurrentText(name);
+    fillVoiceCombo(combo, QString::fromStdString(current));
     return combo;
+}
+
+void SettingsDialog::fillVoiceCombo(QComboBox* combo, const QString& current) {
+    const QString code = language_->currentData().toString();
+    combo->clear();
+    for (const auto& language : languages_) {
+        if (QString::fromStdString(language.code) == code) {
+            for (const auto& voice : language.voices) {
+                combo->addItem(QString::fromStdString(voice));
+            }
+        }
+    }
+    if (combo->findText(current) < 0) {
+        combo->addItem(current);
+    }
+    combo->setCurrentText(current);
 }
 
 void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
@@ -314,9 +380,14 @@ app::ButtonBinding SettingsDialog::bindingOf(const BindingEditor& editor) const 
 app::Settings SettingsDialog::collect() const {
     app::Settings settings = settings_;
     settings.userSeat = static_cast<domain::Seat>(seat_->currentData().toInt());
+    settings.voiceLanguage = language_->currentData().toString().toStdString();
     settings.captainVoice = captainVoice_->currentText().toStdString();
     settings.firstOfficerVoice = officerVoice_->currentText().toStdString();
     settings.volume = volume_->value() / 100.0;
+    settings.cabinCrew = cabinCrew_->isChecked();
+    settings.dispatcher = dispatcher_->isChecked();
+    settings.attendantVoice = attendantVoice_->currentData().toString().toStdString();
+    settings.cabinVolume = cabinVolume_->value() / 100.0;
     settings.startMinimized = startMinimized_->isChecked();
     settings.closeWithSimulator = closeWithSimulator_->isChecked();
     settings.primaryButton = bindingOf(primary_);

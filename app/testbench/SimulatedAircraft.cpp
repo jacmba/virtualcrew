@@ -12,6 +12,8 @@ constexpr const char* GEAR_HANDLE = "A:GEAR HANDLE POSITION";
 constexpr const char* FLAPS_INDEX = "A:FLAPS HANDLE INDEX";
 constexpr int FLAPS_POSITIONS = 8;
 constexpr double FLAPS_SET_MAX = 16383.0;
+constexpr const char* DOOR_OPEN_PREFIX = "A:INTERACTIVE POINT OPEN:";
+constexpr int DOOR_POINTS = 12;
 
 QString describe(const domain::CockpitAction& action) {
     using Kind = domain::CockpitAction::Kind;
@@ -30,7 +32,11 @@ QString describe(const domain::CockpitAction& action) {
 
 }  // namespace
 
-SimulatedAircraft::SimulatedAircraft(QObject* parent) : QObject(parent) {}
+SimulatedAircraft::SimulatedAircraft(QObject* parent) : QObject(parent) {
+    // parked at a gate before boarding is over: the main door is open and the jetway is attached
+    setValue(std::string(DOOR_OPEN_PREFIX) + "0", 1.0);
+    setValue(JETWAY_ATTACHED, 1.0);
+}
 
 const std::vector<AircraftPreset>& SimulatedAircraft::presets() {
     static const std::vector<AircraftPreset> list = {
@@ -156,6 +162,18 @@ void SimulatedAircraft::applyKeyEvent(const domain::CockpitAction& action) {
         setFlaps(flaps - 1);
     } else if (name == "FLAPS_SET") {
         setFlaps(static_cast<int>(std::lround(action.value / FLAPS_SET_MAX * FLAPS_POSITIONS)));
+    } else if (name == "CLOSE_AIRCRAFT_DOORS") {
+        // value: door index + 1, 0 for all of them
+        const int door = static_cast<int>(std::lround(action.value));
+        for (int i = 0; i < DOOR_POINTS; ++i) {
+            if (door == 0 || door == i + 1) {
+                setValue(DOOR_OPEN_PREFIX + std::to_string(i), 0.0);
+            }
+        }
+    } else if (name == "TOGGLE_JETWAY") {
+        setValue(JETWAY_ATTACHED, value(JETWAY_ATTACHED) >= 0.5 ? 0.0 : 1.0);
+    } else if (name == "TOGGLE_RAMPTRUCK") {
+        setValue(STAIRS_ATTACHED, value(STAIRS_ATTACHED) >= 0.5 ? 0.0 : 1.0);
     } else if (name == "HEADING_BUG_SET") {
         setValue("A:AUTOPILOT HEADING LOCK DIR", action.value);
     } else if (name == "KOHLSMAN_SET") {

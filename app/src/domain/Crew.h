@@ -84,6 +84,7 @@ public:
 private:
     // CrewState
     [[nodiscard]] bool isPreflightComplete() const override;
+    [[nodiscard]] TimeMs preflightElapsedMs() const override;
     [[nodiscard]] bool isChecklistDone(const std::string& id) const override;
     [[nodiscard]] bool isChecklistRunning() const override {
         return checklistRunner_.running() || completingChecklist_.has_value();

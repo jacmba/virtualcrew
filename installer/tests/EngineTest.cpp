@@ -87,7 +87,7 @@ TEST(Engine, InstallsEverything)
     Fixture f;
     ZipBuilder z;
     z.add("VirtualCrew/virtualcrew.exe", "EXE");
-    z.add("VirtualCrew/voices/male/hello.wav", "WAV");
+    z.add("VirtualCrew/voices/en/male/hello.wav", "WAV");
     z.add("Community/virtualcrew-toolbar/manifest.json", "{}");
     z.add("Community/virtualcrew-efb/layout.json", "{}");
     z.add("INSTALL.txt", "doc");
@@ -105,7 +105,7 @@ TEST(Engine, InstallsEverything)
     ASSERT_TRUE(r.ok) << wideToUtf8(r.error);
 
     EXPECT_EQ(read(f.app / L"virtualcrew.exe"), "EXE");
-    EXPECT_EQ(read(f.app / L"voices" / L"male" / L"hello.wav"), "WAV");
+    EXPECT_EQ(read(f.app / L"voices" / L"en" / L"male" / L"hello.wav"), "WAV");
     EXPECT_FALSE(fs::exists(f.app / L"INSTALL.txt"));
     EXPECT_EQ(read(f.app / L"uninstall.exe"), "SETUP");
     EXPECT_EQ(read(f.community / L"virtualcrew-toolbar" / L"manifest.json"), "{}");

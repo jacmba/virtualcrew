@@ -95,7 +95,7 @@ QGroupBox* groupTitled(QDialog& dialog, const QString& title, bool startsWith = 
 }
 
 void settingsShots(const Shots& shots, app::CrewSession& session, ui::MainWindow& window,
-                   const QStringList& voices) {
+                   const std::vector<app::VoiceLanguage>& voices) {
     // Whole content: a tall window shows all the groups without scrolling; the sections are cut from it
     {
         ui::SettingsDialog dialog(session, session, voices, nullptr, &window);
@@ -133,7 +133,7 @@ void settingsShots(const Shots& shots, app::CrewSession& session, ui::MainWindow
 }  // namespace
 
 QString captureScreenshots(const QString& folder, app::CrewSession& session, app::VoicePort& voices,
-                           ui::MainWindow& window, const QStringList& availableVoices) {
+                           ui::MainWindow& window, const std::vector<app::VoiceLanguage>& availableVoices) {
     try {
         QDir().mkpath(folder);
         const Shots shots(folder);

@@ -40,6 +40,7 @@ enum DefineId : DWORD {
     DefButtonPrimary = 4,
     DefButtonSecondary = 5,
     DefSimTime = 6,
+    DefTexts = 7,
     DefSetFirst = 100,
 };
 
@@ -52,6 +53,7 @@ enum RequestId : DWORD {
     ReqSimState = 5,
     ReqEnumerateInputs = 6,
     ReqSimTime = 7,
+    ReqTexts = 8,
     ReqGetInputFirst = 1000,
 };
 
@@ -86,6 +88,13 @@ std::string stripPrefix(const std::string& name, std::string_view prefix) {
 /** Name of a variable as SimConnect wants it: simvars ("A:", environment "E:") without prefix, local variables with "L:" */
 std::string simConnectName(const std::string& name) {
     return hasPrefix(name, "A:") || hasPrefix(name, "E:") ? name.substr(2) : name;
+}
+
+/** Size of a text variable in the data definition (SIMCONNECT_DATATYPE_STRING64) */
+constexpr std::size_t kTextSize = 64;
+
+bool isText(const app::VariableSpec& spec) {
+    return spec.unit == app::TEXT_UNIT;
 }
 
 std::string unitOrNumber(const std::string& unit) {
@@ -388,6 +397,16 @@ void SimConnectSimulator::onSimObjectData(const void* raw) {
             updateIdentity(identity);
             break;
         }
+        case ReqTexts: {
+            if (m->dwDefineID != DefTexts || m->dwDefineCount != textNames_.size() ||
+                available < textNames_.size() * kTextSize) {
+                return;
+            }
+            for (std::size_t i = 0; i < textNames_.size(); ++i) {
+                values_.setText(textNames_[i], fixedString(data + i * kTextSize, kTextSize));
+            }
+            break;
+        }
         case ReqVars: {
             // Ignore messages of a previous definition
             if (m->dwDefineID != varsDefineId_ || m->dwDefineCount != dataNames_.size() ||
@@ -592,8 +611,14 @@ void SimConnectSimulator::resetInputEventValues() {
 void SimConnectSimulator::applyVariableSubscription() {
     inputNames_.clear();
     std::vector<const app::VariableSpec*> dataSpecs;
+    std::vector<const app::VariableSpec*> textSpecs;
     for (const auto& spec : specs_) {
-        if (hasPrefix(spec.name, "B:")) {
+        if (isText(spec)) {
+            // text variables (registration, names of the payload stations) are one string per variable, once a second
+            if (hasPrefix(spec.name, "A:")) {
+                textSpecs.push_back(&spec);
+            }
+        } else if (hasPrefix(spec.name, "B:")) {
             inputNames_.push_back(spec.name.substr(2));
         } else if (hasPrefix(spec.name, "A:") || hasPrefix(spec.name, "E:") ||
                    hasPrefix(spec.name, "L:")) {
@@ -607,9 +632,26 @@ void SimConnectSimulator::applyVariableSubscription() {
 
     if (handle_ == nullptr) {
         dataNames_.clear();
+        textNames_.clear();
         return;
     }
     auto* h = static_cast<HANDLE>(handle_);
+
+    SimConnect_RequestDataOnSimObject(h, ReqTexts, DefTexts, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT, SIMCONNECT_PERIOD_NEVER);
+    SimConnect_ClearDataDefinition(h, DefTexts);
+    textNames_.clear();
+    for (const auto* spec : textSpecs) {
+        const std::string name = simConnectName(spec->name);
+        if (succeeded(SimConnect_AddToDataDefinition(h, DefTexts, name.c_str(), nullptr, SIMCONNECT_DATATYPE_STRING64),
+                      spec->name.c_str())) {
+            textNames_.push_back(spec->name);
+        }
+    }
+    if (!textNames_.empty()) {
+        succeeded(SimConnect_RequestDataOnSimObject(h, ReqTexts, DefTexts, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,
+                                                    SIMCONNECT_PERIOD_SECOND),
+                  "request text variables");
+    }
 
     // Stop the old request, then define the new layout under the other id
     SimConnect_RequestDataOnSimObject(h, ReqVars, varsDefineId_, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,

@@ -85,7 +85,7 @@ Dependency rule: `domain` ← `application` ← (`aircraft/*`, `infrastructure`,
 | `VariableReader` | interface | Reads a simulator variable by name (`A:`, `L:`, `B:` and module specific names). The aircraft state as perceived by the crew |
 | `CockpitAction` | value | A primitive action on the aircraft: set a variable, trigger a key event, trigger an input event |
 | `Gesture` / `ActionPlan` | value | A gesture is one movement of the hand on one control (a switch; or cover open, switch, cover close): its primitives are 250 ms apart. The gestures of an item or an order follow each other after a human pause (400 to 700 ms, deterministic, or explicit, e.g. gear, flaps 1.5 s later, speedbrake 1 s later). `ActionPlan` schedules them in time |
-| `Utterance` | value | A phrase (`PhraseId`) said by a role, with the gestures starting with it (e.g. the PM moves the gear lever when saying "gear up"); the speech queue plays the later gestures after their pause |
+| `Utterance` | value | A phrase (`PhraseId`) said by a role, with the gestures starting with it (e.g. the PM moves the gear lever when saying "gear up"); the speech queue plays the later gestures after their pause. `speaker` (`Crew`, `Attendant`, `Effect`) and `channel` (`Cockpit`, `Cabin`) tell who produces it and how it is heard: a pilot, the flight attendant on the interphone (`Cockpit`) or on the cabin PA (`Cabin`), a sound effect (door knock, chimes) |
 | `CrewOutput` | value | Utterances and actions produced by an update or an input |
 | `Procedure` / `ProcedureRunner` | entity | Sequence of callouts (PM, when a condition is met) and orders (PF, with the primary button) – takeoff, approach, go-around |
 | `Flow` / `FlowRunner` | entity | Items performed by the PM at a human pace, e.g. after start flow. A flow starts 1.5 to 3 s after its trigger; an item performs its gestures at its start, then the rest of its duration (at least the time of its gestures) is the pause; nothing starts while somebody speaks (`Crew::update(..., speaking)`) |
@@ -138,10 +138,10 @@ generic. The secondary button stops the checklist or check, rejects the takeoff 
 | `flows/` | Flows of the pilot monitoring and the preflight schedule (30 min) |
 | `procedures/` | Takeoff, approach and go-around (callouts and orders) |
 | `checks/` | Flight control check |
-| `monitors/` | Starter cutout, one thousand to go, localizer/glideslope alive, one thousand, rollout callouts |
+| `monitors/` | Starter cutout, one thousand to go, localizer/glideslope alive, one thousand, rollout callouts; `CabinMonitor`: the flight attendant (see "Cabin crew") |
 | `briefing/` | Briefing fields and spoken briefings |
 
-The phrases are listed in `voices/phrases.json` (single source of the texts) and composed with `domain/Phrases`
+The phrases are listed in `voices/<lang>/phrases.json` (single source of the texts of a language) and composed with `domain/Phrases`
 (numbers, runways, altitudes, frequencies, phonetic alphabet).
 
 ## Application (`vc::app`)
@@ -171,7 +171,8 @@ The phrases are listed in `voices/phrases.json` (single source of the texts) and
 in about two seconds), a `VoicePort` decorator that returns the real durations and texts of the recordings without
 playing them, a temporary settings file. A scripted captain behaves like a human (answers the checklists 1.5 to 2.5 s
 after the challenge, presses PRIMARY when the status offers a request or an order, never twice the same order within
-10 s, does the briefings, the flight control check, the beacon, the engine start, the taxi light, the parking). The
+10 s, does the briefings, the flight control check, the beacon, the engine start orders and "Clear on the left", the parking).
+The engines start when the crew sets their start switch to GND (`FlightScenario::setEngineStartFollowsSwitches`). The
 scenario steps are driven by the captain (`FlightScenario::setHold`, `parkWithEnginesRunning`, `shutDownEngines`).
 The output is a Markdown timeline: one table per phase (as the crew sees it) with `T+mm:ss.s | delta (s) | who | kind |
 detail` rows (cockpit actions as executed by `SimulatedAircraft`, speech with its text and duration, flow and checklist
@@ -189,7 +190,34 @@ registered at start-up in the composition root. On connection, `CrewSession` det
 
 **Speech**: `SpeechQueue` plays the utterances one after the other (duration of the phrase + pause), maps the role to a
 seat and the seat to the voice set in the settings (male/female), executes the actions attached to an utterance when
-it starts.
+it starts. The utterances of the `Cabin` channel (announcements to the passengers, with the PA chime) have a queue of
+their own, played in parallel through `VoicePort::playCabin` at the cabin volume: they never count in `speaking`,
+`pending` or `acting`, so they do not make the flows, checklists and callouts wait (`cabinBusy` tells that one is
+playing). The flight attendant's interphone calls, the door knock and the interphone chime are `Cockpit` utterances in
+the normal queue.
+
+### Cabin crew
+
+One flight attendant (the settings pick the voice: `attendant-female` or `attendant-male`), produced with ElevenLabs
+(`voices/README.md`). `b38m::CabinMonitor` (a `CalloutMonitor`) emits the events of the flight, each once: boarding
+request and announcement from the elapsed time of the preflight (`CrewState::preflightElapsedMs`), doors armed with the
+pedestal flow done, safety demonstration at the first engine start (and the dimmed lights at night), cabin secure when
+taxiing and the demonstration is over, seat belt advice, service, descent, "landing in two minutes" with the gear down,
+welcome after landing. The monitor knows nothing about settings or audio: the session answers two variables of the
+reader, `VC:SETTING:CABIN_CREW` (the setting "Cabin crew", off: no event, and the replies of the pilots are not said
+either) and `VC:SPEECH:CABIN_BUSY` (the cabin channel is playing; `domain/SessionVariables.h`). A missing recording is
+not an error: `QtVoicePlayer` logs it once, plays nothing and reports a duration estimated from the text (150 words per
+minute; the `effects` section of the catalogue gives the duration of an effect), so the timing is the same.
+
+### Dispatcher and load sheet
+
+`b38m::DispatcherMonitor` fires once in Preflight at 15 min of `preflightElapsedMs` (setting `VC:SETTING:DISPATCHER`,
+independent of the cabin crew): a door knock, `Speaker::Dispatcher` line and `CrewOutput::loadSheet`, a snapshot built by
+`b38m::LoadSheetBuilder` from the reader (SimConnect values only; unknown stays empty and is printed `----`; the
+reader gained `text()` for string variables). The session keeps it as a `LoadSheetRecord` (signature, captain name),
+exposes it at `GET /api/loadsheet`, accepts `POST /api/loadsheet/sign` and `/open`, and writes the counter
+`L:VCREW_LOADSHEET_REQ`; the EFB app and the panel watch it and open the toolbar panel `PANEL_VIRTUAL_CREW_LOADSHEET`
+(own `.spb`). 5 s after signing the session enqueues the thanks and the captain reply. Reset with the flight.
 
 **Tick**: `CrewSession::tick()` (about 10 Hz) reads the snapshot, updates the crew, sends the actions, enqueues the
 speech and updates the read model. Inputs (buttons, UI) are queued and handled at the next tick with a consistent
@@ -201,8 +229,10 @@ state.
   `EnumerateInputEvents`/`SubscribeInputEvent`/`SetInputEvent`, key events through `MapClientEventToSimEvent`.
   Custom client event `VirtualCrew.SHOW` from the toolbar panel to show the window. A diagnostic command dumps the input
   events of the loaded aircraft (to build the controls of a module).
-* **Audio**: Qt Multimedia `QSoundEffect`/`QMediaPlayer` with the WAVs of `voices/<voice>/vcrew_<voice>_<phrase>.wav`,
-  duration read from the WAV header.
+* **Audio**: Qt Multimedia `QSoundEffect`/`QMediaPlayer` with the WAVs of `voices/<lang>/<voice>/vcrew_<voice>_<phrase>.wav`,
+  duration read from the WAV header; two channels (cockpit, cabin at "Cabin volume"); the sound effects are language
+  independent (`voices/effects/vcrew_effect_<id>.wav`, voice `effects`). The language (setting "Voice language", default `en`, fallback `en`) is a folder
+  of `voices/` with a `phrases.json`; `VoicePort::setLanguage` switches it without restart.
 * **Inputs** (`infrastructure/input`, `vc_infra_input`): `WindowsButtonInput` implements `ButtonInputPort`. Keyboard:
   global hotkeys (`RegisterHotKey` on the GUI thread, `WM_HOTKEY` caught by a `QAbstractNativeEventFilter`; the value is
   a portable `QKeySequence`, e.g. "Ctrl+Shift+F1"). Joystick: WinMM `joyGetPosEx` polled every 30 ms, value

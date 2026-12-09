@@ -65,6 +65,9 @@ public:
     void updateSettings(app::Settings) override {}
     void runTestAction(const std::string&) override {}
     void showWindow() override { ++show; }
+    void signLoadSheet(std::string name) override { signedBy = std::move(name); }
+    void openLoadSheet() override { ++openSheet; }
+    const std::optional<app::LoadSheetRecord>& loadSheet() const override { return record; }
     void setInputFocus(bool focused, bool numeric) override { inputFocus = {focused, numeric}; }
 
     const app::CrewStatusView& status() const override { return view; }
@@ -88,6 +91,9 @@ public:
     app::AircraftRegistry registry;
     int primary = 0, secondary = 0, start = 0, reset = 0, accelerate = 0, previous = 0, next = 0, show = 0;
     std::pair<bool, bool> inputFocus{false, false};
+    std::optional<app::LoadSheetRecord> record;
+    std::string signedBy;
+    int openSheet = 0;
     std::optional<domain::BriefingKind> briefedKind;
     domain::BriefingValues briefed;
 };
@@ -278,4 +284,74 @@ TEST(WebPanelServer, ReportsTheFocusOfTheBriefingInputs) {
     EXPECT_EQ(send(nam, QUrl(base + "/api/input-focus"), true, R"({"focused":false,"numeric":false})").status, 200);
     EXPECT_EQ(crew.inputFocus, std::make_pair(false, false));
     EXPECT_EQ(send(nam, QUrl(base + "/api/input-focus"), true, "nonsense").status, 400);
+}
+
+TEST(WebPanelServer, ServesAndSignsTheLoadSheet) {
+    ensureApp();
+    FakeCrew crew;
+    infra::WebPanelServer server(crew, crew);
+    ASSERT_TRUE(server.listen(0));
+    const QString base = QString("http://127.0.0.1:%1").arg(server.port());
+    QNetworkAccessManager nam;
+
+    // before the dispatcher came
+    const QJsonObject none = QJsonDocument::fromJson(send(nam, QUrl(base + "/api/loadsheet"), false).body).object();
+    EXPECT_FALSE(none["available"].toBool());
+    EXPECT_FALSE(none.contains("sheet"));
+
+    app::LoadSheetRecord record;
+    record.sheet.aircraftType = "B737-8";
+    record.sheet.registration = "EC-XYZ";
+    record.sheet.zfw = 61234.0;
+    record.sheet.pax = 150;
+    record.sheet.paxZones.push_back({"CABIN", 12600.0, 150});
+    crew.record = record;
+    const Response response = send(nam, QUrl(base + "/api/loadsheet"), false);
+    EXPECT_EQ(response.status, 200);
+    EXPECT_EQ(response.cors, QByteArray("*"));
+    const QJsonObject json = QJsonDocument::fromJson(response.body).object();
+    EXPECT_TRUE(json["available"].toBool());
+    EXPECT_FALSE(json["signed"].toBool());
+    const QJsonObject sheet = json["sheet"].toObject();
+    EXPECT_EQ(sheet["registration"].toString(), "EC-XYZ");
+    EXPECT_EQ(sheet["zfw"].toDouble(), 61234.0);
+    EXPECT_EQ(sheet["pax"].toInt(), 150);
+    // a value the simulator did not give is null, never a guess
+    EXPECT_TRUE(sheet["dow"].isNull());
+    EXPECT_TRUE(sheet["macZfw"].isNull());
+    EXPECT_TRUE(sheet["airline"].isNull());
+    EXPECT_EQ(sheet["paxZones"].toArray().size(), 1);
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/loadsheet/sign"), true, R"({"name":"Jane Doe"})").status, 200);
+    EXPECT_EQ(crew.signedBy, "Jane Doe");
+    EXPECT_EQ(send(nam, QUrl(base + "/api/loadsheet/sign"), true, "nonsense").status, 400);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/loadsheet/open"), true).status, 200);
+    EXPECT_EQ(crew.openSheet, 1);
+
+    // Coherent GT preflight for the Sign POST (Content-Type: application/json)
+    nam.setProxy(QNetworkProxy::NoProxy);
+    QNetworkRequest preflight(QUrl(base + "/api/loadsheet/sign"));
+    preflight.setRawHeader("Access-Control-Request-Method", "POST");
+    preflight.setRawHeader("Access-Control-Request-Headers", "content-type");
+    QNetworkReply* options = nam.sendCustomRequest(preflight, "OPTIONS");
+    QEventLoop loop;
+    QTimer::singleShot(5000, &loop, &QEventLoop::quit);
+    QObject::connect(options, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+    loop.exec();
+    EXPECT_EQ(options->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt(), 204);
+    EXPECT_EQ(options->rawHeader("Access-Control-Allow-Origin"), QByteArray("*"));
+    EXPECT_TRUE(options->rawHeader("Access-Control-Allow-Methods").contains("POST"));
+    EXPECT_TRUE(options->rawHeader("Access-Control-Allow-Headers").contains("Content-Type"));
+    options->deleteLater();
+}
+
+TEST(WebStatusJson, TellsWhetherTheLoadSheetIsSigned) {
+    app::CrewStatusView s = sampleStatus();
+    s.loadSheetAvailable = true;
+    s.loadSheetSigned = false;
+    QJsonObject sheet = infra::statusToJson(s)["loadSheet"].toObject();
+    EXPECT_TRUE(sheet["available"].toBool());
+    EXPECT_FALSE(sheet["signed"].toBool());
+    s.loadSheetSigned = true;
+    EXPECT_TRUE(infra::statusToJson(s)["loadSheet"].toObject()["signed"].toBool());
 }

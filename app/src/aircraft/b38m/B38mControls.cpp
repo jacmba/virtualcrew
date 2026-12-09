@@ -54,6 +54,15 @@ CockpitAction gearAction(bool up) {
     return CockpitAction::keyEvent(up ? "GEAR_UP" : "GEAR_DOWN");
 }
 
+CockpitActions closeDoors() {
+    // [0] door index + 1, 0 = all of them; [1] skip the animation (0 = play it)
+    return {CockpitAction::keyEvent("CLOSE_AIRCRAFT_DOORS", 0.0, 0.0)};
+}
+
+CockpitActions removeJetway() {
+    return {CockpitAction::keyEvent("TOGGLE_JETWAY")};
+}
+
 Gestures gearUp() {
     return oneGesture({gearAction(true)});
 }
@@ -176,6 +185,10 @@ Gestures cabinPower(bool on) {
 
 Gestures engineStartSwitches(int position) {
     return separately({set(var::EngineStartSwitch1, position), set(var::EngineStartSwitch2, position)});
+}
+
+Gestures engineStartSwitch(int engine, int position) {
+    return oneGesture({set(engine == 1 ? var::EngineStartSwitch1 : var::EngineStartSwitch2, position)});
 }
 
 Gestures antiIce(int setting) {
@@ -345,6 +358,16 @@ namespace state {
 
 bool onGround(const VariableReader& aircraft) {
     return aircraft.isOn(var::OnGround);
+}
+
+bool anyDoorOpen(const VariableReader& aircraft) {
+    for (const auto door : var::DoorOpen) {
+        const double open = aircraft.read(door);
+        if (!std::isnan(open) && open > 0.0) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool airborne(const VariableReader& aircraft) {
@@ -546,6 +569,28 @@ bool cabinPowerOn(const VariableReader& aircraft) {
 bool engineStartSwitchesAt(const VariableReader& aircraft, int position) {
     return selector(aircraft, var::EngineStartSwitch1) == position &&
            selector(aircraft, var::EngineStartSwitch2) == position;
+}
+
+bool engineStartSwitchAt(const VariableReader& aircraft, int engine, int position) {
+    return selector(aircraft, engine == 1 ? var::EngineStartSwitch1 : var::EngineStartSwitch2) == position;
+}
+
+bool engineStarted(const VariableReader& aircraft, int engine) {
+    const auto starter = engine == 1 ? var::Engine1Starter : var::Engine2Starter;
+    return engineRunning(aircraft, engine) || aircraft.isOn(starter) ||
+           engineStartSwitchAt(aircraft, engine, ignition::Ground);
+}
+
+bool engineStable(const VariableReader& aircraft, int engine) {
+    const auto starter = engine == 1 ? var::Engine1Starter : var::Engine2Starter;
+    return engineRunning(aircraft, engine) && !aircraft.isOn(starter);
+}
+
+int briefedStartSequence(const VariableReader& aircraft) {
+    const double value =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::StartSequence));
+    return !std::isnan(value) && std::lround(value) == startSequence::OneThenTwo ? startSequence::OneThenTwo
+                                                                                 : startSequence::TwoThenOne;
 }
 
 int antiIce(const VariableReader& aircraft) {

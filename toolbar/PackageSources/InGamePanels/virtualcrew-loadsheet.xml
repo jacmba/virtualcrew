@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<SimBase.Document Type="InGamePanels" version="1,0">
+  <Filename>virtualcrew-loadsheet.spb</Filename>
+  <InGamePanels.InGamePanelDefinition id="PANEL_VIRTUAL_CREW_LOADSHEET" Name="Load sheet" url="html_ui/InGamePanels/VirtualCrewLoadSheet/VirtualCrewLoadSheet.html" resizeDirections="Both" minWidth="34" minHeight="55" defaultWidth="42" defaultHeight="88" defaultTop="4" defaultRight="18" icon="ICON_TOOLBAR_VIRTUAL_CREW_LOADSHEET" buttonVisible="true" managedByToolbar="true">
+  </InGamePanels.InGamePanelDefinition>
+</SimBase.Document>
+

@@ -1,9 +1,32 @@
 {
-  "comment": "Single source of the phrases of the virtual crew. 'text' is what is spoken, written for the speech synthesiser. The identifiers are used by the code (PhraseId); the recordings are voices/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py.",
-  "voices": [
-    "male",
-    "female"
-  ],
+  "comment": "Single source of the phrases of the virtual crew in this language. 'text' is what is spoken, written for the speech synthesiser. The identifiers are used by the code (PhraseId); the recordings are voices/<language>/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py --lang <language>. The dispatcher (voice \"dispatcher\", ElevenLabs) has \"speaker\": \"dispatcher\" and \"channel\": \"cockpit\", unprocessed. Cabin crew lines have \"speaker\": \"attendant\" and \"engine\": \"elevenlabs\": they are produced with ElevenLabs (generate_elevenlabs.py), not Piper, and \"channel\" tells how they are heard: \"pa\" (cabin loudspeakers, processed by pa_effect.py) or \"interphone\" (cockpit, unprocessed). \"effects\" are language independent sound effects (voices/effects/vcrew_effect_<snake>.wav) generated with ElevenLabs sound generation.",
+  "language": {
+    "code": "en",
+    "name": "English"
+  },
+  "voices": {
+    "male": {
+      "model": "en/en_US/joe/medium/en_US-joe-medium"
+    },
+    "female": {
+      "model": "en/en_US/kristin/medium/en_US-kristin-medium"
+    },
+    "attendant-female": {
+      "engine": "elevenlabs",
+      "name": "Alice",
+      "elevenlabsVoiceId": "Xb7hH8MSUJpSbSDYk0k2"
+    },
+    "attendant-male": {
+      "engine": "elevenlabs",
+      "name": "Daniel",
+      "elevenlabsVoiceId": "onwK4e9ZLuTAKqWW03F9"
+    },
+    "dispatcher": {
+      "engine": "elevenlabs",
+      "name": "Brian",
+      "elevenlabsVoiceId": "nPczCjzI2devNBz1zQrb"
+    }
+  },
   "lines": {
     "takeoff": {
       "text": "Takeoff."
@@ -575,6 +598,18 @@
     "packsOn": {
       "text": "Packs on."
     },
+    "startEngineOne": {
+      "text": "Start engine one."
+    },
+    "startEngineTwo": {
+      "text": "Start engine two."
+    },
+    "clearLeft": {
+      "text": "Clear on the left."
+    },
+    "clearRight": {
+      "text": "Clear on the right."
+    },
     "letsGetStarted": {
       "text": "OK, let's get it started."
     },
@@ -586,6 +621,155 @@
     },
     "brApproachCompleted": {
       "text": "Approach briefing completed."
+    },
+    "boardingApproved": {
+      "text": "Yes, go ahead with the boarding."
+    },
+    "thankYou": {
+      "text": "Thank you."
+    },
+    "foThanks": {
+      "text": "Thank you."
+    },
+    "cabinSecure": {
+      "text": "Cabin secure."
+    },
+    "foLandingTwoMinutes": {
+      "text": "Cabin crew, landing in two minutes."
+    },
+    "thanksSeeYou": {
+      "text": "Thanks, see you."
+    },
+    "dispatcherLoadSheet": {
+      "text": "Good day, Captain. I've brought your load sheet.",
+      "speaker": "dispatcher",
+      "engine": "elevenlabs",
+      "channel": "cockpit"
+    },
+    "dispatcherThanks": {
+      "text": "Thank you, Captain. Have a nice flight.",
+      "speaker": "dispatcher",
+      "engine": "elevenlabs",
+      "channel": "cockpit"
+    },
+    "attendantCabinReady": {
+      "text": "Captain, the cabin is ready. May we start boarding?",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "interphone"
+    },
+    "attendantBoardingWelcome": {
+      "text": "Ladies and gentlemen, welcome on board. Please check your boarding pass for your seat number and find your seat as quickly as you can, keeping the aisle clear for the passengers behind you. Small bags may be placed in the overhead bins, or under the seat in front of you. If you are seated at an emergency exit, a member of the cabin crew will speak with you shortly. If you need any help, please ask any of us. Thank you for your cooperation, and we wish you a pleasant flight.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantDoorsArm": {
+      "text": "Cabin crew, doors to automatic and cross-check.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantDoorsArmed": {
+      "text": "Captain, doors are armed and cross-checked.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "interphone"
+    },
+    "attendantSafetyDemo": {
+      "text": "Ladies and gentlemen, may I have your attention, please. We will now take a few minutes to show you the safety features of this aircraft. Please pay close attention, even if you are a frequent traveller, because the safety features and the position of the exits differ from one aircraft to another. First, your seat belt. Fasten it low and tight across your hips. To fasten it, insert the metal fitting into the buckle. To release it, lift the flap of the buckle. Your seat belt must be fastened whenever the seat belt sign is on, and we recommend that you keep it fastened at all times while you are seated, even when the sign is off. For takeoff and landing, your seat back must be upright, your tray table stowed and locked, and the window blinds open. Please store your hand luggage in the overhead bins or under the seat in front of you, and keep the aisles and the exits clear at all times. This aircraft has eight emergency exits. There are two doors at the front of the cabin and two doors at the rear. There are also four exits over the wings, two on each side of the aircraft. Take a moment now to find the exit closest to you, and remember that it may be behind you. Count the rows between your seat and that exit, so that you can find it in the dark or in smoke. In an emergency, lights along the floor will guide you to the exits. Follow them, and follow the instructions of the cabin crew. If you are seated at an exit over the wing, please read the instructions on the safety card. If you are not able or not willing to help in an emergency, please tell a member of the cabin crew now. If the cabin pressure drops, oxygen masks will drop automatically from the panel above your seat. Pull the mask towards you, place it firmly over your nose and mouth, and breathe normally. Put the elastic band around your head. Even if the bag does not inflate, oxygen is flowing. Put on your own mask first, before you help others, including children. Your life vest is stored under your seat. In the unlikely event of a landing on water, take it out, pass it over your head, and fasten the straps around your waist. Pull the straps tight. Do not inflate your life vest inside the aircraft. Inflate it only when you are outside, by pulling firmly on the two red tabs. If you are asked to brace for an emergency landing, bend forward as far as you can, place your head against the seat in front of you or rest it on your knees, cover your head with your hands, and keep your feet flat on the floor. If we have to evacuate, leave everything behind, including your hand luggage, and move quickly to the nearest exit. This is a non smoking flight. Smoking is not allowed anywhere on board, including the lavatories, and this includes electronic cigarettes. The lavatories are fitted with smoke detectors, and tampering with them is against the law. Please switch your mobile phones and all other portable electronic devices to flight mode. Laptops and other large devices must be stowed for takeoff and landing. You will find all of this information on the safety card in the seat pocket in front of you. Please read it before takeoff. If you have any questions, please ask a member of the cabin crew. Thank you for your attention, and we wish you a pleasant flight.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantDimLights": {
+      "text": "Ladies and gentlemen, the cabin lights will now be dimmed for takeoff. Please make sure that your seat belt is fastened. Thank you.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantCabinSecure": {
+      "text": "Captain, cabin secure for takeoff.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "interphone"
+    },
+    "attendantSeatbeltAdvice": {
+      "text": "Ladies and gentlemen, the captain has switched off the seat belt sign. You are now free to move around the cabin, but we recommend that you keep your seat belt fastened while seated, in case of unexpected turbulence. Please be careful when you open the overhead bins, as items may have moved during the flight. Thank you.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantServiceStart": {
+      "text": "Ladies and gentlemen, our in-flight service will begin shortly. The cabin crew will pass through the cabin to offer you something to drink and to eat. Thank you for your patience.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantDescent": {
+      "text": "Ladies and gentlemen, we have started our descent. At this time, please return to your seats and fasten your seat belts. Make sure that your seat back is upright, your tray table is stowed and locked, and your window blind is open. Portable electronic devices must be in flight mode, and larger devices stowed. The lavatories are now closed. Cabin crew, please prepare the cabin for landing. Thank you.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    },
+    "attendantArrivalWelcome": {
+      "text": "Ladies and gentlemen, welcome to your destination. For your safety, please remain seated with your seat belt fastened until the aircraft has come to a complete stop and the seat belt sign has been switched off. Please be careful when you open the overhead bins, as items may have moved during the flight, and remember to take all your belongings with you. If you have a connecting flight, information about your connection is available on the screens in the terminal and at the transfer desks. On behalf of the whole crew, thank you for flying with us. We hope to see you again soon.",
+      "speaker": "attendant",
+      "engine": "elevenlabs",
+      "channel": "pa"
+    }
+  },
+  "effects": {
+    "doorKnock": {
+      "prompt": "Three quick, firm knocks with the knuckles on a closed aircraft cockpit door, dry and close, no voices, no background noise.",
+      "durationSeconds": 2.0,
+      "edit": {
+        "segments": [
+          [
+            0.135,
+            0.335
+          ],
+          [
+            0.545,
+            0.745
+          ],
+          [
+            0.98,
+            1.2
+          ]
+        ],
+        "fadeOut": 0.08,
+        "gateDb": -33,
+        "peakDb": -4
+      }
+    },
+    "paChime": {
+      "prompt": "On-board airliner passenger address chime, as heard inside the cabin of a Boeing jet: a bright, high-pitched electronic two-tone hi-lo chime, clean sine-like tones, short ring, no voices, no background noise.",
+      "durationSeconds": 2.0,
+      "edit": {
+        "notes": [
+          {
+            "ratio": 0.667,
+            "at": 0.0
+          },
+          {
+            "ratio": 0.53,
+            "at": 0.5
+          }
+        ],
+        "noteDecay": 0.3,
+        "end": 1.6,
+        "fadeOut": 0.15,
+        "peakDb": -8
+      }
+    },
+    "interphoneChime": {
+      "prompt": "Airliner cockpit interphone call from the cabin crew: a vibrating electronic warble, two high tones alternating very fast like an incoming fax machine or an old telephone ringer trill, about one second long, no voices, no background noise.",
+      "durationSeconds": 1.5,
+      "edit": {
+        "fadeOut": 0.2,
+        "peakDb": -9
+      }
     }
   }
 }

@@ -4,7 +4,9 @@ EFB app of MSFS 2024 with the same web panel as the toolbar panel: an iframe wit
 (or the port in `L:VCREW_WEB_PORT`), served by the Virtual Crew application. While the application does not answer, the
 app shows "Virtual Crew is not running" and probes again every 3 seconds. The page asks the app with `postMessage` to
 capture the keyboard while a field of the briefing has focus (`inputFocus`, as in the toolbar panel). As the message may not arrive, the app also polls `L:VCREW_INPUT_FOCUS` (0 none,
-1 text, 2 numeric; written by the Virtual Crew application) every 100 ms while open. It is available in
+1 text, 2 numeric; written by the Virtual Crew application) every 100 ms while open. The app also polls `L:VCREW_LOADSHEET_REQ` from boot and opens the toolbar panel
+`PANEL_VIRTUAL_CREW_LOADSHEET` (load sheet, see the toolbar package) with `Coherent.trigger("TOOLBAR_BUTTON_TOGGLE", ...)`;
+the page's `openLoadSheet` message does the same. It is available in
 every aircraft; the Virtual Crew application tells which ones it supports.
 
 Built like the EFB template of the MSFS 2024 SDK (`Samples\DevmodeProjects\EFB`): TypeScript + the EFB API, bundled with

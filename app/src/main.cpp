@@ -54,7 +54,7 @@ int main(int argc, char* argv[]) {
     QCommandLineParser parser;
     parser.setApplicationDescription("Virtual crew for Microsoft Flight Simulator 2024");
     parser.addHelpOption();
-    parser.addOption({"voices", "Folder of the voices (male/, female/).", "dir"});
+    parser.addOption({"voices", "Folder of the voices (<lang>/male/, <lang>/female/).", "dir"});
     parser.addOption({"minimized", "Start in the tray (used when started with the simulator)."});
     parser.process(application);
 
@@ -90,7 +90,7 @@ int main(int argc, char* argv[]) {
     int exitCode = 0;
     {
         // the UI unregisters from the session when destroyed: it must go before the session
-        vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices(), &controllerCapture);
+        vc::ui::MainWindow window(session, session, nullptr, voices.availableLanguages(), &controllerCapture);
         session.setWindowRequestObserver(&window);
         window.setDumpInputEventsHandler([&simulator, &session, &window] {
             const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/VirtualCrew";

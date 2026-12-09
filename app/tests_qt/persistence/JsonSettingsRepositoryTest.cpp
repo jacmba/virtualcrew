@@ -32,6 +32,11 @@ TEST(JsonSettingsRepository, RoundTrip) {
     s.captainVoice = "female";
     s.firstOfficerVoice = "male";
     s.volume = 0.35;
+    s.voiceLanguage = "de";
+    s.cabinCrew = false;
+    s.dispatcher = false;
+    s.cabinVolume = 0.25;
+    s.attendantVoice = "male";
     s.primaryButton = {ButtonBinding::Kind::Keyboard, "Ctrl+Shift+F1"};
     s.secondaryButton = {ButtonBinding::Kind::Joystick, "dev/3"};
     s.aircraftOptions["B38M"]["ssr"] = "always";
@@ -62,9 +67,56 @@ TEST(JsonSettingsRepository, TolerantLoad) {
     EXPECT_EQ(s.aircraftOptions.at("B38M").size(), 1u);
 }
 
+TEST(JsonSettingsRepository, VoiceLanguageDefaultsToEnglish) {
+    EXPECT_EQ(Settings{}.voiceLanguage, "en");
+
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"volume":0.5})");  // settings written by a version without the voice language
+    EXPECT_EQ(JsonSettingsRepository(path).load().voiceLanguage, "en");
+    writeFile(path, R"({"voiceLanguage":7})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().voiceLanguage, "en");
+    writeFile(path, R"({"voiceLanguage":""})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().voiceLanguage, "en");
+    writeFile(path, R"({"voiceLanguage":"es"})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().voiceLanguage, "es");
+}
+
 TEST(JsonSettingsRepository, CorruptFileGivesDefaults) {
     QTemporaryDir dir;
     const QString path = dir.filePath("settings.json");
     writeFile(path, "{ not json");
     EXPECT_EQ(JsonSettingsRepository(path).load(), Settings{});
+}
+
+TEST(JsonSettingsRepository, CabinCrewSettingsDefaultAndAreTolerant) {
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"volume":0.5})");  // settings written by a version without the cabin crew
+    Settings s = JsonSettingsRepository(path).load();
+    EXPECT_TRUE(s.cabinCrew);
+    EXPECT_DOUBLE_EQ(s.cabinVolume, 0.6);
+    EXPECT_EQ(s.attendantVoice, "female");
+    EXPECT_EQ(s.attendantVoiceName(), "attendant-female");
+
+    writeFile(path, R"({"cabinCrew":"yes","cabinVolume":7,"attendantVoice":"robot"})");
+    s = JsonSettingsRepository(path).load();
+    EXPECT_TRUE(s.cabinCrew);
+    EXPECT_DOUBLE_EQ(s.cabinVolume, 1.0);
+    EXPECT_EQ(s.attendantVoice, "female");
+}
+
+TEST(JsonSettingsRepository, DispatcherSettingDefaultsToOnIndependentOfTheCabinCrew) {
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"cabinCrew":false})");  // settings written by a version without the dispatcher
+    Settings s = JsonSettingsRepository(path).load();
+    EXPECT_FALSE(s.cabinCrew);
+    EXPECT_TRUE(s.dispatcher);
+    EXPECT_EQ(Settings::dispatcherVoiceName(), "dispatcher");
+
+    writeFile(path, R"({"dispatcher":false})");
+    EXPECT_FALSE(JsonSettingsRepository(path).load().dispatcher);
+    writeFile(path, R"({"dispatcher":"no"})");  // not a boolean: the default
+    EXPECT_TRUE(JsonSettingsRepository(path).load().dispatcher);
 }

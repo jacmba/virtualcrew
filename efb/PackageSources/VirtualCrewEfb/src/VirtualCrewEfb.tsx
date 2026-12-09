@@ -10,6 +10,50 @@ declare const BASE_URL: string;
 const DEFAULT_PORT = 47820;
 const PROBE_MS = 3000;
 
+/** Load sheet window of the toolbar package (virtualcrew-toolbar), opened when the application asks for it */
+const LOAD_SHEET_PANEL_ID = "PANEL_VIRTUAL_CREW_LOADSHEET";
+const LOAD_SHEET_REQUEST_VARIABLE = "L:VCREW_LOADSHEET_REQ";
+const LOAD_SHEET_POLL_MS = 150;
+
+/** Opens the load sheet window as the toolbar button does (the panel is a toolbar panel of the simulator) */
+function openLoadSheetPanel(): void {
+  try {
+    Coherent.trigger("TOOLBAR_BUTTON_TOGGLE", LOAD_SHEET_PANEL_ID, true);
+  } catch (e) {
+    console.log(`VirtualCrew: cannot open the load sheet ${String(e)}`);
+  }
+}
+
+/**
+ * The application writes L:VCREW_LOADSHEET_REQ, a counter that changes at every request (the dispatcher brought the
+ * load sheet, or the "Load sheet" button of the page was pressed; 0 when none for a minute). It is polled from the boot
+ * of the EFB, whether or not the app is open: a value that differs from the last one seen and is not 0 opens the window.
+ */
+let loadSheetPoll: number | undefined;
+let lastLoadSheetRequest = 0;
+
+function startLoadSheetPoll(): void {
+  if (loadSheetPoll !== undefined) {
+    return;
+  }
+  loadSheetPoll = window.setInterval(() => {
+    let value = 0;
+    try {
+      value = Math.round(SimVar.GetSimVarValue(LOAD_SHEET_REQUEST_VARIABLE, "number") as number) || 0;
+    } catch {
+      return;
+    }
+    if (value === lastLoadSheetRequest) {
+      return;
+    }
+    lastLoadSheetRequest = value;
+    if (value !== 0) {
+      console.log(`VirtualCrew: load sheet requested via lvar ${value}`);
+      openLoadSheetPanel();
+    }
+  }, LOAD_SHEET_POLL_MS);
+}
+
 /**
  * The page of the Virtual Crew application in an iframe. The application is probed on localhost; while it does not
  * answer, a message is shown. The page asks the host with postMessage to capture the keyboard while a field has focus.
@@ -27,9 +71,14 @@ class VirtualCrewView extends AppView<RequiredProps<AppViewProps, "bus">> {
 
   private readonly onMessage = (event: MessageEvent): void => {
     const data = event.data as { source?: string; type?: string; focused?: boolean; numeric?: boolean } | null;
-    if (data && typeof data === "object" && data.source === "virtualcrew" && data.type === "inputFocus") {
-      console.log(`VirtualCrew: input focus via message ${data.focused} numeric ${data.numeric}`);
-      this.setInputFocus(data.focused === true, data.numeric === true);
+    if (data && typeof data === "object" && data.source === "virtualcrew") {
+      if (data.type === "inputFocus") {
+        console.log(`VirtualCrew: input focus via message ${data.focused} numeric ${data.numeric}`);
+        this.setInputFocus(data.focused === true, data.numeric === true);
+      } else if (data.type === "openLoadSheet") {
+        console.log("VirtualCrew: load sheet requested via message");
+        openLoadSheetPanel();
+      }
     }
   };
 
@@ -179,6 +228,7 @@ class VirtualCrewEfb extends App {
 
   public async install(): Promise<void> {
     Efb.loadCss(`${BASE_URL}/VirtualCrewEfb.css`);
+    startLoadSheetPoll();
     return Promise.resolve();
   }
 

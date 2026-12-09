@@ -84,10 +84,26 @@ Settings JsonSettingsRepository::load() const {
             settings.userSeat = domain::Seat::FirstOfficer;
         }
     }
+    readString(root.value("voiceLanguage"), settings.voiceLanguage);
+    if (settings.voiceLanguage.empty()) {
+        settings.voiceLanguage = Settings{}.voiceLanguage;
+    }
     readString(root.value("captainVoice"), settings.captainVoice);
     readString(root.value("firstOfficerVoice"), settings.firstOfficerVoice);
     if (const auto volume = root.value("volume"); volume.isDouble()) {
         settings.volume = qBound(0.0, volume.toDouble(), 1.0);
+    }
+    if (const auto cabin = root.value("cabinCrew"); cabin.isBool()) {
+        settings.cabinCrew = cabin.toBool();
+    }
+    if (const auto dispatcher = root.value("dispatcher"); dispatcher.isBool()) {
+        settings.dispatcher = dispatcher.toBool();
+    }
+    if (const auto cabinVolume = root.value("cabinVolume"); cabinVolume.isDouble()) {
+        settings.cabinVolume = qBound(0.0, cabinVolume.toDouble(), 1.0);
+    }
+    if (const auto attendant = root.value("attendantVoice"); attendant.isString()) {
+        settings.attendantVoice = attendant.toString() == "male" ? "male" : "female";
     }
     if (const auto minimized = root.value("startMinimized"); minimized.isBool()) {
         settings.startMinimized = minimized.toBool();
@@ -128,9 +144,14 @@ void JsonSettingsRepository::save(const Settings& settings) {
 
     const QJsonObject root{
         {"userSeat", settings.userSeat == domain::Seat::Captain ? "captain" : "firstOfficer"},
+        {"voiceLanguage", QString::fromStdString(settings.voiceLanguage)},
         {"captainVoice", QString::fromStdString(settings.captainVoice)},
         {"firstOfficerVoice", QString::fromStdString(settings.firstOfficerVoice)},
         {"volume", settings.volume},
+        {"cabinCrew", settings.cabinCrew},
+        {"dispatcher", settings.dispatcher},
+        {"cabinVolume", settings.cabinVolume},
+        {"attendantVoice", QString::fromStdString(settings.attendantVoice)},
         {"startMinimized", settings.startMinimized},
         {"closeWithSimulator", settings.closeWithSimulator},
         {"primaryButton", toJson(settings.primaryButton)},

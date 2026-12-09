@@ -4,7 +4,7 @@
 Standard library only. The HTML is printed by a headless Chromium-based browser (Microsoft Edge or Google Chrome):
 
     python docs\\manual\\build_manual.py [--output build\\manual\\VirtualCrew-Manual.pdf]
-                                        [--version 0.3.0] [--browser <path to msedge.exe or chrome.exe>]
+                                        [--version 0.4.0] [--browser <path to msedge.exe or chrome.exe>]
 
 What it does:
 

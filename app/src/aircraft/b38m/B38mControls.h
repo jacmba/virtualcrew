@@ -18,6 +18,17 @@ namespace vc::b38m {
  */
 namespace controls {
 
+/**
+ * Closes every door and exit of the aircraft (key event CLOSE_AIRCRAFT_DOORS: door 0 is all of them, with the
+ * animation). It only closes, it never opens a door.
+ */
+domain::CockpitActions closeDoors();
+/**
+ * Sends the jetway away (key event TOGGLE_JETWAY). It is a toggle: the simulator exposes no state of the jetway, so the
+ * caller only sends it when a jetway is likely to be attached.
+ */
+domain::CockpitActions removeJetway();
+
 domain::Gestures gearUp();
 domain::Gestures gearDown();
 /** Flaps handle to a position, index 0 (UP) to 8 (40) */
@@ -56,6 +67,8 @@ domain::Gestures groundPowerOn();
 domain::Gestures cabinPower(bool on);
 /** Both engine start switches to a position of ignition:: */
 domain::Gestures engineStartSwitches(int position);
+/** Start switch of one engine (1 or 2) to a position of ignition:: */
+domain::Gestures engineStartSwitch(int engine, int position);
 /** Engine and wing anti-ice for a setting of antiIce:: */
 domain::Gestures antiIce(int setting);
 /** Both IRS mode selectors to a position of irs:: */
@@ -130,6 +143,8 @@ domain::CockpitActions fmcLegsPage(domain::Seat seat);
 namespace state {
 
 bool onGround(const domain::VariableReader& aircraft);
+/** At least one door or exit of the aircraft is open (even partly) */
+bool anyDoorOpen(const domain::VariableReader& aircraft);
 bool airborne(const domain::VariableReader& aircraft);
 double ias(const domain::VariableReader& aircraft);
 int flapsIndex(const domain::VariableReader& aircraft);
@@ -188,6 +203,14 @@ bool batteryOn(const domain::VariableReader& aircraft);
 bool cabinPowerOn(const domain::VariableReader& aircraft);
 /** Both engine start switches at a position of ignition:: */
 bool engineStartSwitchesAt(const domain::VariableReader& aircraft, int position);
+/** Start switch of one engine (1 or 2) is at a position of ignition:: */
+bool engineStartSwitchAt(const domain::VariableReader& aircraft, int engine, int position);
+/** The engine is running, or its starter or start switch (GND) shows it is being started */
+bool engineStarted(const domain::VariableReader& aircraft, int engine);
+/** The engine runs and its starter has cut out: the next engine can be started */
+bool engineStable(const domain::VariableReader& aircraft, int engine);
+/** Order of the engine starts as briefed, startSequence::TwoThenOne by default */
+int briefedStartSequence(const domain::VariableReader& aircraft);
 /** Setting of antiIce:: of the engine and wing anti-ice switches, -1 if none matches */
 int antiIce(const domain::VariableReader& aircraft);
 /** Anti-ice after start as briefed, antiIce::Off by default */

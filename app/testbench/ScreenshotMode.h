@@ -2,6 +2,9 @@
 
 #include <QString>
 #include <QStringList>
+#include <vector>
+
+#include "application/VoiceLanguage.h"
 
 namespace vc::app {
 class CrewSession;
@@ -22,6 +25,6 @@ namespace vc::testbench {
  * Returns an empty string on success, else the reason of the failure.
  */
 QString captureScreenshots(const QString& folder, app::CrewSession& session, app::VoicePort& voices,
-                           ui::MainWindow& window, const QStringList& availableVoices);
+                           ui::MainWindow& window, const std::vector<app::VoiceLanguage>& availableVoices);
 
 }  // namespace vc::testbench

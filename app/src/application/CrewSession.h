@@ -35,6 +35,13 @@ public:
     static constexpr std::size_t MAX_LOG_ENTRIES = 200;
     static constexpr domain::TimeMs INPUT_FOCUS_TIMEOUT_MS = 60000;
     static constexpr const char* INPUT_FOCUS_VARIABLE = "L:VCREW_INPUT_FOCUS";
+    /**
+     * Request to open the load sheet window: a counter that changes at every request (0 when none for a minute). The EFB
+     * app and the toolbar panel poll it and open the window of the simulator (see toolbar/README.md).
+     */
+    static constexpr const char* LOAD_SHEET_REQUEST_VARIABLE = "L:VCREW_LOADSHEET_REQ";
+    static constexpr domain::TimeMs LOAD_SHEET_REQUEST_TIMEOUT_MS = 60000;
+    static constexpr std::size_t MAX_CAPTAIN_NAME = 40;
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
                 const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons = nullptr);
@@ -53,6 +60,8 @@ public:
     void togglePreflightAcceleration() override;
     void previousPhase() override;
     void nextPhase() override;
+    void signLoadSheet(std::string captainName) override;
+    void openLoadSheet() override;
     void showWindow() override;
     void setInputFocus(bool focused, bool numeric) override;
     void updateSettings(Settings settings) override;
@@ -62,6 +71,7 @@ public:
     [[nodiscard]] const CrewStatusView& status() const override { return status_; }
     [[nodiscard]] const Settings& settings() const override { return settings_; }
     [[nodiscard]] const AircraftRegistry& aircraftModules() const override { return registry_; }
+    [[nodiscard]] const std::optional<LoadSheetRecord>& loadSheet() const override { return loadSheet_; }
     [[nodiscard]] std::vector<TestAction> testActions() const override;
     /** The "B:" variables of the active module that are not input events of the aircraft; nullopt if not known yet */
     [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents() const;
@@ -75,6 +85,7 @@ private:
     public:
         AircraftReader(const CrewSession& session) : session_(session) {}
         [[nodiscard]] double read(std::string_view name) const override;
+        [[nodiscard]] std::optional<std::string> text(std::string_view name) const override;
 
     private:
         const CrewSession& session_;
@@ -93,6 +104,9 @@ private:
     void log(domain::TimeMs now, LogEntry::Kind kind, std::string text);
     void notify();
     void writeInputFocus(int value, domain::TimeMs now);
+    void requestLoadSheetWindow(domain::TimeMs now);
+    void clearLoadSheet();
+    void updateLoadSheet(domain::TimeMs now);
 
     SimulatorPort& simulator_;
     ButtonInputPort* buttons_;
@@ -121,6 +135,15 @@ private:
     /** Value of L:VCREW_INPUT_FOCUS last written (0 none, 1 text, 2 numeric) and when */
     int inputFocus_ = 0;
     domain::TimeMs inputFocusMs_ = 0;
+
+    /** The load sheet the dispatcher brings: kept until he starts to speak, then delivered */
+    std::optional<domain::LoadSheet> incomingLoadSheet_;
+    std::optional<LoadSheetRecord> loadSheet_;
+    /** When the dispatcher thanks the captain for his signature */
+    std::optional<domain::TimeMs> thanksAt_;
+    int loadSheetRequest_ = 0;
+    bool loadSheetRequestActive_ = false;
+    domain::TimeMs loadSheetRequestMs_ = 0;
 };
 
 }  // namespace vc::app

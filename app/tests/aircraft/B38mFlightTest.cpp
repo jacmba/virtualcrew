@@ -9,10 +9,14 @@
 
 #include "aircraft/b38m/B38mSop.h"
 #include "aircraft/b38m/B38mVariables.h"
+#include "aircraft/b38m/briefing/B38mBriefing.h"
 #include "aircraft/b38m/checklists/B38mChecklists.h"
 #include "aircraft/b38m/checks/FlightControlCheck.h"
 #include "aircraft/b38m/flows/B38mFlows.h"
+#include "aircraft/b38m/monitors/CabinMonitor.h"
+#include "aircraft/b38m/monitors/DispatcherMonitor.h"
 #include "domain/Crew.h"
+#include "domain/SessionVariables.h"
 
 using namespace vc;
 using domain::FlightPhase;
@@ -94,6 +98,8 @@ public:
         return std::find(spoken_.begin(), spoken_.end(), phrase) != spoken_.end();
     }
     [[nodiscard]] double value(std::string_view name) const { return aircraft_.read(name); }
+    /** The load sheets the dispatcher brought */
+    [[nodiscard]] const std::vector<domain::LoadSheet>& loadSheets() const { return loadSheets_; }
     /** Time of the first input event setting a variable to a value, -1 if it never did */
     [[nodiscard]] domain::TimeMs eventTime(std::string_view name, double value, std::size_t occurrence = 0) const {
         std::size_t seen = 0;
@@ -113,17 +119,38 @@ public:
         }
         return -1;
     }
+    /** The input events executed, in order: "B:NAME=value" */
+    [[nodiscard]] const std::vector<std::string>& eventLog() const { return eventLog_; }
+    /** Position of a phrase in the speech of the crew ("PF:startEngineTwo"), -1 if never said */
+    [[nodiscard]] int speechIndex(const std::string& phrase, int occurrence = 0) const {
+        int found = -1;
+        int seen = 0;
+        for (std::size_t i = 0; i < spoken_.size(); ++i) {
+            if (spoken_[i] != phrase) {
+                continue;
+            }
+            if (seen == occurrence) {
+                found = static_cast<int>(i);
+                break;
+            }
+            ++seen;
+        }
+        return found;
+    }
     domain::Crew& crew() { return crew_; }
     [[nodiscard]] const std::vector<std::string>& spoken() const { return spoken_; }
 
 private:
     void apply(domain::CrewOutput output) {
         for (const auto& utterance : output.speech) {
-            spoken_.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
+            spoken_.push_back(std::string(utterance.tag()) + ":" + utterance.phrase);
             spokenAt_.push_back(now_);
             execute(domain::flatten(utterance.actions));
         }
         execute(output.actions);
+        if (output.loadSheet) {
+            loadSheets_.push_back(*output.loadSheet);
+        }
     }
 
     void execute(const domain::CockpitActions& actions) {
@@ -133,6 +160,7 @@ private:
             } else if (action.kind == domain::CockpitAction::Kind::InputEvent) {
                 set("B:" + action.name, action.value);
                 events_.push_back({"B:" + action.name, action.value, now_});
+                eventLog_.push_back("B:" + action.name + "=" + std::to_string(static_cast<int>(action.value)));
                 // the speedbrake lever of the aircraft arms the spoilers
                 if ("B:" + action.name == var::SpeedbrakeLever) {
                     set(var::SpeedbrakeArmed, std::abs(action.value - b38m::speedbrake::Armed) < 0.01 ? 1 : 0);
@@ -162,12 +190,14 @@ private:
     bool speaking_ = false;
     std::vector<std::string> spoken_;
     std::vector<domain::TimeMs> spokenAt_;
+    std::vector<domain::LoadSheet> loadSheets_;
     struct InputEvent {
         std::string name;
         double value;
         domain::TimeMs at;
     };
     std::vector<InputEvent> events_;
+    std::vector<std::string> eventLog_;
 };
 
 void startEngines(Flight& flight) {
@@ -183,6 +213,60 @@ void startEngines(Flight& flight) {
     flight.set(var::Engine1Combustion, 1);
     flight.set(var::Engine1N2, 60);
     flight.run(1000);
+}
+
+/**
+ * The aircraft reacts to the start switch of an engine at GND: the starter engages, then the engine runs, the starter
+ * cuts out and the start switch drops back to OFF
+ */
+void runEngineStart(Flight& flight, int engine) {
+    const auto starter = engine == 1 ? var::Engine1Starter : var::Engine2Starter;
+    const auto combustion = engine == 1 ? var::Engine1Combustion : var::Engine2Combustion;
+    const auto n2 = engine == 1 ? var::Engine1N2 : var::Engine2N2;
+    const auto startSwitch = engine == 1 ? var::EngineStartSwitch1 : var::EngineStartSwitch2;
+    ASSERT_EQ(flight.value(startSwitch), b38m::ignition::Ground) << "engine " << engine;
+    flight.set(starter, 1);
+    flight.run(2000);
+    flight.set(starter, 0);
+    flight.set(combustion, 1);
+    flight.set(n2, 60);
+    flight.set(startSwitch, b38m::ignition::Off);
+    flight.run(1000);
+}
+
+/** The first officer's engine start: the captain presses the primary button, the aircraft starts the engine */
+void orderEngineStart(Flight& flight, const std::string& label, int engine) {
+    ASSERT_EQ(flight.nextAction(), label);
+    flight.press();
+    flight.run(4000);  // the gestures of the first officer
+    runEngineStart(flight, engine);
+}
+
+/** The takeoff briefing done and the before start checklist and flow performed, the aircraft cold on the ramp */
+void readyForEngineStart(Flight& flight, const std::string& startSequence = "") {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::BeaconLight, 0);
+    flight.set(var::LeftPack, b38m::pack::Auto);
+    flight.set(var::RightPack, b38m::pack::Auto);
+    domain::BriefingValues values{{"runway", "27L"}, {"flaps", "5"}, {"packs", "OFF"}};
+    if (!startSequence.empty()) {
+        values["startSequence"] = startSequence;
+    }
+    flight.brief(domain::BriefingKind::Takeoff, values);
+    for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    flight.readChecklist();
+    flight.set(var::BeaconLight, 1);
+    flight.settle();
+    flight.set(var::LeftPack, b38m::pack::Auto);
+    flight.set(var::RightPack, b38m::pack::Auto);
+    flight.set(var::EngineStartSwitch1, b38m::ignition::Off);
+    flight.set(var::EngineStartSwitch2, b38m::ignition::Off);
 }
 
 /** Feeds a value of one axis to a started flight control check and returns the phrases said by the update */
@@ -354,9 +438,19 @@ static void completeFlight(bool lastFlight) {
         EXPECT_EQ(flight.value(pump), 0.0) << pump;
     }
 
-    // engine start
-    startEngines(flight);
+    // engine start led by the first officer, in the briefed order (2 then 1 by default): the packs go OFF for the first
+    // engine only
+    flight.set(var::EngineStartSwitch1, b38m::ignition::Off);
+    flight.set(var::EngineStartSwitch2, b38m::ignition::Off);
+    orderEngineStart(flight, "Start engine 2", 2);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
+    orderEngineStart(flight, "Start engine 1", 1);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PF:startEngineTwo"));
+    EXPECT_TRUE(flight.said("PF:startEngineOne"));
     EXPECT_TRUE(flight.said("PM:starterCutout"));
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off, 1), -1);
     ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
 
     // before taxi flow: probe heat on, takeoff flaps
@@ -397,6 +491,16 @@ static void completeFlight(bool lastFlight) {
 
     EXPECT_EQ(flight.nextAction(), "BEFORE TAXI checklist");
     flight.readChecklist();
+
+    // "Clear on the left": the first officer answers "Clear on the right" and switches the taxi lights on
+    EXPECT_EQ(flight.nextAction(), "Clear on the left");
+    flight.press();
+    EXPECT_TRUE(flight.said("PF:clearLeft"));
+    flight.settle();
+    EXPECT_TRUE(flight.said("PM:clearRight"));
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
 
     // taxi
     flight.set(var::ParkingBrake, 0);
@@ -484,8 +588,8 @@ static void completeFlight(bool lastFlight) {
     // packs back to AUTO after the gear up lights: left, one second, right, "packs on"
     EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Auto);
     EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Auto);
-    // (the first AUTO of each pack is the preflight)
-    EXPECT_GE(flight.eventTime(var::RightPack, b38m::pack::Auto, 1), flight.eventTime(var::LeftPack, b38m::pack::Auto, 1) + 900);
+    // (the AUTO of each pack before are the preflight and the before taxi flow)
+    EXPECT_GE(flight.eventTime(var::RightPack, b38m::pack::Auto, 2), flight.eventTime(var::LeftPack, b38m::pack::Auto, 2) + 900);
     EXPECT_TRUE(flight.said("PM:packsOn"));
     EXPECT_EQ(flight.nextAction(), "AFTER TAKEOFF checklist");
     flight.readChecklist();
@@ -622,6 +726,21 @@ static void completeFlight(bool lastFlight) {
     ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
     flight.settle();
     EXPECT_EQ(flight.value(var::FlapsHandleIndex), 0.0);
+    // the cabin crew, once each and in the order of the flight
+    {
+        const std::vector<std::string> cabin = {
+            "FA:attendantCabinReady",   "PF:boardingApproved",     "PA:attendantDoorsArm",    "PA:attendantSafetyDemo",
+            "FA:attendantCabinSecure",  "PM:cabinSecure",          "PA:attendantSeatbeltAdvice",
+            "PA:attendantServiceStart", "PA:attendantDescent",     "PM:foLandingTwoMinutes",  "PA:attendantArrivalWelcome"};
+        int previous = -1;
+        for (const auto& phrase : cabin) {
+            const int index = flight.speechIndex(phrase);
+            EXPECT_GT(index, previous) << phrase;
+            previous = index;
+            EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), phrase), 1) << phrase;
+        }
+        EXPECT_FALSE(flight.said("PA:attendantDimLights"));  // daylight at the engine start
+    }
     EXPECT_EQ(flight.value(var::PositionLight), b38m::positionLight::Steady);
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Off);
     // landing lights off, weather radar to TEST (OFF), ignition OFF, transponder STBY with ALT OFF (IVAO policy only)
@@ -700,7 +819,8 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::WindowHeatRightSide), 1.0);
     EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
     EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
-    EXPECT_LT(flight.eventTime(var::LeftPack, b38m::pack::Off, 1), flight.eventTime(var::RightPack, b38m::pack::Off, 1));
+    // (after the engine start and the line-up)
+    EXPECT_LT(flight.eventTime(var::LeftPack, b38m::pack::Off, 2), flight.eventTime(var::RightPack, b38m::pack::Off, 2));
     EXPECT_EQ(flight.nextAction(), "SECURE checklist");
     flight.readChecklist();
     flight.run(500);
@@ -1853,4 +1973,455 @@ TEST(B38mFlight, FlapsOneIsNotOfferedInTheDescentButInTheApproach) {
         flight.readChecklist();
     }
     EXPECT_EQ(flight.nextAction(), "Flaps 1");
+}
+
+// --- Engine start led by the first officer -----------------------------------------------------------------------------
+
+TEST(B38mFlight, EngineStartIsOfferedOnceTheBeforeStartChecklistAndFlowAreDone) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::BeaconLight, 0);
+    for (int i = 0; i < 4000 && flight.phase() == FlightPhase::Preflight; ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+    flight.readChecklist();
+    // the beacon is not on yet: the before start flow has not run
+    flight.run(5000);
+    EXPECT_EQ(flight.nextAction(), "");
+    flight.set(var::BeaconLight, 1);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "");  // the flow is running
+    flight.settle();
+    EXPECT_EQ(flight.nextAction(), "Start engine 2");
+}
+
+TEST(B38mFlight, EngineStartDefaultsToTwoThenOneWithThePacksOffForTheFirstEngineOnly) {
+    Flight flight;
+    readyForEngineStart(flight);
+    ASSERT_EQ(flight.nextAction(), "Start engine 2");
+    flight.press();
+    // "Start engine two." (captain), "Check." (first officer, who acts while answering)
+    ASSERT_GE(flight.speechIndex("PF:startEngineTwo"), 0);
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.speechIndex("PF:startEngineTwo")) + 1], "PM:check");
+    flight.run(4000);
+    // the packs OFF (left, then right), then the start switch of engine 2 to GND
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::RightPack), b38m::pack::Off);
+    const auto& log = flight.eventLog();
+    const auto at = [&log](const std::string& event) {
+        return static_cast<int>(std::find(log.begin(), log.end(), event) - log.begin());
+    };
+    const int leftOff = at("B:PNEUMATICS_L_PACK=2");
+    const int rightOff = at("B:PNEUMATICS_R_PACK=2");
+    const int gnd2 = at("B:ENGINE_IGNITION_2=0");
+    ASSERT_LT(gnd2, static_cast<int>(log.size()));
+    EXPECT_LT(leftOff, rightOff);
+    EXPECT_LT(rightOff, gnd2);
+    const auto gnd2Time = flight.eventTime(var::EngineStartSwitch2, b38m::ignition::Ground);
+    EXPECT_EQ(flight.eventTime(var::EngineStartSwitch1, b38m::ignition::Ground), -1);
+
+    // the second engine is not offered while the first one starts
+    flight.set(var::Engine2Starter, 1);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::EngineStart);
+    EXPECT_EQ(flight.nextAction(), "");
+    flight.set(var::Engine2Starter, 0);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+    flight.set(var::EngineStartSwitch2, b38m::ignition::Off);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:starterCutout"));
+
+    // engine 1: the same dialogue, the packs are left alone
+    ASSERT_EQ(flight.nextAction(), "Start engine 1");
+    const auto packEvents = flight.eventTime(var::LeftPack, b38m::pack::Off, 1);
+    flight.press();
+    ASSERT_GE(flight.speechIndex("PF:startEngineOne"), 0);
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.speechIndex("PF:startEngineOne")) + 1], "PM:check");
+    flight.run(4000);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off, 1), packEvents);
+    EXPECT_EQ(packEvents, -1);
+    EXPECT_GT(flight.eventTime(var::EngineStartSwitch1, b38m::ignition::Ground), gnd2Time);
+    runEngineStart(flight, 1);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::AfterStart);
+    EXPECT_NE(flight.nextAction(), "Start engine 1");
+    EXPECT_NE(flight.nextAction(), "Start engine 2");
+    // each order was answered once
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "PF:startEngineTwo"), 1);
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "PF:startEngineOne"), 1);
+}
+
+TEST(B38mFlight, EngineStartFollowsTheBriefedOneThenTwo) {
+    Flight flight;
+    readyForEngineStart(flight, "1 then 2");
+    ASSERT_EQ(flight.nextAction(), "Start engine 1");
+    flight.press();
+    EXPECT_GE(flight.speechIndex("PF:startEngineOne"), 0);
+    flight.run(4000);
+    EXPECT_EQ(flight.value(var::LeftPack), b38m::pack::Off);
+    EXPECT_EQ(flight.value(var::EngineStartSwitch1), b38m::ignition::Ground);
+    EXPECT_EQ(flight.eventTime(var::EngineStartSwitch2, b38m::ignition::Ground), -1);
+    runEngineStart(flight, 1);
+    flight.run(500);
+    ASSERT_EQ(flight.nextAction(), "Start engine 2");
+    flight.press();
+    EXPECT_GE(flight.speechIndex("PF:startEngineTwo"), 0);
+    flight.run(4000);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off, 1), -1);
+    runEngineStart(flight, 2);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::AfterStart);
+}
+
+TEST(B38mFlight, PacksAlreadyOffAreNotSwitchedOffAgainForTheFirstEngine) {
+    Flight flight;
+    readyForEngineStart(flight);
+    flight.set(var::LeftPack, b38m::pack::Off);
+    flight.set(var::RightPack, b38m::pack::Off);
+    flight.press();
+    flight.run(4000);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off), -1);
+    EXPECT_EQ(flight.value(var::EngineStartSwitch2), b38m::ignition::Ground);
+}
+
+TEST(B38mFlight, EngineStartedByTheCaptainIsTreatedAsDone) {
+    Flight flight;
+    readyForEngineStart(flight);
+    ASSERT_EQ(flight.nextAction(), "Start engine 2");
+    // the captain sets the start switch of engine 2 to GND himself
+    flight.set(var::EngineStartSwitch2, b38m::ignition::Ground);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "");
+    runEngineStart(flight, 2);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "Start engine 1");
+    EXPECT_FALSE(flight.said("PF:startEngineTwo"));
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off), -1);
+}
+
+TEST(B38mFlight, EngineStartedByTheCaptainInTheOtherOrderLeavesTheOtherEngineToTheCrew) {
+    Flight flight;
+    readyForEngineStart(flight);
+    // engine 1 first although "2 then 1" was briefed
+    flight.set(var::EngineStartSwitch1, b38m::ignition::Ground);
+    flight.set(var::Engine1Starter, 1);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "");
+    runEngineStart(flight, 1);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "Start engine 2");
+    flight.press();
+    flight.run(4000);
+    EXPECT_EQ(flight.value(var::EngineStartSwitch2), b38m::ignition::Ground);
+    EXPECT_EQ(flight.eventTime(var::LeftPack, b38m::pack::Off), -1);
+}
+
+TEST(B38mFlight, BothEnginesStartedByTheCaptainEndTheOrders) {
+    Flight flight;
+    readyForEngineStart(flight);
+    startEngines(flight);
+    flight.run(500);
+    EXPECT_EQ(flight.phase(), FlightPhase::AfterStart);
+    EXPECT_NE(flight.nextAction(), "Start engine 1");
+    EXPECT_NE(flight.nextAction(), "Start engine 2");
+    EXPECT_FALSE(flight.said("PF:startEngineTwo"));
+}
+
+TEST(B38mFlight, ForcedPhaseBackToTheBeforeStartOffersTheEngineStartAgain) {
+    Flight flight;
+    readyForEngineStart(flight);
+    orderEngineStart(flight, "Start engine 2", 2);
+    orderEngineStart(flight, "Start engine 1", 1);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    flight.set(var::Engine1Combustion, 0);
+    flight.set(var::Engine2Combustion, 0);
+    flight.set(var::Engine1N2, 0);
+    flight.set(var::Engine2N2, 0);
+    ASSERT_TRUE(flight.step(-1));
+    ASSERT_TRUE(flight.step(-1));
+    EXPECT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    flight.readChecklist();
+    flight.settle();
+    EXPECT_EQ(flight.nextAction(), "Start engine 2");
+}
+
+// --- "Clear on the left / right": taxi lights ----------------------------------------------------------------------------
+
+namespace {
+
+void lightsOff(Flight& flight) {
+    for (const auto light : {var::TaxiLight, var::RunwayTurnoffLeft, var::RunwayTurnoffRight}) {
+        flight.set(light, 1);
+    }
+}
+
+/** Both engines running, the flight control check and the before taxi checklist done, stopped on the ramp (AfterStart) */
+void afterBeforeTaxiChecklist(Flight& flight) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine1N2, 60);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+    flight.set(var::BeaconLight, 1);
+    ASSERT_TRUE(flight.step(1));
+    ASSERT_TRUE(flight.step(1));
+    flight.run(100);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    lightsOff(flight);
+    flight.settle();  // before taxi flow
+    ASSERT_EQ(flight.nextAction(), "Flight control check");
+    flight.press();
+    for (const auto axis : {var::YokeY, var::YokeX, var::RudderPedal}) {
+        for (const double value : {-1.0, 1.0, 0.0}) {
+            flight.set(axis, value);
+            flight.run(500);
+        }
+    }
+    ASSERT_EQ(flight.nextAction(), "BEFORE TAXI checklist");
+    flight.readChecklist();
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    flight.set(var::GroundSpeed, 0);
+    lightsOff(flight);
+}
+
+}  // namespace
+
+TEST(B38mFlight, ClearLeftSwitchesTheRunwayTurnoffAndTaxiLightsOnWithClearRight) {
+    Flight flight;
+    afterBeforeTaxiChecklist(flight);
+    ASSERT_EQ(flight.nextAction(), "Clear on the left");
+    flight.press();
+    EXPECT_EQ(flight.spoken().back(), "PF:clearLeft");
+    flight.settle();
+    EXPECT_TRUE(flight.said("PM:clearRight"));
+    EXPECT_LT(flight.speechTime("PF:clearLeft"), flight.speechTime("PM:clearRight"));
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
+    EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
+    // after the answer, not offered again
+    EXPECT_NE(flight.nextAction(), "Clear on the left");
+}
+
+TEST(B38mFlight, ClearLeftIsOfferedOnceInTheTaxiPhaseWhileStoppedBeforeTheBeforeTakeoffChecklist) {
+    Flight flight;
+    afterBeforeTaxiChecklist(flight);
+    // the captain starts taxiing before asking: the offer does not hold the before takeoff checklist while moving
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+    // stopped at a crossing, still before the checklist: the lights are asked for first
+    flight.set(var::GroundSpeed, 0);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "Clear on the left");
+    flight.press();
+    flight.settle();
+    EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
+    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+}
+
+TEST(B38mFlight, ClearLeftIsNotOfferedWhenTheLightsAreOnAlready) {
+    Flight flight;
+    afterBeforeTaxiChecklist(flight);
+    for (const auto light : {var::TaxiLight, var::RunwayTurnoffLeft, var::RunwayTurnoffRight}) {
+        flight.set(light, 0);
+    }
+    EXPECT_NE(flight.nextAction(), "Clear on the left");
+    // a single light still off: offered, and only that one is switched
+    flight.set(var::TaxiLight, 1);
+    EXPECT_EQ(flight.nextAction(), "Clear on the left");
+    flight.press();
+    flight.settle();
+    EXPECT_EQ(flight.value(var::TaxiLight), 0.0);
+    EXPECT_EQ(flight.eventTime(var::RunwayTurnoffLeft, 0.0), -1);
+}
+
+TEST(B38mFlight, ClearLeftIsNotOfferedBeforeTheBeforeTaxiChecklist) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine1N2, 60);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::Engine2N2, 60);
+    ASSERT_TRUE(flight.step(1));
+    ASSERT_TRUE(flight.step(1));
+    flight.run(100);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    lightsOff(flight);
+    flight.settle();
+    EXPECT_EQ(flight.nextAction(), "Flight control check");
+}
+
+TEST(B38mFlight, ClearLeftDoesNotBlockTheLineUpAfterTheBeforeTakeoffChecklist) {
+    Flight flight;
+    afterBeforeTaxiChecklist(flight);
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+    ASSERT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist");
+    flight.readChecklist();
+    // at the holding point with the lights still off: the line-up is offered
+    flight.set(var::GroundSpeed, 0);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "Line-up");
+}
+
+TEST(B38mFlight, TaxiLightsStillGoOffAfterTheGearUpWhenSwitchedOnByTheFirstOfficer) {
+    Flight flight;
+    afterBeforeTaxiChecklist(flight);
+    flight.press();
+    flight.settle();
+    ASSERT_EQ(flight.value(var::TaxiLight), 0.0);
+    for (int i = 0; i < 20 && flight.phase() != FlightPhase::Takeoff; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    ASSERT_EQ(flight.phase(), FlightPhase::Takeoff);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, 1);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.run(500);
+    flight.set(var::GearHandleDown, 0);
+    flight.run(10000);
+    EXPECT_EQ(flight.value(var::TaxiLight), 1.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 1.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 1.0);
+}
+
+TEST(B38mFlight, TakeoffBriefingOffersTheStartSequenceChoiceWithTwoThenOneByDefault) {
+    const domain::VariableSnapshot aircraft;
+    for (const auto& field : b38m::briefingFields(domain::BriefingKind::Takeoff, aircraft)) {
+        if (field.key == "startSequence") {
+            EXPECT_EQ(field.defaultValue, "2 then 1");
+            ASSERT_EQ(field.choices.size(), 2u);
+            EXPECT_EQ(field.choices[0], "2 then 1");
+            EXPECT_EQ(field.choices[1], "1 then 2");
+            return;
+        }
+    }
+    FAIL() << "no start sequence field";
+}
+
+TEST(B38mFlight, CabinCrewEventsOfThePreflightHappenOnceAtTheirTime) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(4 * 60 * 1000);
+    EXPECT_FALSE(flight.said("FA:attendantCabinReady"));
+
+    // EOBT - 20 minutes: the door knock, the request to board and the answer of the captain, no PA yet
+    flight.run(2 * 60 * 1000);
+    const auto knock = flight.speechTime("FX:doorKnock");
+    EXPECT_GE(knock, 5 * 60 * 1000);
+    EXPECT_LE(knock, 5 * 60 * 1000 + 1000);
+    EXPECT_GE(flight.speechIndex("FA:attendantCabinReady"), flight.speechIndex("FX:doorKnock"));
+    EXPECT_GT(flight.speechIndex("PF:boardingApproved"), flight.speechIndex("FA:attendantCabinReady"));
+    EXPECT_FALSE(flight.said("PA:attendantBoardingWelcome"));
+
+    // EOBT - 5 minutes: the boarding announcement on the cabin channel, after its chime
+    flight.run(14 * 60 * 1000 + 2000);
+    EXPECT_GE(flight.speechTime("PA:attendantBoardingWelcome"), 20 * 60 * 1000);
+    EXPECT_LE(flight.speechTime("PA:attendantBoardingWelcome"), 20 * 60 * 1000 + 1000);
+    EXPECT_LT(flight.speechIndex("FX:paChime"), flight.speechIndex("PA:attendantBoardingWelcome"));
+    EXPECT_FALSE(flight.said("PA:attendantDoorsArm"));
+
+    // end of the pedestal preflight: doors armed on the PA, the interphone call 12 s later with the captain's thanks
+    flight.run(8 * 60 * 1000);
+    ASSERT_TRUE(flight.said("PA:attendantDoorsArm"));
+    EXPECT_GT(flight.speechTime("PA:attendantDoorsArm"), 24 * 60 * 1000);
+    EXPECT_EQ(flight.speechTime("FA:attendantDoorsArmed") - flight.speechTime("PA:attendantDoorsArm"),
+              b38m::DOORS_ARMED_DELAY_MS);
+    // doors-armed thank-you is the second PF:thankYou (the first answers the dispatcher at 15 min)
+    EXPECT_GT(flight.speechIndex("PF:thankYou", 1), flight.speechIndex("FA:attendantDoorsArmed"));
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "FA:attendantCabinReady"), 1);
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "PA:attendantDoorsArm"), 1);
+}
+
+TEST(B38mFlight, CabinCrewSettingOffSilencesTheCabinAndItsCockpitReplies) {
+    Flight flight;
+    flight.set(domain::session::CabinCrewEnabled, 0);
+    flight.set(domain::session::DispatcherEnabled, 0);  // the dispatcher has his own setting
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(27 * 60 * 1000);
+    for (const auto& phrase : flight.spoken()) {
+        EXPECT_TRUE(phrase.starts_with("PM:") || phrase.starts_with("PF:")) << phrase;
+        EXPECT_NE(phrase, "PF:boardingApproved");
+        EXPECT_NE(phrase, "PF:thankYou");
+    }
+    EXPECT_FALSE(flight.said("FX:doorKnock"));
+}
+
+TEST(B38mFlight, SafetyDemonstrationStartsWithTheFirstEngineAndTheLightsAreDimmedAtNight) {
+    Flight flight;
+    readyForEngineStart(flight);
+    flight.set(var::TimeOfDay, 3);  // night
+    EXPECT_FALSE(flight.said("PA:attendantSafetyDemo"));
+    orderEngineStart(flight, "Start engine 2", 2);
+    EXPECT_TRUE(flight.said("PA:attendantSafetyDemo"));
+    EXPECT_LT(flight.speechIndex("PA:attendantSafetyDemo"), flight.speechIndex("PA:attendantDimLights"));
+    orderEngineStart(flight, "Start engine 1", 1);
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "PA:attendantSafetyDemo"), 1);
+}
+
+TEST(B38mFlight, ALongAnnouncementOnTheCabinChannelDoesNotDelayTheFlowsOfTheFirstOfficer) {
+    Flight flight;
+    readyForEngineStart(flight);
+    // the demonstration plays for four minutes: the cabin channel is busy but the cockpit is not told to wait
+    flight.set(domain::session::CabinBusy, 1);
+    orderEngineStart(flight, "Start engine 2", 2);
+    orderEngineStart(flight, "Start engine 1", 1);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    flight.settle();  // before taxi flow of the first officer
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Five);
+    EXPECT_TRUE(flight.said("PA:attendantSafetyDemo"));
+
+    // cabin secure waits for the end of the demonstration, then comes with the first officer's answer
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 15);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+    EXPECT_FALSE(flight.said("FA:attendantCabinSecure"));
+    flight.set(domain::session::CabinBusy, 0);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("FA:attendantCabinSecure"));
+    EXPECT_GT(flight.speechIndex("PM:foThanks"), flight.speechIndex("FA:attendantCabinSecure"));
+    EXPECT_GT(flight.speechIndex("PM:cabinSecure"), flight.speechIndex("PM:foThanks"));
+}
+
+TEST(B38mFlight, TheDispatcherBringsTheLoadSheetOnceWithoutBlockingTheCrew) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(b38m::DISPATCHER_AT_MS - 5000);
+    EXPECT_FALSE(flight.said("DI:dispatcherLoadSheet"));
+    EXPECT_TRUE(flight.loadSheets().empty());
+    flight.run(10000);
+    EXPECT_TRUE(flight.said("DI:dispatcherLoadSheet"));
+    // the door knock comes right before the dispatcher
+    const int index = flight.speechIndex("DI:dispatcherLoadSheet");
+    ASSERT_GE(index, 1);
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(index) - 1], "FX:doorKnock");
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(index) + 1], "PF:thankYou");
+    EXPECT_EQ(flight.loadSheets().size(), 1u);
+    // nobody signs: the flows of the first officer go on and the dispatcher does not come again
+    flight.run(15 * 60 * 1000);
+    EXPECT_TRUE(flight.said("PA:attendantDoorsArm"));  // said when the pedestal flow of the first officer is done
+    EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "DI:dispatcherLoadSheet"), 1);
+    EXPECT_EQ(flight.loadSheets().size(), 1u);
+}
+
+TEST(B38mFlight, TheDispatcherSettingIsIndependentOfTheCabinCrew) {
+    Flight flight;
+    flight.set(domain::session::CabinCrewEnabled, 0);
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(b38m::DISPATCHER_AT_MS + 10000);
+    EXPECT_TRUE(flight.said("DI:dispatcherLoadSheet"));
+    EXPECT_FALSE(flight.said("FA:attendantCabinReady"));
 }

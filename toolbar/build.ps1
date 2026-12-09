@@ -2,8 +2,9 @@
 # (html_ui) + the compiled panel definition (prebuilt\virtualcrew-toolbar.spb, kept in the repository) + manifest.json
 # and layout.json written here. Paths in the package are lower case, as the SDK package tool writes them.
 #
-# The .spb only has to be compiled again when PackageSources\InGamePanels\virtualcrew-toolbar.xml changes (panel id,
-# name, url, sizes, icon). -CompilePanel does it with fspackagetool of the MSFS 2024 SDK, which needs the simulator:
+# The panel definitions (PackageSources\InGamePanels\*.xml: virtualcrew-toolbar = the Virtual Crew panel,
+# virtualcrew-loadsheet = the load sheet window) are compiled into one .spb each. A .spb only has to be compiled again
+# when its XML changes (panel id, name, url, sizes, icon). -CompilePanel does it with fspackagetool of the MSFS 2024 SDK, which needs the simulator:
 # it starts it in package-builder mode and stops it once the .spb is written, then updates prebuilt\.
 #
 # -RecordPanelHash records the current XML as the source of prebuilt\virtualcrew-toolbar.spb, after compiling it by hand
@@ -20,12 +21,12 @@ $ErrorActionPreference = "Stop"
 $root = $PSScriptRoot
 $sources = Join-Path $root "PackageSources"
 $package = Join-Path $root "Packages\virtualcrew-toolbar"
-$panelXml = Join-Path $sources "InGamePanels\virtualcrew-toolbar.xml"
-$prebuilt = Join-Path $root "prebuilt\virtualcrew-toolbar.spb"
-$prebuiltSource = "$prebuilt.source-sha256"
+# One .spb per panel definition
+$panels = @("virtualcrew-toolbar", "virtualcrew-loadsheet")
 
-# SHA-256 of the panel definition, line endings normalized (the .spb records which source it was compiled from)
-function Get-PanelSourceHash {
+# SHA-256 of a panel definition, line endings normalized (the .spb records which source it was compiled from)
+function Get-PanelSourceHash([string]$panel) {
+    $panelXml = Join-Path $sources "InGamePanels\$panel.xml"
     $text = [System.IO.File]::ReadAllText($panelXml).Replace("`r`n", "`n")
     $sha = [System.Security.Cryptography.SHA256]::Create()
     $bytes = $sha.ComputeHash([System.Text.UTF8Encoding]::new($false).GetBytes($text))
@@ -43,19 +44,20 @@ function Invoke-PackageTool {
         $path = Join-Path $root $dir
         if (Test-Path $path) { Remove-Item -Recurse -Force $path }
     }
-    $spb = Join-Path $package "InGamePanels\virtualcrew-toolbar.spb"
+    $spbs = $panels | ForEach-Object { Join-Path $package "InGamePanels\$_.spb" }
 
     # fspackagetool attaches to FlightSimulator2024.exe and often never returns after a successful build. Wait for the
     # .spb, then stop only the processes this run started.
     $simNames = @("fspackagetool", "fsdevmodelauncher", "FlightSimulator2024", "FlightSimulator")
     $before = @(Get-Process -Name $simNames -ErrorAction SilentlyContinue | Select-Object -ExpandProperty Id)
     $ErrorActionPreference = "Continue"
-    $proc = Start-Process -FilePath $tool -ArgumentList @((Join-Path $root "VirtualCrewToolbar.xml"), "-nopause") `
+    # Pass only the project path: extra flags are read as a second project path and the build writes nothing
+    $proc = Start-Process -FilePath $tool -ArgumentList @((Join-Path $root "VirtualCrewToolbar.xml")) `
         -WorkingDirectory $root -PassThru -NoNewWindow
     $deadline = (Get-Date).AddMinutes(5)
     $readyAt = $null
     while ((Get-Date) -lt $deadline) {
-        if (Test-Path $spb) {
+        if (@($spbs | Where-Object { -not (Test-Path $_) }).Count -eq 0) {
             if (-not $readyAt) { $readyAt = Get-Date }
             elseif (((Get-Date) - $readyAt).TotalSeconds -ge 2) { break }
         }
@@ -69,36 +71,55 @@ function Invoke-PackageTool {
         $proc.WaitForExit(10000) | Out-Null
     }
     $ErrorActionPreference = "Stop"
-    if (-not (Test-Path $spb)) { Write-Error "fspackagetool did not write $spb"; exit 1 }
+    foreach ($spb in $spbs) {
+        if (-not (Test-Path $spb)) { Write-Error "fspackagetool did not write $spb"; exit 1 }
+    }
 
-    New-Item -ItemType Directory -Force (Split-Path $prebuilt) | Out-Null
-    Copy-Item $spb $prebuilt -Force
-    [System.IO.File]::WriteAllText($prebuiltSource, (Get-PanelSourceHash) + "`n")
+    foreach ($panel in $panels) {
+        $prebuilt = Join-Path $root "prebuilt\$panel.spb"
+        New-Item -ItemType Directory -Force (Split-Path $prebuilt) | Out-Null
+        Copy-Item (Join-Path $package "InGamePanels\$panel.spb") $prebuilt -Force
+        [System.IO.File]::WriteAllText("$prebuilt.source-sha256", (Get-PanelSourceHash $panel) + "`n")
+        Write-Host "Panel compiled: $prebuilt (commit it with $prebuilt.source-sha256)"
+    }
     foreach ($dir in "Packages", "_PackageInt", "PackagesMetadata") {
         $path = Join-Path $root $dir
         if (Test-Path $path) { Remove-Item -Recurse -Force $path }
     }
-    Write-Host "Panel compiled: $prebuilt (commit it with $prebuiltSource)"
 }
 
 if ($CompilePanel) {
     Invoke-PackageTool
 }
 if ($RecordPanelHash) {
-    # prebuilt\virtualcrew-toolbar.spb was compiled by hand (Project Editor of the simulator) from the current XML
-    [System.IO.File]::WriteAllText($prebuiltSource, (Get-PanelSourceHash) + "`n")
-    Write-Host "Recorded the panel source hash in $prebuiltSource"
+    # the prebuilt\*.spb were compiled by hand (Project Editor of the simulator) from the current XML files
+    foreach ($panel in $panels) {
+        $prebuilt = Join-Path $root "prebuilt\$panel.spb"
+        [System.IO.File]::WriteAllText("$prebuilt.source-sha256", (Get-PanelSourceHash $panel) + "`n")
+        Write-Host "Recorded the panel source hash in $prebuilt.source-sha256"
+    }
 }
 
-if (-not (Test-Path $prebuilt)) {
-    Write-Error "$prebuilt not found: compile it once with -CompilePanel (needs the simulator)"
-    exit 1
+# Every panel needs its compiled definition: TOOLBAR_BUTTON_TOGGLE on a panel id the simulator does not know (the
+# Virtual Crew panel and the EFB app open the load sheet window) crashes MSFS 2024 in Coherent GT
+$builtPanels = @()
+foreach ($panel in $panels) {
+    $prebuilt = Join-Path $root "prebuilt\$panel.spb"
+    if (-not (Test-Path $prebuilt)) {
+        Write-Error "prebuilt\$panel.spb not found: compile it with -CompilePanel (needs the simulator)"
+        exit 1
+    }
+    $builtPanels += $panel
+    $recorded = if (Test-Path "$prebuilt.source-sha256") { (Get-Content "$prebuilt.source-sha256" -Raw).Trim() } else { "" }
+    if ($recorded -ne (Get-PanelSourceHash $panel)) {
+        Write-Warning ("prebuilt\$panel.spb was compiled from another version of " +
+            "PackageSources\InGamePanels\$panel.xml: run build.ps1 -CompilePanel to apply the changes " +
+            "(the package is built with the old panel definition)")
+    }
 }
-$recorded = if (Test-Path $prebuiltSource) { (Get-Content $prebuiltSource -Raw).Trim() } else { "" }
-if ($recorded -ne (Get-PanelSourceHash)) {
-    Write-Warning ("prebuilt\virtualcrew-toolbar.spb was compiled from another version of " +
-        "PackageSources\InGamePanels\virtualcrew-toolbar.xml: run build.ps1 -CompilePanel to apply the changes " +
-        "(the package is built with the old panel definition)")
+if ($builtPanels.Count -eq 0) {
+    Write-Error "No compiled panel definition in prebuilt\: compile them once with -CompilePanel (needs the simulator)"
+    exit 1
 }
 
 # Package: html_ui and the .spb, lower case paths
@@ -113,9 +134,11 @@ foreach ($file in Get-ChildItem $htmlSource -Recurse -File) {
     New-Item -ItemType Directory -Force (Split-Path $target) | Out-Null
     Copy-Item $file.FullName $target
 }
-$spbTarget = Join-Path $package "ingamepanels\virtualcrew-toolbar.spb"
-New-Item -ItemType Directory -Force (Split-Path $spbTarget) | Out-Null
-Copy-Item $prebuilt $spbTarget
+foreach ($panel in $builtPanels) {
+    $spbTarget = Join-Path $package "ingamepanels\$panel.spb"
+    New-Item -ItemType Directory -Force (Split-Path $spbTarget) | Out-Null
+    Copy-Item (Join-Path $root "prebuilt\$panel.spb") $spbTarget
+}
 
 $files = Get-ChildItem $package -Recurse -File | Sort-Object FullName
 $content = foreach ($file in $files) {

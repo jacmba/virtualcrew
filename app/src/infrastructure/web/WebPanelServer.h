@@ -22,6 +22,9 @@ namespace vc::infra {
  *   POST /api/phase/previous  force the previous phase of the SOP
  *   POST /api/phase/next      force the next phase of the SOP
  *   POST /api/show-window   show the window of the application
+ *   GET  /api/loadsheet     the load sheet and its signature (see loadSheetToJson)
+ *   POST /api/loadsheet/sign  the captain signs, {"name": "..."}
+ *   POST /api/loadsheet/open  open the load sheet window of the simulator again (L:VCREW_LOADSHEET_REQ)
  *   GET  /api/briefing/<k>  fields of the briefing k (takeoff, approach) with their default values
  *   POST /api/briefing/<k>  perform the briefing k with the values of the form, {"key": "value"}
  */

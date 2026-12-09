@@ -493,6 +493,19 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                       }},
                      [](const SopContext& c) { return inPhase(c, FlightPhase::AfterStart); }});
 
+    // taxi lights: on request of the pilot flying ("Clear on the left"), the first officer answers "Clear on the right"
+    flows.push_back({{flow::TaxiLights,
+                      "Taxi lights",
+                      {
+                          announce("Clear on the right", 1000, "clearRight"),
+                          act("Runway turnoff lights ... ON", 1500,
+                              [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
+                              [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
+                          act("Taxi light ... ON", 1500, [](const VariableReader&) { return controls::taxiLight(true); },
+                              [](const VariableReader& a) { return !state::taxiLightOn(a); }),
+                      }},
+                     {}});
+
     // line-up: on request of the pilot flying at the holding point
     flows.push_back({{flow::LineUp,
                       "Before takeoff",

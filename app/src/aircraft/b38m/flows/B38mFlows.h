@@ -18,6 +18,8 @@ inline const std::string ForwardPanelPreflight = "forwardPanelPreflight";
 inline const std::string PedestalPreflight = "pedestalPreflight";
 inline const std::string BeforeStart = "beforeStartFlow";
 inline const std::string BeforeTaxi = "beforeTaxiFlow";
+/** On request of the pilot flying ("Clear on the left"): runway turnoff and taxi lights on, "Clear on the right" */
+inline const std::string TaxiLights = "taxiLightsFlow";
 inline const std::string LineUp = "lineUpFlow";
 /** Gear up: runway turnoff, taxi and wheel well lights off */
 inline const std::string GearUpLights = "gearUpLightsFlow";

@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "domain/SessionVariables.h"
+
 namespace vc::app {
 
 using domain::TimeMs;
@@ -40,6 +42,15 @@ std::string primaryHint(const domain::Crew& crew) {
 }  // namespace
 
 double CrewSession::AircraftReader::read(std::string_view name) const {
+    if (name == domain::session::CabinCrewEnabled) {
+        return session_.settings_.cabinCrew ? 1.0 : 0.0;
+    }
+    if (name == domain::session::DispatcherEnabled) {
+        return session_.settings_.dispatcher ? 1.0 : 0.0;
+    }
+    if (name == domain::session::CabinBusy) {
+        return session_.speech_.cabinBusy(session_.clock_.nowMs()) ? 1.0 : 0.0;
+    }
     constexpr std::string_view optionPrefix = "VC:OPTION:";
     if (name.starts_with(optionPrefix) && session_.module_ != nullptr) {
         const std::string key(name.substr(optionPrefix.size()));
@@ -66,6 +77,10 @@ double CrewSession::AircraftReader::read(std::string_view name) const {
     return session_.simulator_.variables().read(name);
 }
 
+std::optional<std::string> CrewSession::AircraftReader::text(std::string_view name) const {
+    return session_.simulator_.variables().text(name);
+}
+
 CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
                          const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons)
     : simulator_(simulator),
@@ -78,6 +93,8 @@ CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRe
       speech_(voices, [this](const domain::CockpitActions& actions) { simulator_.execute(actions); }),
       reader_(*this) {
     voices_.setVolume(settings_.volume);
+    voices_.setCabinVolume(settings_.cabinVolume);
+    voices_.setLanguage(settings_.voiceLanguage);
     bindButtons();
 }
 
@@ -114,6 +131,11 @@ void CrewSession::tick() {
     if (inputFocus_ != 0 && now - inputFocusMs_ >= INPUT_FOCUS_TIMEOUT_MS) {
         writeInputFocus(0, now);
     }
+    if (loadSheetRequestActive_ && now - loadSheetRequestMs_ >= LOAD_SHEET_REQUEST_TIMEOUT_MS) {
+        loadSheetRequestActive_ = false;
+        simulator_.execute({domain::CockpitAction::setVariable(LOAD_SHEET_REQUEST_VARIABLE, 0)});
+    }
+    updateLoadSheet(now);
 
     const bool running = simulator_.simulationRunning();
     if (crew_ && running != simulationRunning_) {
@@ -174,11 +196,82 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
 void CrewSession::resetFlight() {
     pendingCommands_.emplace_back([this](TimeMs now) {
         speech_.clear();
+        clearLoadSheet();
         writeInputFocus(0, now);
         if (crew_) {
             crew_->reset(now);
         }
     });
+}
+
+void CrewSession::signLoadSheet(std::string captainName) {
+    pendingCommands_.emplace_back([this, name = std::move(captainName)](TimeMs now) {
+        if (!loadSheet_) {
+            log(now, LogEntry::Kind::Info, "There is no load sheet to sign");
+            return;
+        }
+        if (loadSheet_->signedByCaptain) {
+            return;
+        }
+        // printable text only, on one line
+        std::string clean;
+        for (const char c : name) {
+            const auto byte = static_cast<unsigned char>(c);
+            clean += byte < 0x20 || byte == 0x7f ? ' ' : c;
+        }
+        const auto first = clean.find_first_not_of(' ');
+        const auto last = clean.find_last_not_of(' ');
+        clean = first == std::string::npos ? std::string() : clean.substr(first, last - first + 1);
+        if (clean.size() > MAX_CAPTAIN_NAME) {
+            clean.resize(MAX_CAPTAIN_NAME);
+        }
+        if (clean.empty()) {
+            return;
+        }
+        loadSheet_->signedByCaptain = true;
+        loadSheet_->captain = clean;
+        loadSheet_->signedAtMs = now;
+        thanksAt_ = now + domain::LOAD_SHEET_THANKS_DELAY_MS;
+        log(now, LogEntry::Kind::Event, "Load sheet signed: " + clean);
+    });
+}
+
+void CrewSession::openLoadSheet() {
+    pendingCommands_.emplace_back([this](TimeMs now) {
+        if (loadSheet_) {
+            requestLoadSheetWindow(now);
+        } else {
+            log(now, LogEntry::Kind::Info, "There is no load sheet yet");
+        }
+    });
+}
+
+void CrewSession::requestLoadSheetWindow(TimeMs now) {
+    loadSheetRequest_ = loadSheetRequest_ % 1000000 + 1;
+    loadSheetRequestMs_ = now;
+    loadSheetRequestActive_ = true;
+    simulator_.execute({domain::CockpitAction::setVariable(LOAD_SHEET_REQUEST_VARIABLE, loadSheetRequest_)});
+}
+
+void CrewSession::clearLoadSheet() {
+    incomingLoadSheet_.reset();
+    loadSheet_.reset();
+    thanksAt_.reset();
+    if (loadSheetRequestActive_) {
+        loadSheetRequestActive_ = false;
+        simulator_.execute({domain::CockpitAction::setVariable(LOAD_SHEET_REQUEST_VARIABLE, 0)});
+    }
+}
+
+void CrewSession::updateLoadSheet(TimeMs now) {
+    if (!thanksAt_ || now < *thanksAt_) {
+        return;
+    }
+    thanksAt_.reset();
+    if (settings_.dispatcher) {
+        speech_.enqueue({domain::Utterance::dispatcher(std::string(domain::LOAD_SHEET_THANKS_PHRASE)),
+                         domain::Utterance::pf(std::string(domain::LOAD_SHEET_REPLY_PHRASE))});
+    }
 }
 
 void CrewSession::showWindow() {
@@ -234,6 +327,8 @@ void CrewSession::updateSettings(Settings settings) {
         settings_ = settings;
         settingsRepository_.save(settings_);
         voices_.setVolume(settings_.volume);
+        voices_.setCabinVolume(settings_.cabinVolume);
+        voices_.setLanguage(settings_.voiceLanguage);
         if (buttonsChanged) {
             bindButtons();
         }
@@ -322,6 +417,7 @@ void CrewSession::activate(const AircraftModule* module) {
         return;
     }
     speech_.clear();
+    clearLoadSheet();
     inputEventsChecked_ = false;
     module_ = module;
     crew_ = module != nullptr ? std::make_unique<domain::Crew>(module->createSop()) : nullptr;
@@ -368,6 +464,9 @@ void CrewSession::process(domain::CrewOutput output) {
     if (!output.actions.empty()) {
         simulator_.execute(output.actions);
     }
+    if (output.loadSheet) {
+        incomingLoadSheet_ = std::move(output.loadSheet);
+    }
     speech_.enqueue(std::move(output.speech));
 }
 
@@ -378,8 +477,26 @@ void CrewSession::updateStatus(TimeMs now) {
     status_.moduleName = module_ != nullptr ? module_->displayName() : "";
 
     for (const auto& phrase : speech_.takeStarted()) {
-        log(now, LogEntry::Kind::Speech,
-            std::string(domain::toString(phrase.seat)) + ": " + voices_.text(phrase.phrase).value_or(phrase.phrase));
+        if (phrase.speaker == domain::Speaker::Dispatcher && phrase.phrase == domain::LOAD_SHEET_PHRASE &&
+            incomingLoadSheet_) {
+            // the dispatcher hands over the sheet: the window opens in the simulator
+            loadSheet_ = LoadSheetRecord{std::move(*incomingLoadSheet_), false, {}, 0};
+            incomingLoadSheet_.reset();
+            log(now, LogEntry::Kind::Event, "Load sheet delivered");
+            requestLoadSheetWindow(now);
+        }
+        if (phrase.speaker == domain::Speaker::Dispatcher) {
+            log(now, LogEntry::Kind::Speech, "DI: " + voices_.text(phrase.phrase).value_or(phrase.phrase));
+        } else if (phrase.speaker == domain::Speaker::Effect) {
+            log(now, LogEntry::Kind::Speech, "FX: [" + phrase.phrase + "]");
+        } else if (phrase.speaker == domain::Speaker::Attendant) {
+            // cabin crew: FA on the interphone, PA on the cabin loudspeakers
+            log(now, LogEntry::Kind::Speech,
+                std::string(phrase.tag()) + ": " + voices_.text(phrase.phrase).value_or(phrase.phrase));
+        } else {
+            log(now, LogEntry::Kind::Speech,
+                std::string(domain::toString(phrase.seat)) + ": " + voices_.text(phrase.phrase).value_or(phrase.phrase));
+        }
     }
 
     if (!crew_) {
@@ -400,10 +517,15 @@ void CrewSession::updateStatus(TimeMs now) {
         status_.approachBriefingDone = false;
         status_.takeoffBriefingAvailable = false;
         status_.approachBriefingAvailable = false;
+        status_.loadSheetAvailable = false;
+        status_.loadSheetSigned = false;
         return;
     }
 
     for (const auto& event : crew_->takeEvents()) {
+        if (event.type == domain::CrewEvent::Type::FlightStarted || event.type == domain::CrewEvent::Type::FlightReset) {
+            clearLoadSheet();  // a new flight, a new load sheet
+        }
         log(event.time, LogEntry::Kind::Event, describe(event));
     }
 
@@ -426,6 +548,8 @@ void CrewSession::updateStatus(TimeMs now) {
     status_.approachBriefingDone = crew_->briefingDone(domain::BriefingKind::Approach);
     status_.takeoffBriefingAvailable = crew_->briefingAvailable(domain::BriefingKind::Takeoff);
     status_.approachBriefingAvailable = crew_->briefingAvailable(domain::BriefingKind::Approach);
+    status_.loadSheetAvailable = loadSheet_.has_value();
+    status_.loadSheetSigned = loadSheet_ && loadSheet_->signedByCaptain;
 }
 
 void CrewSession::log(TimeMs now, LogEntry::Kind kind, std::string text) {

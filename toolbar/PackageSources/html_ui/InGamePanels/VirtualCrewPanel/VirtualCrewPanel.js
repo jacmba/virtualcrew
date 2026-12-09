@@ -6,6 +6,10 @@
 //   { source: "virtualcrew", type: "inputFocus", focused: bool, numeric: bool }   keys typed in a field do not reach the sim bindings
 // The same state also arrives through the app (the page POSTs /api/input-focus, the app writes L:VCREW_INPUT_FOCUS:
 // 0 none, 1 text, 2 numeric), polled every 100 ms, because the cross-origin postMessage may not reach this panel.
+//   { source: "virtualcrew", type: "openLoadSheet" }               opens the load sheet window (PANEL_VIRTUAL_CREW_LOADSHEET)
+// The load sheet window is opened when the app changes L:VCREW_LOADSHEET_REQ (the dispatcher brought the sheet, or the
+// "Load sheet" button of the page was pressed): this panel polls the variable and, if loaded, triggers
+// Coherent.trigger("TOOLBAR_BUTTON_TOGGLE", "PANEL_VIRTUAL_CREW_LOADSHEET", true). The EFB app does the same.
 // The window of an in-game panel is managed by the simulator (position, size): it cannot be resized or moved from here.
 var IngamePanelVirtualCrewLoaded = false;
 document.addEventListener('beforeunload', function () {
@@ -26,6 +30,8 @@ class IngamePanelVirtualCrew extends HTMLElement {
         this.m_messageHandler = null;
         this.m_focusPoll = null;
         this.m_lastLvar = 0;
+        this.m_loadSheetPanelId = "PANEL_VIRTUAL_CREW_LOADSHEET";
+        this.m_lastLoadSheetRequest = 0;
     }
 
     connectedCallback() {
@@ -37,7 +43,35 @@ class IngamePanelVirtualCrew extends HTMLElement {
         this.setConnected(false);
         this.probe();
         this.m_lastLvar = 0;
-        this.m_focusPoll = setInterval(function () { self.pollInputFocus(); }, 100);
+        this.m_lastLoadSheetRequest = 0;
+        this.m_focusPoll = setInterval(function () { self.pollInputFocus(); self.pollLoadSheetRequest(); }, 100);
+    }
+
+    // L:VCREW_LOADSHEET_REQ is a counter written by the app at every request (0 when none for a minute): a value that
+    // differs from the last one seen and is not 0 opens the load sheet window
+    pollLoadSheetRequest() {
+        var value = 0;
+        try {
+            value = Math.round(SimVar.GetSimVarValue("L:VCREW_LOADSHEET_REQ", "number")) || 0;
+        } catch (e) {
+            return;
+        }
+        if (value === this.m_lastLoadSheetRequest) {
+            return;
+        }
+        this.m_lastLoadSheetRequest = value;
+        if (value !== 0) {
+            console.log("VirtualCrew: load sheet requested via lvar " + value);
+            this.openLoadSheet();
+        }
+    }
+
+    openLoadSheet() {
+        try {
+            Coherent.trigger("TOOLBAR_BUTTON_TOGGLE", this.m_loadSheetPanelId, true);
+        } catch (e) {
+            console.log("VirtualCrew: cannot open the load sheet " + e);
+        }
     }
 
     // Input focus from the app (L:VCREW_INPUT_FOCUS); only changes of the variable are applied, so the postMessage path still works
@@ -79,6 +113,9 @@ class IngamePanelVirtualCrew extends HTMLElement {
         }
         if (data.type === "minimize") {
             this.closePanel();
+        } else if (data.type === "openLoadSheet") {
+            console.log("VirtualCrew: load sheet requested via message");
+            this.openLoadSheet();
         } else if (data.type === "inputFocus") {
             console.log("VirtualCrew: input focus via message " + data.focused + " numeric " + data.numeric);
             this.setInputFocus(data.focused === true, data.numeric === true);

@@ -93,7 +93,82 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     json["flowItem"] = text(status.flowItem);
     json["runningCheck"] = text(status.runningCheck);
     json["briefings"] = briefings;
+    QJsonObject loadSheet;
+    loadSheet["available"] = status.loadSheetAvailable;
+    loadSheet["signed"] = status.loadSheetSigned;
+    json["loadSheet"] = loadSheet;
     json["log"] = log;
+    return json;
+}
+
+namespace {
+
+QJsonValue number(const std::optional<double>& value) {
+    return value ? QJsonValue(*value) : QJsonValue(QJsonValue::Null);
+}
+
+QJsonValue integer(const std::optional<int>& value) {
+    return value ? QJsonValue(*value) : QJsonValue(QJsonValue::Null);
+}
+
+QJsonValue string(const std::optional<std::string>& value) {
+    return value ? QJsonValue(text(*value)) : QJsonValue(QJsonValue::Null);
+}
+
+QJsonArray zones(const std::vector<domain::LoadSheetZone>& list) {
+    QJsonArray array;
+    for (const auto& zone : list) {
+        QJsonObject item;
+        item["name"] = text(zone.name);
+        item["weight"] = zone.weightKg;
+        item["pax"] = zone.pax;
+        array.append(item);
+    }
+    return array;
+}
+
+}  // namespace
+
+QJsonObject loadSheetToJson(const std::optional<app::LoadSheetRecord>& record) {
+    QJsonObject json;
+    json["available"] = record.has_value();
+    if (!record) {
+        return json;
+    }
+    const domain::LoadSheet& s = record->sheet;
+    QJsonObject sheet;
+    sheet["registration"] = string(s.registration);
+    sheet["airline"] = string(s.airline);
+    sheet["flightNumber"] = string(s.flightNumber);
+    sheet["aircraftType"] = text(s.aircraftType);
+    sheet["year"] = integer(s.year);
+    sheet["month"] = integer(s.month);
+    sheet["day"] = integer(s.day);
+    sheet["zuluMinutes"] = integer(s.zuluMinutes);
+    sheet["dow"] = number(s.dow);
+    sheet["pax"] = integer(s.pax);
+    sheet["paxWeight"] = number(s.paxWeight);
+    sheet["cargo"] = number(s.cargo);
+    sheet["trafficLoad"] = number(s.trafficLoad);
+    sheet["zfw"] = number(s.zfw);
+    sheet["maxZfw"] = number(s.maxZfw);
+    sheet["fuel"] = number(s.fuel);
+    sheet["tow"] = number(s.tow);
+    sheet["maxTow"] = number(s.maxTow);
+    sheet["tripFuel"] = number(s.tripFuel);
+    sheet["law"] = number(s.law);
+    sheet["maxLaw"] = number(s.maxLaw);
+    sheet["underload"] = number(s.underload);
+    sheet["limitingWeight"] = text(s.limitingWeight);
+    sheet["macTow"] = number(s.macTow);
+    sheet["macZfw"] = number(s.macZfw);
+    sheet["stabTrim"] = number(s.stabTrim);
+    sheet["paxZones"] = zones(s.paxZones);
+    sheet["cargoZones"] = zones(s.cargoZones);
+    json["sheet"] = sheet;
+    json["signed"] = record->signedByCaptain;
+    json["captain"] = text(record->captain);
+    json["signedAtMs"] = static_cast<qint64>(record->signedAtMs);
     return json;
 }
 

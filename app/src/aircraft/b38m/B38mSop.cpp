@@ -10,7 +10,10 @@
 #include "checklists/B38mChecklists.h"
 #include "checks/FlightControlCheck.h"
 #include "flows/B38mFlows.h"
+#include "monitors/CabinMonitor.h"
+#include "monitors/DispatcherMonitor.h"
 #include "monitors/CalloutMonitors.h"
+#include "procedures/EngineStartProcedure.h"
 #include "procedures/TakeoffProcedure.h"
 
 namespace vc::b38m {
@@ -129,6 +132,21 @@ bool atCruiseLevel(const VariableReader& aircraft, double indicatedAltitude) {
         return true;
     }
     return !state::briefedFlightAltitude(aircraft) && pressure >= CRUISE_FALLBACK_ALTITUDE;
+}
+
+/**
+ * "Clear on the left / right" (taxi lights): offered once the before taxi checklist is done, while the aircraft is
+ * not taxiing (stopped or about to move) and until the pilot flying asked for the before takeoff checklist or the line-up,
+ * unless the runway turnoff and taxi lights are on already. The flow is offered once: asking for it, or switching the
+ * lights on himself, ends the offer.
+ */
+bool taxiLightsOffered(const SopContext& context) {
+    const auto& crew = context.crew;
+    const auto& aircraft = context.aircraft;
+    return in(phaseOf(context), {FlightPhase::AfterStart, FlightPhase::Taxi}) &&
+           crew.isChecklistDone(checklist::BeforeTaxi) && !crew.isChecklistDone(checklist::BeforeTakeoff) &&
+           !crew.isFlowStarted(flow::TaxiLights) && read(aircraft, var::GroundSpeed) < TAXI_SPEED &&
+           !(state::runwayTurnoffLightsOn(aircraft) && state::taxiLightOn(aircraft));
 }
 
 }  // namespace
@@ -252,6 +270,10 @@ domain::CrewOutput B38mSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
         control.forgetFlow(flow::GearDownLights);
         control.forgetFlow(flow::FinalApproach);
     }
+    if (to > FlightPhase::EngineStart) {
+        // the engines are started (by the orders of the captain or by himself)
+        control.completeProcedure(ENGINE_START_PROCEDURE_ID);
+    }
     if (to == FlightPhase::Taxi && from == FlightPhase::Takeoff) {
         // after a rejected takeoff, the line-up and the takeoff are done again
         control.forgetFlow(flow::LineUp);
@@ -293,6 +315,8 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         {FlightPhase::BeforeStart, Kind::Flow, flow::BeforeStart},
         {FlightPhase::AfterStart, Kind::Check, FLIGHT_CONTROL_CHECK_ID},
         {FlightPhase::AfterStart, Kind::Flow, flow::BeforeTaxi},
+        // "Clear on the left / right" is offered from the before taxi checklist on
+        {FlightPhase::AfterStart, Kind::Flow, flow::TaxiLights},
         {FlightPhase::AfterStart, Kind::Checklist, checklist::BeforeTaxi},
         {FlightPhase::Taxi, Kind::Checklist, checklist::BeforeTakeoff},
         // the line-up is started from the taxi phase, entering the holding phase
@@ -335,6 +359,10 @@ void B38mSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         }
     }
 
+    if (!forward && to <= FlightPhase::EngineStart) {
+        // the engines are started again
+        control.resetProcedure(ENGINE_START_PROCEDURE_ID);
+    }
     if (forward && to > FlightPhase::Takeoff) {
         control.completeProcedure(TAKEOFF_PROCEDURE_ID);
     } else if (!forward && to <= FlightPhase::Taxi) {
@@ -352,7 +380,7 @@ std::vector<domain::PreflightEvent> B38mSop::preflightSchedule() const {
 }
 
 std::vector<domain::Procedure> B38mSop::procedures() const {
-    return {takeoffProcedure(), approachProcedure(), goAroundProcedure()};
+    return {engineStartProcedure(), takeoffProcedure(), approachProcedure(), goAroundProcedure()};
 }
 
 std::vector<std::string> B38mSop::initiallyCompletedProcedures() const {
@@ -361,6 +389,14 @@ std::vector<std::string> B38mSop::initiallyCompletedProcedures() const {
 
 bool B38mSop::isProcedureActive(const std::string& id, const SopContext& context) const {
     const auto phase = phaseOf(context);
+    if (id == ENGINE_START_PROCEDURE_ID) {
+        // led by the first officer once the before start checklist and flow are done; an engine started by the captain
+        // before them is followed too
+        if (phase == FlightPhase::BeforeStart) {
+            return context.crew.isChecklistDone(checklist::BeforeStart) && context.crew.isFlowDone(flow::BeforeStart);
+        }
+        return phase == FlightPhase::EngineStart;
+    }
     if (id == TAKEOFF_PROCEDURE_ID) {
         if (phase == FlightPhase::Taxi) {
             return context.crew.isChecklistDone(checklist::BeforeTakeoff);
@@ -397,6 +433,8 @@ std::vector<std::unique_ptr<domain::CalloutMonitor>> B38mSop::createMonitors() c
     monitors.push_back(std::make_unique<AltitudeMonitor>());
     monitors.push_back(std::make_unique<ApproachMonitor>());
     monitors.push_back(std::make_unique<RolloutMonitor>());
+    monitors.push_back(std::make_unique<CabinMonitor>());
+    monitors.push_back(std::make_unique<DispatcherMonitor>());
     return monitors;
 }
 
@@ -461,6 +499,10 @@ PrimaryAction B38mSop::primaryAction(const SopContext& context) const {
     const auto phase = phaseOf(context);
     const auto& crew = context.crew;
 
+    // "Clear on the left" comes before the before takeoff checklist, which it does not block more than once
+    if (taxiLightsOffered(context)) {
+        return PrimaryAction::flow(flow::TaxiLights, "Clear on the left", "clearLeft");
+    }
     if (const auto id = availableChecklist(context)) {
         return PrimaryAction::checklist(*id, CHECKLIST_LABELS.at(*id));
     }
@@ -478,7 +520,10 @@ PrimaryAction B38mSop::primaryAction(const SopContext& context) const {
         return PrimaryAction::flow(flow::TaxiLightsOff, "Taxi lights off", "taxiLightsOff");
     }
     if (const auto id = activeOrderProcedure(context)) {
-        if (const auto order = context.crew.procedure(*id)->nextOrderId()) {
+        const auto* runner = context.crew.procedure(*id);
+        // the second engine is offered once the first one is stable, not before
+        if (const auto order = runner->nextOrderId();
+            order && (*id != ENGINE_START_PROCEDURE_ID || runner->nextOrderAvailable(context.aircraft))) {
             const bool takeoff = *order == "announceTakeoff";
             return PrimaryAction::order(*id, orderLabel(*order),
                                         takeoff ? std::optional(FlightPhase::Takeoff) : std::nullopt);
@@ -488,7 +533,8 @@ PrimaryAction B38mSop::primaryAction(const SopContext& context) const {
 }
 
 std::optional<std::string> B38mSop::activeOrderProcedure(const SopContext& context) const {
-    for (const auto& id : {GO_AROUND_PROCEDURE_ID, APPROACH_PROCEDURE_ID, TAKEOFF_PROCEDURE_ID}) {
+    for (const auto& id :
+         {GO_AROUND_PROCEDURE_ID, APPROACH_PROCEDURE_ID, TAKEOFF_PROCEDURE_ID, ENGINE_START_PROCEDURE_ID}) {
         if (procedureState(context, id) == ProcedureState::Running && isProcedureActive(id, context)) {
             return id;
         }
@@ -522,6 +568,11 @@ domain::BriefingValues B38mSop::briefingVariables(domain::BriefingKind kind, dom
         // the packs for the takeoff: OFF is 0, ON is 1 (takeoffPacks::)
         if (const auto packs = values.find(briefed::TakeoffPacks); packs != values.end()) {
             packs->second = std::to_string(upper(packs->second) == "ON" ? takeoffPacks::On : takeoffPacks::Off);
+        }
+        // the order of the engine starts: "2 then 1" is startSequence::TwoThenOne, "1 then 2" OneThenTwo
+        if (const auto sequence = values.find(briefed::StartSequence); sequence != values.end()) {
+            sequence->second = std::to_string(sequence->second.starts_with("1") ? startSequence::OneThenTwo
+                                                                                : startSequence::TwoThenOne);
         }
         // the initial and cruise altitudes as a flight level, e.g. FL350 → 35000 feet
         for (const auto* key : {briefed::InitialAltitude, briefed::CruiseAltitude}) {

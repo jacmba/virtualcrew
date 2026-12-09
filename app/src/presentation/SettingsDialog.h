@@ -4,8 +4,10 @@
 #include <QStringList>
 #include <functional>
 #include <map>
+#include <vector>
 
 #include "application/CrewCommands.h"
+#include "application/VoiceLanguage.h"
 #include "application/ports/ControllerCapture.h"
 
 class QComboBox;
@@ -23,7 +25,7 @@ class SettingsDialog final : public QDialog {
     Q_OBJECT
 public:
     SettingsDialog(app::CrewCommands& commands, const app::CrewQueries& queries,
-                   QStringList availableVoices = {"male", "female"},
+                   std::vector<app::VoiceLanguage> languages = {{"en", "English", {"male", "female"}}},
                    app::ControllerCapture* controllers = nullptr, QWidget* parent = nullptr);
 
     /** Shows a "Dump input events" button calling the handler (diagnostic); no button if the handler is empty */
@@ -43,6 +45,8 @@ private:
     };
 
     QComboBox* makeVoiceCombo(const std::string& current);
+    /** Refills a voice combo with the voices of the selected language, keeping the selection if possible */
+    void fillVoiceCombo(QComboBox* combo, const QString& current);
     void buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
                             BindingEditor& editor);
     void buildAircraftOptions(QLayout* parent, const app::Settings& settings);
@@ -52,15 +56,20 @@ private:
 
     app::CrewCommands& commands_;
     const app::CrewQueries& queries_;
-    QStringList voices_;
+    std::vector<app::VoiceLanguage> languages_;
     app::ControllerCapture* controllers_ = nullptr;
     app::Settings settings_;
 
     QLayout* contentLayout_ = nullptr;
     QComboBox* seat_ = nullptr;
+    QComboBox* language_ = nullptr;
     QComboBox* captainVoice_ = nullptr;
     QComboBox* officerVoice_ = nullptr;
     QSlider* volume_ = nullptr;
+    QCheckBox* cabinCrew_ = nullptr;
+    QCheckBox* dispatcher_ = nullptr;
+    QComboBox* attendantVoice_ = nullptr;
+    QSlider* cabinVolume_ = nullptr;
     QCheckBox* startMinimized_ = nullptr;
     QCheckBox* closeWithSimulator_ = nullptr;
     BindingEditor primary_;

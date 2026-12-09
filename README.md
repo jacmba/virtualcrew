@@ -11,8 +11,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 - Visual Studio 2022 (MSVC), Qt 6.8.1 `msvc2022_64` in `C:\Qt` (with the CMake and Ninja of Qt Tools)
 - MSFS 2024 SDK (SimConnect) in `C:\MSFS 2024 SDK`
 - Python 3 only to regenerate the voices: they are in [voices/](voices/README.md), generated with Piper from
-  `voices/phrases.json`. The executables use a `voices/` folder next to them, `--voices <dir>`, or this folder in
-  development (CMake cache variable `VC_VOICES_DIR`)
+  `voices/<lang>/phrases.json` (one folder per language, `en` today). The executables use a `voices/` folder next to
+  them, `--voices <dir>`, or this folder in development (CMake cache variable `VC_VOICES_DIR`)
 
 ## Build and test
 
@@ -59,3 +59,5 @@ Copyright (C) 2026 Jacinto Mba Cantero (Jacinsoft).
 Microsoft Flight Simulator SDK (SimConnect). The Virtual Crew and Jacinsoft names and logos are not covered by the
 license ([branding/TRADEMARKS.md](branding/TRADEMARKS.md)). Third-party components:
 [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+The cabin crew voices and sound effects were generated with [ElevenLabs](https://elevenlabs.io) (free plan, attribution
+required, non-commercial use); they are not covered by the GPL but by the ElevenLabs terms of service.

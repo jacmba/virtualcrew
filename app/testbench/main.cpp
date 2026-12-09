@@ -75,12 +75,14 @@ int main(int argc, char* argv[]) {
     QCommandLineParser parser;
     parser.setApplicationDescription("Virtual Crew testbench: simulated aircraft with a control panel");
     parser.addHelpOption();
-    parser.addOption({"voices", "Folder of the voices (male/, female/).", "dir"});
+    parser.addOption({"voices", "Folder of the voices (<lang>/male/, <lang>/female/).", "dir"});
     parser.addOption({"offscreen", "No window: serves the web panel only, muted, with temporary settings."});
     parser.addOption({"screenshots", "Writes the screenshots of the user manual into the folder and quits.", "dir"});
     parser.addOption({"timeline", "Flies a whole flight in simulated time and writes its timeline (Markdown).", "file"});
     parser.addOption({"night", "Timeline: night flight (E:TIME OF DAY 3)."});
     parser.addOption({"ssr", "Timeline: SSR policy of the module, vatsim (default) or ivao.", "policy", "vatsim"});
+    parser.addOption({"no-cabin", "Timeline: the setting \"Cabin crew\" off (to compare with the flight with the cabin crew)."});
+    parser.addOption({"no-dispatcher", "Timeline: fly without the dispatcher and the load sheet."});
     parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
     parser.process(application);
     const QString voicesDir = parser.isSet("voices") ? parser.value("voices") : QStringLiteral(VC_VOICES_DIR);
@@ -96,6 +98,8 @@ int main(int argc, char* argv[]) {
         options.night = parser.isSet("night");
         options.ivao = policy == "ivao";
         options.lastFlight = parser.isSet("last-flight");
+        options.cabinCrew = !parser.isSet("no-cabin");
+        options.dispatcher = !parser.isSet("no-dispatcher");
         options.voicesDir = voicesDir;
         return vc::testbench::runTimeline(options);
     }
@@ -137,7 +141,7 @@ int main(int argc, char* argv[]) {
     int exitCode = 0;
     {
         // the UI unregisters from the session when destroyed: it must go before the session
-        vc::ui::MainWindow window(session, session, nullptr, voices.availableVoices(), &controllerCapture);
+        vc::ui::MainWindow window(session, session, nullptr, voices.availableLanguages(), &controllerCapture);
         window.setWindowTitle(QStringLiteral("Virtual Crew — Testbench"));
         session.setWindowRequestObserver(&window);
         vc::testbench::ControlPanel panel(simulator, scenario);
@@ -147,7 +151,7 @@ int main(int argc, char* argv[]) {
             const QString folder = parser.value("screenshots");
             QTimer::singleShot(0, [&] {
                 const QString error = vc::testbench::captureScreenshots(folder, session, voices, window,
-                                                                         voices.availableVoices());
+                                                                         voices.availableLanguages());
                 QFile result(QDir(folder).filePath(QStringLiteral("result.txt")));
                 if (result.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
                     result.write(error.isEmpty() ? QByteArray("ok") : error.toUtf8());

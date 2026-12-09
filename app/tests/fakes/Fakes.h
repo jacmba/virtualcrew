@@ -86,21 +86,32 @@ public:
     std::vector<app::SimulatorRequest> requests;
 };
 
-/** Records the phrases played; every phrase lasts one second */
+/** Records the phrases played; every phrase lasts one second (`durations` sets the duration of some phrases) */
 class FakeVoices final : public app::VoicePort {
 public:
     void play(const std::string& voice, const domain::PhraseId& phrase) override {
         played.push_back(voice + ":" + phrase);
     }
-    [[nodiscard]] std::optional<int> durationMs(const std::string&, const domain::PhraseId&) const override {
-        return 1000;
+    void playCabin(const std::string& voice, const domain::PhraseId& phrase) override {
+        playedCabin.push_back(voice + ":" + phrase);
+    }
+    [[nodiscard]] std::optional<int> durationMs(const std::string&, const domain::PhraseId& phrase) const override {
+        const auto it = durations.find(phrase);
+        return it != durations.end() ? it->second : 1000;
     }
     void stop() override { ++stops; }
     void setVolume(double value) override { volume = value; }
+    void setCabinVolume(double value) override { cabinVolume = value; }
+    void setLanguage(const std::string& value) override { language = value; }
 
+    std::string language;
     std::vector<std::string> played;
+    /** Phrases of the cabin channel, "voice:phrase" */
+    std::vector<std::string> playedCabin;
+    std::map<std::string, int> durations;
     int stops = 0;
     double volume = 1.0;
+    double cabinVolume = 0.6;
 };
 
 class FakeClock final : public app::Clock {
@@ -124,7 +135,7 @@ public:
 inline std::vector<std::string> phrases(const domain::Utterances& speech) {
     std::vector<std::string> result;
     for (const auto& utterance : speech) {
-        result.push_back(std::string(domain::toString(utterance.role)) + ":" + utterance.phrase);
+        result.push_back(std::string(utterance.tag()) + ":" + utterance.phrase);
     }
     return result;
 }

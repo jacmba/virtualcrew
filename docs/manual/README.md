@@ -5,7 +5,7 @@ The user manual of Virtual Crew (English) is an HTML document printed to PDF by 
 ## Build
 
 ```powershell
-python docs\manual\build_manual.py [--output build\manual\VirtualCrew-Manual.pdf] [--version 0.3.0] [--browser <path>]
+python docs\manual\build_manual.py [--output build\manual\VirtualCrew-Manual.pdf] [--version 0.4.0] [--browser <path>]
 ```
 
 - Python 3 standard library only; no packages to install.

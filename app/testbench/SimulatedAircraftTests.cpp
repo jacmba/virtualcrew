@@ -71,6 +71,20 @@ TEST(SimulatedAircraft, VariablesAndInputEventsAreSetAndEverythingIsLogged) {
     EXPECT_EQ(sim.executed().size(), 2u);
 }
 
+TEST(SimulatedAircraft, DoorsCloseAndTheGroundServicesToggle) {
+    SimulatedAircraft sim;
+    // starts at a gate: the main door open, the jetway attached, no stairs
+    EXPECT_EQ(sim.value("A:INTERACTIVE POINT OPEN:0"), 1.0);
+    EXPECT_EQ(sim.value(SimulatedAircraft::JETWAY_ATTACHED), 1.0);
+    sim.setValue("A:INTERACTIVE POINT OPEN:3", 1.0);
+    sim.execute({CockpitAction::keyEvent("CLOSE_AIRCRAFT_DOORS", 4.0, 0.0)});
+    EXPECT_EQ(sim.value("A:INTERACTIVE POINT OPEN:3"), 0.0);
+    EXPECT_EQ(sim.value("A:INTERACTIVE POINT OPEN:0"), 1.0);
+    sim.execute({CockpitAction::keyEvent("CLOSE_AIRCRAFT_DOORS", 0.0, 0.0), CockpitAction::keyEvent("TOGGLE_JETWAY")});
+    EXPECT_EQ(sim.value("A:INTERACTIVE POINT OPEN:0"), 0.0);
+    EXPECT_EQ(sim.value(SimulatedAircraft::JETWAY_ATTACHED), 0.0);
+}
+
 TEST(SimulatedAircraft, WeatherRadarSwitchStaysAtItsTwoStablePositions) {
     SimulatedAircraft sim;
     // WEATHER_RADAR_WXR_TEST_NORM: TEST (0) is OFF, NORM (1) is ON; it is not spring-loaded

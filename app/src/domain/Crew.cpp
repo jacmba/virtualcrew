@@ -52,6 +52,8 @@ public:
         return std::numeric_limits<double>::quiet_NaN();
     }
 
+    [[nodiscard]] std::optional<std::string> text(std::string_view name) const override { return aircraft_.text(name); }
+
 private:
     const VariableReader& aircraft_;
     const std::map<BriefingKind, BriefingValues>& briefings_;
@@ -291,6 +293,10 @@ CrewEvents Crew::takeEvents() {
 
 bool Crew::isPreflightComplete() const {
     return preflightRemainingMs_ == 0 && startedPreflightEvents_ >= preflightSchedule_.size() && !flowRunner_.busy();
+}
+
+TimeMs Crew::preflightElapsedMs() const {
+    return phase_ == FlightPhase::Preflight ? sop_->preflightDurationMs() - preflightRemainingMs_ : 0;
 }
 
 bool Crew::isChecklistDone(const std::string& id) const {

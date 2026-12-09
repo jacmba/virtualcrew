@@ -2,22 +2,24 @@
 """
 Generates the voices of the virtual crew with the Piper speech synthesiser.
 
-The phrases are read from voices/phrases.json. For every voice and phrase a 16 bit mono WAV file is written to
-voices/<voice>/vcrew_<voice>_<snake>.wav, where <snake> is the phrase id converted like QtVoicePlayer::snakeCase():
+The phrases of a language are read from voices/<lang>/phrases.json (--lang, default "en"). For every voice and phrase a
+16 bit mono WAV file is written to voices/<lang>/<voice>/vcrew_<voice>_<snake>.wav, where <snake> is the phrase id converted like QtVoicePlayer::snakeCase():
 an underscore before every uppercase letter or digit, then lower case ("positiveRate" -> "positive_rate",
 "v1" -> "v_1"). WAV files of those folders which are no longer in the catalogue are removed.
 
 Usage:
     python -m venv voices/.venv
     voices/.venv/Scripts/pip install -r voices/requirements.txt
-    voices/.venv/Scripts/python voices/generate_voices.py [--only id1,id2]
+    voices/.venv/Scripts/python voices/generate_voices.py [--lang en] [--only id1,id2]
 
 The Piper voice models are downloaded from huggingface.co (rhasspy/piper-voices) into voices/build/piper-models on
 first use. Leading and trailing silence of every file is trimmed, keeping 30 ms.
 
-Voices and licenses of their training data (the generated audio can be redistributed):
-- male:   en_US-joe-medium, dataset license CC0
-- female: en_US-kristin-medium, public domain
+The Piper model of every voice is declared in the "voices" object of the phrases.json of the language, e.g.
+"male": {"model": "en/en_US/joe/medium/en_US-joe-medium"} (path in rhasspy/piper-voices without extension).
+Voices and lines with "engine": "elevenlabs" (the cabin crew, see generate_elevenlabs.py) are skipped here.
+Only use models whose training data allows redistribution of the generated audio (English: male = en_US-joe-medium,
+CC0; female = en_US-kristin-medium, public domain).
 """
 
 import argparse
@@ -32,16 +34,9 @@ from pathlib import Path
 from piper import PiperVoice
 
 VOICES_DIR = Path(__file__).resolve().parent
-CATALOGUE = VOICES_DIR / 'phrases.json'
 MODELS_DIR = VOICES_DIR / 'build' / 'piper-models'
 
 MODEL_BASE_URL = 'https://huggingface.co/rhasspy/piper-voices/resolve/main/'
-
-# voice of the catalogue -> Piper model
-VOICES = {
-    'male': 'en/en_US/joe/medium/en_US-joe-medium',
-    'female': 'en/en_US/kristin/medium/en_US-kristin-medium',
-}
 
 # silence kept before and after the speech, so that the parts of a composed phrase follow each other naturally
 KEPT_SILENCE_S = 0.03
@@ -145,23 +140,31 @@ def download_model(model: str, cache: Path) -> Path:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument('--lang', default='en', help='language folder under voices/ (default: en)')
     parser.add_argument('--only', help='comma separated phrase ids to regenerate (default: all)')
     args = parser.parse_args()
 
-    catalogue = json.loads(CATALOGUE.read_text(encoding='utf-8'))
-    lines: dict[str, dict] = catalogue['lines']
+    lang_dir = VOICES_DIR / args.lang
+    catalogue_path = lang_dir / 'phrases.json'
+    if not catalogue_path.is_file():
+        sys.exit(f'No catalogue for language "{args.lang}": {catalogue_path} not found')
+    catalogue = json.loads(catalogue_path.read_text(encoding='utf-8'))
+    # the cabin crew (voices and lines with "engine": "elevenlabs") is produced by generate_elevenlabs.py
+    models: dict[str, dict] = {v: c for v, c in catalogue['voices'].items() if c.get('engine', 'piper') == 'piper'}
+    lines: dict[str, dict] = {i: l for i, l in catalogue['lines'].items() if l.get('engine', 'piper') == 'piper'}
     only = [p.strip() for p in args.only.split(',') if p.strip()] if args.only else None
     if only:
         unknown = [p for p in only if p not in lines]
         if unknown:
-            sys.exit(f'Unknown phrase id(s): {", ".join(unknown)}')
+            sys.exit(f'Unknown phrase id(s) (or produced by ElevenLabs, see generate_elevenlabs.py): {", ".join(unknown)}')
     selected = only or list(lines)
 
     summary = []
-    for voice in catalogue['voices']:
-        if voice not in VOICES:
-            sys.exit(f'No Piper model configured for voice "{voice}"')
-        voice_dir = VOICES_DIR / voice
+    for voice, voice_config in models.items():
+        model_name = voice_config.get('model')
+        if not model_name:
+            sys.exit(f'No Piper model configured for voice "{voice}" in {catalogue_path}')
+        voice_dir = lang_dir / voice
         voice_dir.mkdir(parents=True, exist_ok=True)
 
         # remove the files no longer in the catalogue
@@ -171,9 +174,9 @@ def main() -> None:
             if stale.name not in expected:
                 stale.unlink()
                 removed += 1
-                print(f'Removed {voice}/{stale.name}')
+                print(f'Removed {args.lang}/{voice}/{stale.name}')
 
-        model = PiperVoice.load(str(download_model(VOICES[voice], MODELS_DIR)))
+        model = PiperVoice.load(str(download_model(model_name, MODELS_DIR)))
         durations = []
         for phrase in selected:
             path = voice_dir / file_name(voice, phrase)
@@ -181,14 +184,14 @@ def main() -> None:
             with wave.open(str(path), 'rb') as wav:
                 ms = round(wav.getnframes() * 1000 / wav.getframerate())
             durations.append(ms)
-            print(f'{voice}/{path.name}: {ms} ms')
+            print(f'{args.lang}/{voice}/{path.name}: {ms} ms')
         summary.append((voice, len(durations), removed, durations))
 
     print()
     for voice, count, removed, durations in summary:
-        total = len(list((VOICES_DIR / voice).glob('*.wav')))
+        total = len(list((lang_dir / voice).glob('*.wav')))
         rng = f'{min(durations)}-{max(durations)} ms' if durations else 'n/a'
-        print(f'{voice}: {count} generated ({rng}), {removed} removed, {total} files in folder')
+        print(f'{args.lang}/{voice}: {count} generated ({rng}), {removed} removed, {total} files in folder')
 
 
 if __name__ == '__main__':

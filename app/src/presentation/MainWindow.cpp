@@ -68,11 +68,11 @@ bool sameEntry(const app::LogEntry& a, const app::LogEntry& b) {
 }  // namespace
 
 MainWindow::MainWindow(app::CrewCommands& commands, app::CrewQueries& queries, QWidget* parent,
-                       QStringList availableVoices, app::ControllerCapture* controllers)
+                       std::vector<app::VoiceLanguage> voiceLanguages, app::ControllerCapture* controllers)
     : QMainWindow(parent),
       commands_(commands),
       queries_(queries),
-      voices_(std::move(availableVoices)),
+      voiceLanguages_(std::move(voiceLanguages)),
       controllers_(controllers) {
     setWindowTitle(tr("Virtual Crew"));
     setWindowIcon(appIcon());
@@ -478,7 +478,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 }
 
 void MainWindow::openSettings() {
-    SettingsDialog dialog(commands_, queries_, voices_, controllers_, this);
+    SettingsDialog dialog(commands_, queries_, voiceLanguages_, controllers_, this);
     dialog.setDumpInputEventsHandler(dumpInputEvents_);
     dialog.exec();
 }

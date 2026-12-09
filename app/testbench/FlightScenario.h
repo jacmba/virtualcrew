@@ -35,6 +35,13 @@ public:
     static constexpr double APPROACH_START_ALTITUDE = 10000.0;
     /** Radio altitude at which the approach hands over to the landing, feet */
     static constexpr double LANDING_START_RA = 1500.0;
+    /**
+     * The engines are started by the start switches of the cockpit, as in the aircraft: when the crew sets the start
+     * switch of an engine to GND (input event ENGINE_IGNITION_n = 0) its starter engages for STARTER_SECONDS, then
+     * the engine runs, the starter cuts out and the switch returns to OFF. Without it (default) the EngineStart step
+     * starts engine 2, then engine 1 by itself.
+     */
+    void setEngineStartFollowsSwitches(bool follow) { followStartSwitches_ = follow; }
     /** Radio altitude at which the initial climb hands over to the cruise, feet */
     static constexpr double CLIMB_END_RA = 3000.0;
     static constexpr double TAXI_IN_SECONDS = 20.0;
@@ -79,6 +86,7 @@ private:
     void advance(Step next);
     void publish();
     void setEngines(bool running);
+    void followStartSwitches(double dt);
 
     SimulatedAircraft& aircraft_;
     Step step_ = Step::Parked;
@@ -95,6 +103,10 @@ private:
     bool engine2_ = false;
     bool starter1_ = false;
     bool starter2_ = false;
+    bool followStartSwitches_ = false;
+    /** Seconds the starter of each engine has been engaged (start by the start switches) */
+    double starterElapsed1_ = 0.0;
+    double starterElapsed2_ = 0.0;
     /** Speedbrake handle (percent) and reversers (percent) of the landing rollout */
     double speedbrakeHandle_ = 0.0;
     double centerFuel_ = CENTER_FUEL_GALLONS;

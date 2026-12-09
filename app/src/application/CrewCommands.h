@@ -5,6 +5,7 @@
 
 #include "application/AircraftRegistry.h"
 #include "application/CrewStatusView.h"
+#include "application/LoadSheetRecord.h"
 #include "application/Settings.h"
 #include "domain/Sop.h"
 
@@ -38,6 +39,13 @@ public:
      * It falls back to 0 if not refreshed within INPUT_FOCUS_TIMEOUT_MS.
      */
     virtual void setInputFocus(bool focused, bool numeric) = 0;
+    /**
+     * The captain signs the load sheet with his name (ignored if there is no sheet, it is signed already or the name is
+     * empty). Five seconds later the dispatcher thanks him.
+     */
+    virtual void signLoadSheet(std::string captainName) = 0;
+    /** Opens the load sheet window in the simulator again (EFB button), to sign it or, once signed, to read it */
+    virtual void openLoadSheet() = 0;
     /** Shows the window of the application (e.g. from the panel in the simulator) */
     virtual void showWindow() = 0;
 };
@@ -53,6 +61,8 @@ public:
     [[nodiscard]] virtual const AircraftRegistry& aircraftModules() const = 0;
     /** Test actions of the active module, empty if none */
     [[nodiscard]] virtual std::vector<TestAction> testActions() const = 0;
+    /** The load sheet delivered in this flight, nullopt before the dispatcher came */
+    [[nodiscard]] virtual const std::optional<LoadSheetRecord>& loadSheet() const = 0;
     /** Fields of the briefing with their default values, empty if no module is active */
     [[nodiscard]] virtual std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const = 0;
 

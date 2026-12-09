@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <string_view>
 
 namespace vc::b38m {
@@ -47,6 +48,20 @@ inline constexpr std::string_view Engine2N2 = "A:TURB ENG N2:2";
 inline constexpr std::string_view Engine1Reverser = "A:TURB ENG REVERSE NOZZLE PERCENT:1";
 inline constexpr std::string_view Engine2Reverser = "A:TURB ENG REVERSE NOZZLE PERCENT:2";
 inline constexpr std::string_view ApuRpm = "A:APU PCT RPM";
+
+/**
+ * Opening of the interactive points of the aircraft (doors and exits: main, cargo, emergency), index 0 to
+ * DOOR_POINTS - 1, 0 closed to 1 fully open (units "percent over 100"). The simulator has no count of the points: an
+ * index beyond the last one repeats the first point (documented for the legacy simulation variable), which is harmless
+ * here, as the crew only asks whether any of them is open.
+ */
+inline constexpr int DOOR_POINTS = 12;
+inline constexpr std::array<std::string_view, DOOR_POINTS> DoorOpen = {
+    "A:INTERACTIVE POINT OPEN:0", "A:INTERACTIVE POINT OPEN:1", "A:INTERACTIVE POINT OPEN:2",
+    "A:INTERACTIVE POINT OPEN:3", "A:INTERACTIVE POINT OPEN:4", "A:INTERACTIVE POINT OPEN:5",
+    "A:INTERACTIVE POINT OPEN:6", "A:INTERACTIVE POINT OPEN:7", "A:INTERACTIVE POINT OPEN:8",
+    "A:INTERACTIVE POINT OPEN:9", "A:INTERACTIVE POINT OPEN:10", "A:INTERACTIVE POINT OPEN:11",
+};
 
 inline constexpr std::string_view BeaconLight = "A:LIGHT BEACON";
 /*
@@ -205,6 +220,71 @@ inline constexpr std::string_view V2 = "L:AIRLINER_V2_SPEED";
 /** Option of the module: index of the SSR policy, 0 VATSIM, 1 IVAO */
 inline constexpr std::string_view SsrPolicy = "VC:OPTION:ssrPolicy";
 
+/*
+ * The load sheet (see LoadSheetBuilder): weights in kilograms, the CG in percent MAC, the date and time (zulu) of the
+ * simulation, the payload stations by index (1-based) and the text variables of the flight.
+ */
+inline constexpr std::string_view TotalWeight = "A:TOTAL WEIGHT";
+inline constexpr std::string_view EmptyWeight = "A:EMPTY WEIGHT";
+inline constexpr std::string_view MaxGrossWeight = "A:MAX GROSS WEIGHT";
+/** Longitudinal CG in percent of the mean aerodynamic chord (unit "percent": 0 to 100) */
+inline constexpr std::string_view CgPercent = "A:CG PERCENT";
+inline constexpr std::string_view PayloadStationCount = "A:PAYLOAD STATION COUNT";
+inline constexpr std::string_view ZuluYear = "A:ZULU YEAR";
+inline constexpr std::string_view ZuluMonth = "A:ZULU MONTH OF YEAR";
+inline constexpr std::string_view ZuluDay = "A:ZULU DAY OF MONTH";
+/** Seconds since midnight, zulu */
+inline constexpr std::string_view ZuluTime = "A:ZULU TIME";
+inline constexpr std::string_view AtcId = "A:ATC ID";
+inline constexpr std::string_view AtcAirline = "A:ATC AIRLINE";
+inline constexpr std::string_view AtcFlightNumber = "A:ATC FLIGHT NUMBER";
+/** Payload stations read (the simulator has no limit documented; the Asobo 737 uses fewer) */
+inline constexpr int PAYLOAD_STATIONS = 20;
+inline constexpr std::array<std::string_view, PAYLOAD_STATIONS> PayloadStationWeight = {
+    "A:PAYLOAD STATION WEIGHT:1",
+    "A:PAYLOAD STATION WEIGHT:2",
+    "A:PAYLOAD STATION WEIGHT:3",
+    "A:PAYLOAD STATION WEIGHT:4",
+    "A:PAYLOAD STATION WEIGHT:5",
+    "A:PAYLOAD STATION WEIGHT:6",
+    "A:PAYLOAD STATION WEIGHT:7",
+    "A:PAYLOAD STATION WEIGHT:8",
+    "A:PAYLOAD STATION WEIGHT:9",
+    "A:PAYLOAD STATION WEIGHT:10",
+    "A:PAYLOAD STATION WEIGHT:11",
+    "A:PAYLOAD STATION WEIGHT:12",
+    "A:PAYLOAD STATION WEIGHT:13",
+    "A:PAYLOAD STATION WEIGHT:14",
+    "A:PAYLOAD STATION WEIGHT:15",
+    "A:PAYLOAD STATION WEIGHT:16",
+    "A:PAYLOAD STATION WEIGHT:17",
+    "A:PAYLOAD STATION WEIGHT:18",
+    "A:PAYLOAD STATION WEIGHT:19",
+    "A:PAYLOAD STATION WEIGHT:20",
+};
+inline constexpr std::array<std::string_view, PAYLOAD_STATIONS> PayloadStationName = {
+    "A:PAYLOAD STATION NAME:1",
+    "A:PAYLOAD STATION NAME:2",
+    "A:PAYLOAD STATION NAME:3",
+    "A:PAYLOAD STATION NAME:4",
+    "A:PAYLOAD STATION NAME:5",
+    "A:PAYLOAD STATION NAME:6",
+    "A:PAYLOAD STATION NAME:7",
+    "A:PAYLOAD STATION NAME:8",
+    "A:PAYLOAD STATION NAME:9",
+    "A:PAYLOAD STATION NAME:10",
+    "A:PAYLOAD STATION NAME:11",
+    "A:PAYLOAD STATION NAME:12",
+    "A:PAYLOAD STATION NAME:13",
+    "A:PAYLOAD STATION NAME:14",
+    "A:PAYLOAD STATION NAME:15",
+    "A:PAYLOAD STATION NAME:16",
+    "A:PAYLOAD STATION NAME:17",
+    "A:PAYLOAD STATION NAME:18",
+    "A:PAYLOAD STATION NAME:19",
+    "A:PAYLOAD STATION NAME:20",
+};
+
 }  // namespace var
 
 /** Flaps handle positions of the 737 MAX, index of A:FLAPS HANDLE INDEX */
@@ -289,6 +369,14 @@ inline constexpr int Continuous = 2;
 inline constexpr int Flight = 3;
 
 }  // namespace ignition
+
+/** Order of the engine starts as briefed (briefed::StartSequence) */
+namespace startSequence {
+
+inline constexpr int TwoThenOne = 0;
+inline constexpr int OneThenTwo = 1;
+
+}  // namespace startSequence
 
 /** Anti-ice after start as briefed (briefed::AntiIce) */
 namespace antiIce {
@@ -472,6 +560,8 @@ inline constexpr const char* Qnh = "qnh";
 inline constexpr const char* RunwayHeading = "runwayHeading";
 /** Takeoff briefing: packs for the takeoff, OFF or ON (read as takeoffPacks::) */
 inline constexpr const char* TakeoffPacks = "packs";
+/** Takeoff briefing: order of the engine starts, "2 then 1" or "1 then 2" (read as startSequence::) */
+inline constexpr const char* StartSequence = "startSequence";
 /** Approach briefing: last flight of the day, 0 NO or 1 YES (the aircraft is secured only then) */
 inline constexpr const char* LastFlight = "lastFlight";
 

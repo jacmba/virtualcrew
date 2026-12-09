@@ -34,7 +34,7 @@ Requirements
   3. With the simulator open it should say "Sim connected". The icon stays in the system tray;
      closing the window only hides it (Quit from the tray icon menu).
 
-  Settings (gear): seat, voices, volume, buttons, SSR policy (VATSIM/IVAO).
+  Settings (gear): seat, voice language, voices, volume, cabin crew (on/off, flight attendant voice, cabin volume), buttons, SSR policy (VATSIM/IVAO).
   They are saved in %LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json.
 
 

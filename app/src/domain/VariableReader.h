@@ -2,6 +2,7 @@
 
 #include <cmath>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -18,6 +19,12 @@ public:
     virtual ~VariableReader() = default;
 
     [[nodiscard]] virtual double read(std::string_view name) const = 0;
+
+    /** A text variable (e.g. "A:ATC ID"), nullopt if unknown or empty. Readers without text variables answer nothing. */
+    [[nodiscard]] virtual std::optional<std::string> text(std::string_view name) const {
+        (void)name;
+        return std::nullopt;
+    }
 
     /** True if the variable is 1 (switches, booleans) */
     [[nodiscard]] bool isOn(std::string_view name) const { return read(name) == 1.0; }
@@ -37,12 +44,22 @@ public:
         return it == values_.end() ? std::numeric_limits<double>::quiet_NaN() : it->second;
     }
 
+    [[nodiscard]] std::optional<std::string> text(std::string_view name) const override {
+        const auto it = texts_.find(std::string(name));
+        if (it == texts_.end() || it->second.empty()) {
+            return std::nullopt;
+        }
+        return it->second;
+    }
+
     void set(std::string_view name, double value) { values_[std::string(name)] = value; }
+    void setText(std::string_view name, std::string value) { texts_[std::string(name)] = std::move(value); }
 
     [[nodiscard]] const std::unordered_map<std::string, double>& values() const { return values_; }
 
 private:
     std::unordered_map<std::string, double> values_;
+    std::unordered_map<std::string, std::string> texts_;
 };
 
 /** A reader which answers some names itself and delegates the others, e.g. to expose the state of the crew */
@@ -58,6 +75,8 @@ public:
         }
         return base_.read(name);
     }
+
+    [[nodiscard]] std::optional<std::string> text(std::string_view name) const override { return base_.text(name); }
 
 private:
     const VariableReader& base_;

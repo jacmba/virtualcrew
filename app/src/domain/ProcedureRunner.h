@@ -31,6 +31,8 @@ public:
     /** Identifier of the next order the primary button gives, if the procedure is running */
     [[nodiscard]] std::optional<std::string> nextOrderId() const;
     [[nodiscard]] std::optional<std::string> currentStepId() const;
+    /** The next order can be given now (always true for an order without condition) */
+    [[nodiscard]] bool nextOrderAvailable(const VariableReader& aircraft) const;
 
     [[nodiscard]] ProcedureState state() const { return state_; }
     [[nodiscard]] std::size_t stepIndex() const { return stepIndex_; }
