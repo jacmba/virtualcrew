@@ -21,7 +21,6 @@ Payload loadPayload(const CommandLine& cl);
 
 std::filesystem::path defaultInstallDir();
 std::filesystem::path startMenuShortcutPath();
-std::filesystem::path manualShortcutPath(); // Start menu shortcut to the user manual (finish page)
 // Folder to uninstall: /dir, the folder of this executable if it has install.ini, or the registry entry.
 std::filesystem::path resolveUninstallDir(const CommandLine& cl);
 

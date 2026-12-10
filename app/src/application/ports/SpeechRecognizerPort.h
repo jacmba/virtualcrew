@@ -1,5 +1,6 @@
 #pragma once
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -17,7 +18,12 @@ struct SpeechResult {
     int endpointDelayMs = 0;
     /** Time the engine took to decode the last chunk of audio, in milliseconds */
     int decodeMs = 0;
+    /** Language of the model that heard it ("en", "es"); empty: the language of the recognizer */
+    std::string language;
 };
+
+/** The phrases to listen for with the model of each language: "en" -> {"up and off", ...} */
+using GrammarByLanguage = std::map<std::string, std::vector<std::string>>;
 
 /**
  * Recognizes the phrases of a grammar in the speech of the user, offline (driven port). The microphone is listened to
@@ -35,10 +41,25 @@ public:
     /** Names of the audio input devices; the first one is not necessarily the default */
     [[nodiscard]] virtual std::vector<std::string> inputDevices() const = 0;
 
-    /** Language of the model, e.g. "en"; applies to the next start() */
+    /**
+     * Language of the voice, e.g. "en"; applies to the next start(). The models needed are those of
+     * recognitionLanguages(): a Spanish voice also needs the English one.
+     */
     virtual void setLanguage(const std::string& language) { (void)language; }
     /** The phrases the engine listens for (lowercase words); everything else is reported as unknown words */
     virtual void setGrammar(const std::vector<std::string>& phrases) = 0;
+    /**
+     * The phrases by language of the model: each model listens for its own phrases and a language without phrases has
+     * no recognizer running; what is heard is the result of the model that matched a phrase (SpeechResult::language).
+     * The default puts them all in one grammar, for engines of one language.
+     */
+    virtual void setGrammars(const GrammarByLanguage& grammars) {
+        std::vector<std::string> all;
+        for (const auto& [language, phrases] : grammars) {
+            all.insert(all.end(), phrases.begin(), phrases.end());
+        }
+        setGrammar(all);
+    }
 
     /**
      * Free dictation instead of the grammar: the engine reports whatever it understands with its language model (the

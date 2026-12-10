@@ -12,9 +12,19 @@ struct ListenOptions {
     QString device;
     /** WAV file for `--listen-file`; empty for the microphone (`--listen`) */
     QString file;
+    /** Voice language ("en", "es"): the models and the phrases of the grammar come from it */
     QString language = QStringLiteral("en");
+    /**
+     * `--expect`: the phrases to listen for instead of the test grammar, separated by ';', each one with the language of
+     * its model in front ("en:up and off;es:tren arriba"); without it the language of the voice
+     */
+    QString expect;
+    /** `--listen-file`: silence before the audio, in milliseconds (a microphone is open long before the speech) */
+    int leadMs = 1000;
     /** `--listen-file`: free dictation (the briefing mode) instead of the grammar; prints what the briefing parsers understand */
     bool dictation = false;
+    /** `--listen-file --dictation`: the aircraft module whose briefing parser is used ("b38m", "a32x") */
+    QString aircraft = QStringLiteral("b38m");
 };
 
 /** `--listen`: opens the microphone and prints every recognition until Ctrl+C. Needs a QApplication */

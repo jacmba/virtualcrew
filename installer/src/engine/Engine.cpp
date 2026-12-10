@@ -9,6 +9,7 @@
 #include "engine/Platform.h"
 
 #include <algorithm>
+#include <optional>
 #include <set>
 #include <system_error>
 
@@ -20,6 +21,53 @@ namespace {
 
 constexpr const wchar_t* kAddonName = L"Virtual Crew";
 constexpr const wchar_t* kAddonCommandLine = L"--minimized";
+
+// Language code of a manual file name: "" for VirtualCrew-Manual.pdf (and _EN), "ES" for VirtualCrew-Manual_ES.pdf.
+// nullopt when the name is not a manual file name.
+std::optional<std::wstring> manualCode(const std::wstring& fileName)
+{
+    const std::wstring prefix = L"VirtualCrew-Manual";
+    const std::wstring suffix = L".pdf";
+    if (fileName.size() < prefix.size() + suffix.size()) {
+        return std::nullopt;
+    }
+    auto lower = [](std::wstring t) {
+        std::transform(t.begin(), t.end(), t.begin(), [](wchar_t c) { return (c >= L'A' && c <= L'Z') ? wchar_t(c + 32) : c; });
+        return t;
+    };
+    if (lower(fileName.substr(0, prefix.size())) != lower(prefix) ||
+        lower(fileName.substr(fileName.size() - suffix.size())) != suffix) {
+        return std::nullopt;
+    }
+    const std::wstring middle = fileName.substr(prefix.size(), fileName.size() - prefix.size() - suffix.size());
+    if (middle.empty()) {
+        return std::wstring();
+    }
+    if (middle.size() < 2 || middle[0] != L'_') {
+        return std::nullopt;
+    }
+    std::wstring code = middle.substr(1);
+    for (wchar_t& c : code) {
+        if (c >= L'a' && c <= L'z') {
+            c = static_cast<wchar_t>(c - 32);
+        } else if (!(c >= L'A' && c <= L'Z') && !(c >= L'0' && c <= L'9')) {
+            return std::nullopt;
+        }
+    }
+    return code == L"EN" ? std::wstring() : code;
+}
+
+std::wstring manualDescription(const std::wstring& fileName)
+{
+    const auto code = manualCode(fileName);
+    if (!code || code->empty()) {
+        return L"Virtual Crew user manual";
+    }
+    if (*code == L"ES") {
+        return L"Manual de usuario de Virtual Crew";
+    }
+    return L"Virtual Crew user manual (" + *code + L")";
+}
 
 void report(const ProgressFn& progress, int percent, const std::wstring& step)
 {
@@ -332,15 +380,25 @@ OperationResult runInstall(const void* payload, size_t payloadSize, const Instal
     if (hasPrevious && manifest.shortcutPath.empty() && !previous.shortcutPath.empty()) {
         fs::remove(previous.shortcutPath, ec);
     }
-    // the shortcut to the user manual of a previous installation is kept, pointing to the new manual
-    if (hasPrevious && !previous.manualShortcutPath.empty()) {
-        const fs::path manual = installDir / kManualFileName;
-        std::wstring err;
-        if (fs::exists(manual, ec) &&
-            platform::createShortcut(previous.manualShortcutPath, manual, installDir, L"Virtual Crew user manual", &err, false)) {
-            manifest.manualShortcutPath = previous.manualShortcutPath;
-        } else {
-            fs::remove(previous.manualShortcutPath, ec);
+    // shortcuts to the user manuals: the previous ones go, the current ones are created next to the application shortcut
+    if (hasPrevious) {
+        for (const auto& link : previous.manualShortcutPaths) {
+            fs::remove(link, ec);
+        }
+    }
+    if (!manifest.shortcutPath.empty()) {
+        const fs::path linkDir = fs::path(manifest.shortcutPath).parent_path();
+        for (const auto& manual : installedManuals(installDir)) {
+            const fs::path link = linkDir / manualShortcutName(manual.filename().wstring());
+            std::wstring err;
+            if (platform::createShortcut(link, manual, installDir, manualDescription(manual.filename().wstring()), &err, false)) {
+                manifest.manualShortcutPaths.push_back(link.wstring());
+            } else {
+                result.warnings.push_back(err);
+            }
+        }
+        if (!manifest.manualShortcutPaths.empty()) {
+            result.notes.push_back(L"Start menu shortcuts to the user manual created.");
         }
     }
 
@@ -454,8 +512,10 @@ OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& 
     if (!options.skipShortcut && !manifest->shortcutPath.empty()) {
         fs::remove(manifest->shortcutPath, ec);
     }
-    if (!options.skipShortcut && !manifest->manualShortcutPath.empty()) {
-        fs::remove(manifest->manualShortcutPath, ec);
+    if (!options.skipShortcut) {
+        for (const auto& link : manifest->manualShortcutPaths) {
+            fs::remove(link, ec);
+        }
     }
     if (!options.skipRegistry && manifest->registry) {
         if (!platform::deleteUninstallEntry()) {
@@ -480,36 +540,37 @@ OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& 
     return result;
 }
 
-OperationResult addManualShortcut(const fs::path& installDir, const fs::path& link)
+std::wstring manualShortcutName(const std::wstring& fileName)
 {
-    OperationResult result;
+    const auto code = manualCode(fileName);
+    if (!code) {
+        return {};
+    }
+    if (code->empty()) {
+        return L"Virtual Crew User Manual.lnk";
+    }
+    if (*code == L"ES") {
+        return L"Virtual Crew - Manual de usuario.lnk";
+    }
+    return L"Virtual Crew User Manual (" + *code + L").lnk";
+}
+
+std::vector<fs::path> installedManuals(const fs::path& dir)
+{
+    std::vector<fs::path> found;
     std::error_code ec;
-    const fs::path manual = installDir / kManualFileName;
-    if (!fs::exists(manual, ec)) {
-        result.error = L"The user manual is not installed (" + manual.wstring() + L").";
-        return result;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code fileEc;
+        if (it->is_regular_file(fileEc) && manualCode(it->path().filename().wstring())) {
+            found.push_back(it->path());
+        }
     }
-    const fs::path ini = installDir / kManifestFileName;
-    const auto text = readFileBytes(ini);
-    auto manifest = text ? parseManifest(*text) : std::nullopt;
-    if (!manifest) {
-        result.error = L"Cannot read " + ini.wstring();
-        return result;
-    }
-    std::wstring err;
-    if (!platform::createShortcut(link, manual, installDir, L"Virtual Crew user manual", &err, false)) {
-        result.error = err;
-        return result;
-    }
-    manifest->manualShortcutPath = link.wstring();
-    std::string writeError;
-    if (!writeFileBytes(ini, serializeManifest(*manifest), &writeError)) {
-        result.error = L"Cannot update install.ini: " + utf8ToWide(writeError);
-        return result;
-    }
-    result.ok = true;
-    result.notes.push_back(L"Start menu shortcut to the user manual created.");
-    return result;
+    std::sort(found.begin(), found.end(), [](const fs::path& a, const fs::path& b) {
+        const bool ea = manualCode(a.filename().wstring())->empty();
+        const bool eb = manualCode(b.filename().wstring())->empty();
+        return ea != eb ? ea : a.filename().wstring() < b.filename().wstring();
+    });
+    return found;
 }
 
 } // namespace vcsetup

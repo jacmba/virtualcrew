@@ -18,6 +18,12 @@ struct CockpitAction {
         KeyEvent,
         /** Sets an input event of the aircraft (without the "B:" prefix), e.g. "LIGHTING_LANDING_1" */
         InputEvent,
+        /**
+         * Steps a counter variable: writes its current value plus `value` (the Fenix momentary buttons count their presses,
+         * its encoders their steps). The adapter reads the current value at the time of the action, so the variable must be
+         * one the aircraft module subscribes to; an unwritten counter reads 0.
+         */
+        StepVariable,
     };
 
     Kind kind = Kind::KeyEvent;
@@ -36,6 +42,9 @@ struct CockpitAction {
     }
     static CockpitAction inputEvent(std::string name, double value) {
         return {Kind::InputEvent, std::move(name), value, 0.0};
+    }
+    static CockpitAction stepVariable(std::string name, double delta = 1.0) {
+        return {Kind::StepVariable, std::move(name), delta, 0.0};
     }
 
     bool operator==(const CockpitAction&) const = default;

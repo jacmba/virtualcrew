@@ -99,6 +99,7 @@ Settings JsonSettingsRepository::load() const {
     if (const auto dispatcher = root.value("dispatcher"); dispatcher.isBool()) {
         settings.dispatcher = dispatcher.toBool();
     }
+    readString(root.value("simbriefUsername"), settings.simbriefUsername);
     if (const auto cabinVolume = root.value("cabinVolume"); cabinVolume.isDouble()) {
         settings.cabinVolume = qBound(0.0, cabinVolume.toDouble(), 1.0);
     }
@@ -156,6 +157,7 @@ void JsonSettingsRepository::save(const Settings& settings) {
         {"volume", settings.volume},
         {"cabinCrew", settings.cabinCrew},
         {"dispatcher", settings.dispatcher},
+        {"simbriefUsername", QString::fromStdString(settings.simbriefUsername)},
         {"cabinVolume", settings.cabinVolume},
         {"attendantVoice", QString::fromStdString(settings.attendantVoice)},
         {"startMinimized", settings.startMinimized},

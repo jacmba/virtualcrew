@@ -7,13 +7,14 @@
 
 #include <QAudioDevice>
 #include <QAudioFormat>
+#include <QMap>
 #include <QObject>
 #include <QString>
 
 #include "application/ports/SpeechRecognizerPort.h"
+#include "infrastructure/speech/MultiDecoder.h"
 #include "infrastructure/speech/PcmConverter.h"
 #include "infrastructure/speech/VoskApi.h"
-#include "infrastructure/speech/VoskDecoder.h"
 
 class QAudioSource;
 class QIODevice;
@@ -25,7 +26,8 @@ struct RecognizerShared {
     std::mutex mutex;
     /** Results waiting to be taken by the session */
     std::vector<app::SpeechResult> results;
-    std::vector<std::string> grammar;
+    /** The phrases to listen for, by language of the model */
+    app::GrammarByLanguage grammars;
     /** The audio is dropped (soft mute) */
     std::atomic<bool> suspended{false};
     /** Free dictation instead of the grammar */
@@ -45,8 +47,11 @@ public:
     ~RecognizerWorker() override;
 
 public slots:
-    /** Loads the model if it is not (or another one is) loaded and opens the device */
-    void start(const QAudioDevice& device, const QString& modelPath);
+    /**
+     * Loads the models (language -> folder) if they are not (or others are) loaded and opens the device. The dictation
+     * is done by the model of `voiceLanguage`.
+     */
+    void start(const QAudioDevice& device, const QMap<QString, QString>& models, const QString& voiceLanguage);
     void stop();
     /** Applies the grammar and the dictation mode of the shared state */
     void modeChanged();
@@ -59,8 +64,9 @@ private:
 
     std::shared_ptr<VoskApi> api_;
     std::shared_ptr<RecognizerShared> shared_;
-    std::unique_ptr<VoskDecoder> decoder_;
-    QString modelPath_;
+    std::unique_ptr<MultiDecoder> decoder_;
+    QMap<QString, QString> models_;
+    QString voiceLanguage_;
     std::unique_ptr<QAudioSource> source_;
     QIODevice* io_ = nullptr;
     QAudioFormat format_;

@@ -5,7 +5,7 @@ Installer (recommended)
 -----------------------
   Run VirtualCrewSetup-<version>.exe: it installs the app for your user (no administrator rights),
   copies the toolbar panel and the EFB app to the Community folder, and can start Virtual Crew with the simulator
-  (exe.xml) and create a Start menu shortcut. It detects MSFS 2024 (Microsoft Store or Steam). If there is already an
+  (exe.xml) and create a Start menu shortcut (plus one to each user manual). It detects MSFS 2024 (Microsoft Store or Steam). If there is already an
   installation, it replaces it in place (you do not need to uninstall first). Uninstall from
   Windows "Installed apps"; settings in %LOCALAPPDATA%\VirtualCrew are kept.
   Silent mode: VirtualCrewSetup.exe /S (see installer\README.md).

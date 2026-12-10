@@ -8,6 +8,7 @@
 #include <QJsonObject>
 #include <QLocale>
 #include <QSoundEffect>
+#include <QTimer>
 #include <QUrl>
 #include <QtGlobal>
 
@@ -36,6 +37,9 @@ void QtVoicePlayer::setLanguage(const std::string& language) {
         return;
     }
     language_ = resolved;
+    if (followUpTimer_) {
+        followUpTimer_->stop();
+    }
     durations_.clear();
     warned_.clear();
     loadTexts();
@@ -43,32 +47,35 @@ void QtVoicePlayer::setLanguage(const std::string& language) {
 
 void QtVoicePlayer::loadTexts() {
     texts_.clear();
+    recognize_.clear();
+    bilingualPa_.clear();
     effectDurations_.clear();
     QFile file(QDir(root_).filePath(language_ + "/phrases.json"));
     if (!file.exists()) {
         file.setFileName(QStringLiteral(":/voices/en/phrases.json"));  // embedded English catalogue
     }
-    QJsonObject effects;
     if (file.open(QIODevice::ReadOnly)) {
         const QJsonObject catalogue = QJsonDocument::fromJson(file.readAll()).object();
         const QJsonObject lines = catalogue.value("lines").toObject();
+        const bool bilingual = catalogue.value("bilingualPa").toBool() && language_ != QLatin1String(app::DEFAULT_VOICE_LANGUAGE);
         for (auto it = lines.begin(); it != lines.end(); ++it) {
-            const QString text = it.value().toObject().value("text").toString();
+            const QJsonObject line = it.value().toObject();
+            const QString text = line.value("text").toString();
             if (!text.isEmpty()) {
                 texts_.emplace(it.key().toStdString(), text.toStdString());
             }
+            if (const QString recognize = line.value("recognize").toString(); !recognize.isEmpty()) {
+                recognize_.emplace(it.key().toStdString(), recognize.toStdString());
+            }
+            if (bilingual && line.value("channel").toString() == QLatin1String("pa")) {
+                bilingualPa_.insert(it.key().toStdString());
+            }
         }
-        effects = catalogue.value("effects").toObject();
     }
-    if (effects.isEmpty() && language_ != QLatin1String(app::DEFAULT_VOICE_LANGUAGE)) {
-        // the effects do not depend on the language: the English catalogue describes them
-        QFile english(QDir(root_).filePath(QStringLiteral("en/phrases.json")));
-        if (!english.exists()) {
-            english.setFileName(QStringLiteral(":/voices/en/phrases.json"));
-        }
-        if (english.open(QIODevice::ReadOnly)) {
-            effects = QJsonDocument::fromJson(english.readAll()).object().value("effects").toObject();
-        }
+    // the sound effects do not depend on the language: voices/common/effects.json describes them
+    QJsonObject effects;
+    if (QFile common(QDir(root_).filePath(QStringLiteral("common/effects.json"))); common.open(QIODevice::ReadOnly)) {
+        effects = QJsonDocument::fromJson(common.readAll()).object().value("effects").toObject();
     }
     for (auto it = effects.begin(); it != effects.end(); ++it) {
         const double seconds = it.value().toObject().value("durationSeconds").toDouble();
@@ -91,6 +98,11 @@ std::optional<std::string> QtVoicePlayer::text(const domain::PhraseId& phrase) c
         return std::nullopt;
     }
     return found->second;
+}
+
+std::string QtVoicePlayer::recognitionLanguage(const domain::PhraseId& phrase) const {
+    const auto found = recognize_.find(phrase);
+    return found != recognize_.end() ? found->second : language_.toStdString();
 }
 
 QtVoicePlayer::~QtVoicePlayer() = default;
@@ -132,7 +144,7 @@ QString QtVoicePlayer::filePath(const QString& voice, const QString& phrase) con
 QString QtVoicePlayer::filePath(const QString& voicesRoot, const QString& language, const QString& voice,
                                 const QString& phrase) {
     if (voice == QLatin1String(app::EFFECTS_VOICE)) {
-        return QDir(voicesRoot).filePath("effects/vcrew_effect_" + snakeCase(phrase) + ".wav");
+        return QDir(voicesRoot).filePath("common/effects/vcrew_effect_" + snakeCase(phrase) + ".wav");
     }
     return QDir(voicesRoot).filePath(language + "/" + voice + "/vcrew_" + voice + "_" + snakeCase(phrase) + ".wav");
 }
@@ -177,6 +189,14 @@ std::optional<int> QtVoicePlayer::wavDurationMs(const QString& path) {
             return std::nullopt;
         }
     }
+}
+
+QString QtVoicePlayer::englishFollowUp(const QString& voice, const QString& phrase) const {
+    if (!bilingualPa_.contains(phrase.toStdString())) {
+        return {};
+    }
+    const QString path = filePath(root_, QString::fromLatin1(app::DEFAULT_VOICE_LANGUAGE), voice, phrase);
+    return wavDurationMs(path) ? path : QString();
 }
 
 bool QtVoicePlayer::hasRecording(const QString& voice, const QString& phrase) const {
@@ -227,6 +247,17 @@ std::vector<app::VoiceLanguage> QtVoicePlayer::availableLanguages(const QString&
 }
 
 std::optional<int> QtVoicePlayer::durationMs(const std::string& voice, const domain::PhraseId& phrase) const {
+    std::optional<int> duration = ownDurationMs(voice, phrase);
+    if (duration) {
+        if (const QString english = englishFollowUp(QString::fromStdString(voice), QString::fromStdString(phrase));
+            !english.isEmpty()) {
+            duration = *duration + BILINGUAL_GAP_MS + wavDurationMs(english).value_or(0);
+        }
+    }
+    return duration;
+}
+
+std::optional<int> QtVoicePlayer::ownDurationMs(const std::string& voice, const domain::PhraseId& phrase) const {
     const std::string key = voice + '/' + phrase;
     if (const auto it = durations_.find(key); it != durations_.end()) {
         return it->second;
@@ -255,12 +286,16 @@ std::optional<int> QtVoicePlayer::durationMs(const std::string& voice, const dom
 void QtVoicePlayer::playOn(std::unique_ptr<QSoundEffect>& effect, double volume, const std::string& voice,
                            const domain::PhraseId& phrase) {
     const QString path = filePath(QString::fromStdString(voice), QString::fromStdString(phrase));
-    if (!durationMs(voice, phrase) || !QFileInfo::exists(path)) {
+    if (!ownDurationMs(voice, phrase) || !QFileInfo::exists(path)) {
         if (effect) {
             effect->stop();
         }
         return;  // missing recording, already logged: silent
     }
+    playFile(effect, volume, path);
+}
+
+void QtVoicePlayer::playFile(std::unique_ptr<QSoundEffect>& effect, double volume, const QString& path) {
     if (!effect) {
         effect = std::make_unique<QSoundEffect>();
     }
@@ -275,10 +310,29 @@ void QtVoicePlayer::play(const std::string& voice, const domain::PhraseId& phras
 }
 
 void QtVoicePlayer::playCabin(const std::string& voice, const domain::PhraseId& phrase) {
+    if (followUpTimer_) {
+        followUpTimer_->stop();
+    }
     playOn(cabinEffect_, volume_ * cabinVolume_, voice, phrase);
+    // bilingual PA: the same line in English after the one in the language
+    const QString english = englishFollowUp(QString::fromStdString(voice), QString::fromStdString(phrase));
+    if (english.isEmpty()) {
+        return;
+    }
+    if (!followUpTimer_) {
+        followUpTimer_ = std::make_unique<QTimer>();
+        followUpTimer_->setSingleShot(true);
+        QObject::connect(followUpTimer_.get(), &QTimer::timeout, followUpTimer_.get(),
+                         [this] { playFile(cabinEffect_, volume_ * cabinVolume_, pendingFollowUp_); });
+    }
+    pendingFollowUp_ = english;
+    followUpTimer_->start(ownDurationMs(voice, phrase).value_or(0) + BILINGUAL_GAP_MS);
 }
 
 void QtVoicePlayer::stop() {
+    if (followUpTimer_) {
+        followUpTimer_->stop();
+    }
     if (effect_) {
         effect_->stop();
     }

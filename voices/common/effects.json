@@ -1,0 +1,56 @@
+{
+  "comment": "Language independent sound effects of the virtual crew (door knock, PA chime, interphone chime), shared by all the languages: the recordings are voices/common/effects/vcrew_effect_<snake_case id>.wav. Generated with ElevenLabs sound generation (generate_elevenlabs.py --effects) and edited with effect_edit.py from the \"edit\" object of each effect; the raw recordings are kept in the git-ignored voices/build/raw/common/effects/.",
+  "effects": {
+    "doorKnock": {
+      "prompt": "Three quick, firm knocks with the knuckles on a closed aircraft cockpit door, dry and close, no voices, no background noise.",
+      "durationSeconds": 2.0,
+      "edit": {
+        "segments": [
+          [
+            0.135,
+            0.335
+          ],
+          [
+            0.545,
+            0.745
+          ],
+          [
+            0.98,
+            1.2
+          ]
+        ],
+        "fadeOut": 0.08,
+        "gateDb": -33,
+        "peakDb": -4
+      }
+    },
+    "paChime": {
+      "prompt": "On-board airliner passenger address chime, as heard inside the cabin of a Boeing jet: a bright, high-pitched electronic two-tone hi-lo chime, clean sine-like tones, short ring, no voices, no background noise.",
+      "durationSeconds": 2.0,
+      "edit": {
+        "notes": [
+          {
+            "ratio": 0.667,
+            "at": 0.0
+          },
+          {
+            "ratio": 0.53,
+            "at": 0.5
+          }
+        ],
+        "noteDecay": 0.3,
+        "end": 1.6,
+        "fadeOut": 0.15,
+        "peakDb": -8
+      }
+    },
+    "interphoneChime": {
+      "prompt": "Airliner cockpit interphone call from the cabin crew: a vibrating electronic warble, two high tones alternating very fast like an incoming fax machine or an old telephone ringer trill, about one second long, no voices, no background noise.",
+      "durationSeconds": 1.5,
+      "edit": {
+        "fadeOut": 0.2,
+        "peakDb": -9
+      }
+    }
+  }
+}

@@ -1,0 +1,1383 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Virtual Crew for MSFS 2024 - Manual de usuario</title>
+<meta name="author" content="Jacinsoft">
+<meta name="description" content="Manual de usuario de Virtual Crew for MSFS 2024, versión {{VERSION}}">
+<link rel="stylesheet" href="manual.css">
+<link rel="stylesheet" href="manual_es.css">
+</head>
+<body>
+<!--FRONT-->
+<div class="cover">
+  <div class="photo"></div>
+  <div class="shade"></div>
+  <div class="content">
+    <img class="logo" src="images/virtualcrew-256.png" alt="Virtual Crew">
+    <div class="eyebrow">Manual de usuario</div>
+    <h1 class="title">Virtual Crew<br>for MSFS 2024</h1>
+    <div class="subtitle">Tu primer oficial virtual</div>
+    <div class="rule"></div>
+    <div class="version">Versión <span>{{VERSION}}</span></div>
+  </div>
+  <div class="foot">
+    <div>
+      <img src="images/jacinsoft-white-256.png" alt="Jacinsoft">
+      <div class="by">Jacinsoft</div>
+      Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft)<br>
+      Software libre, GNU GPL versión 3 o posterior
+    </div>
+    <div style="text-align:right">Flows, checklists, callouts y briefings<br>del SOP de cada avión, dirigidos con dos botones</div>
+  </div>
+</div>
+
+<nav class="toc" id="contents">
+  <h1>Contenido</h1>
+  <!--TOC-->
+</nav>
+<!--/FRONT-->
+
+<!-- ============================================================ 1 -->
+<section class="chapter" id="introduction">
+<h1>Introducción</h1>
+
+<h2 id="what-is">Qué es Virtual Crew</h2>
+<p>Virtual Crew es un programa que se ejecuta junto a Microsoft Flight Simulator 2024 y hace de tu <strong>primer oficial</strong>.
+Tú vuelas como piloto a los mandos (PF); el primer oficial virtual es el piloto que monitoriza (PM). Sigue los procedimientos
+operativos estándar (SOP) de Boeing: ejecuta los flows en la cabina, lee los checklists, hace los callouts, participa en
+los briefings y cumple tus órdenes (tren, flaps, luces&hellip;). Habla con voces grabadas y mueve él mismo los
+interruptores del avión.</p>
+<p>Los aviones compatibles son el <strong>Asobo Boeing 737 MAX 8</strong> que viene con MSFS 2024 y el <strong>Fenix A319, A320 y A321</strong> (ver <a href="#fenix">Volar el Fenix A320</a>). Llevas todo el
+procedimiento con <strong>dos botones</strong>, <span class="btn">PRIMARY</span> y <span class="btn sec">SECONDARY</span>,
+que puedes asignar a un atajo de teclado, a un botón de joystick o a otro dispositivo.</p>
+
+<div class="note">
+<p>Por defecto te sientas en el asiento izquierdo como comandante y el tripulante virtual es el primer oficial. En los ajustes puedes
+intercambiar los asientos. En este manual &ldquo;el primer oficial&rdquo; (FO) es el tripulante virtual y &ldquo;tú&rdquo; eres el piloto
+a los mandos.</p>
+<p>Los nombres de los botones y de los ajustes de la aplicación están en inglés, como en el programa, y aquí se escriben tal cual
+(<em>Voice language</em>, <em>Start flight</em>&hellip;). Con las voces en inglés, las frases de la tripulación que se citan en el manual son las
+inglesas; con las voces en español (ajuste <em>Voice language</em>), la tripulación dice las frases en español que se muestran en este manual. Los checklists
+se dicen siempre en inglés, también con las voces en español (ver <a href="#spanish">Volar en español</a>).</p>
+</div>
+
+<h2 id="how-it-works">Cómo funciona</h2>
+<p>Virtual Crew es una aplicación externa de Windows. Lee el estado del avión mediante SimConnect, decide en qué fase
+del vuelo estás y ofrece la siguiente acción en el botón <span class="btn">PRIMARY</span>. No es un
+complemento del avión y no hace falta cargarlo en el simulador. Sus voces las reproduce la propia aplicación,
+no el simulador.</p>
+<p>El programa se puede ver en cuatro sitios, todos con la misma información:</p>
+<ul>
+  <li>su propia <strong>ventana</strong> en el escritorio, con un <strong>icono en la bandeja del sistema</strong>;</li>
+  <li>un <strong>panel de la barra de herramientas</strong> dentro de MSFS (icono de auriculares);</li>
+  <li>una <strong>app del EFB</strong> dentro de la tableta de vuelo electrónica de MSFS;</li>
+  <li>una <strong>página web</strong>, <span class="mono">http://localhost:47820</span>, que se puede usar desde cualquier navegador del mismo PC.</li>
+</ul>
+
+<h2 id="concepts">Conceptos</h2>
+<table>
+<thead><tr><th class="w20">Término</th><th>Significado</th></tr></thead>
+<tbody>
+<tr><td>Fase</td><td>La etapa del vuelo en la que la tripulación cree que estás (Preflight, Before start, Taxi, Takeoff, Cruise&hellip;).
+Cambia sola según lo que hace el avión, y puedes forzarla a mano (ver <a href="#forcing">Forzar la fase</a>).</td></tr>
+<tr><td>Flow</td><td>Una secuencia de acciones en la cabina que el FO hace por sí mismo a su ritmo: interruptores que mueve, paneles que revisa. Los flows empiezan
+automáticamente en su fase, o cuando pulsas <span class="btn">PRIMARY</span> en los que tú solicitas (por ejemplo, la entrada en pista).</td></tr>
+<tr><td>Checklist</td><td>Una lista de pregunta y respuesta. El FO lee cada punto; tú respondes con <span class="btn">PRIMARY</span>
+en los puntos que son tuyos. El FO comprueba el estado del avión mientras respondes.</td></tr>
+<tr><td>Callout</td><td>Una frase corta que se dice en un momento determinado (&ldquo;Ochenta nudos&rdquo;, &ldquo;Ascenso positivo&rdquo;, &ldquo;Localizador vivo&rdquo;&hellip;).</td></tr>
+<tr><td>Orden</td><td>Una instrucción que das con <span class="btn">PRIMARY</span>, como &ldquo;Tren arriba&rdquo; o &ldquo;Flaps cinco&rdquo;. El FO la repite y la ejecuta.</td></tr>
+<tr><td>Briefing</td><td>Un formulario que rellenas (pista, velocidades, flaps&hellip;). Virtual Crew lo dice como un briefing normal de salida o de aproximación y usa los valores
+para configurar el avión.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 2 -->
+<section class="chapter" id="requirements">
+<h1>Requisitos</h1>
+
+<table>
+<thead><tr><th class="w30">Elemento</th><th>Requisito</th></tr></thead>
+<tbody>
+<tr><td>Sistema operativo</td><td>Windows 10 o Windows 11 de 64 bits.</td></tr>
+<tr><td>Simulador</td><td>Microsoft Flight Simulator 2024, de la Microsoft Store o de Steam.</td></tr>
+<tr><td>Avión</td><td>El Asobo Boeing 737 MAX 8 (incluido en MSFS 2024) o el Fenix A319/A320/A321 (V3). Los demás aviones se detectan y se notifican como
+&ldquo;Aircraft not supported&rdquo;; la tripulación permanece inactiva.</td></tr>
+<tr><td>Audio</td><td>Altavoces o auriculares en el dispositivo de reproducción predeterminado de Windows.</td></tr>
+<tr><td>Controles (opcional)</td><td>Un teclado, o un joystick o una palanca de gases con botones libres, para los botones PRIMARY y SECONDARY.</td></tr>
+<tr><td>Permisos</td><td>No hacen falta derechos de administrador. El instalador instala para el usuario actual.</td></tr>
+<tr><td>Software adicional</td><td>Ninguno. El runtime de Visual C++, las bibliotecas Qt, SimConnect y las voces vienen con la aplicación.</td></tr>
+<tr><td>Red</td><td>Ninguna. El panel web se sirve en el propio ordenador, puerto 47820. No hace falta conexión a Internet.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 3 -->
+<section class="chapter" id="installation">
+<h1>Instalación</h1>
+<p>Hay dos formas de instalar: el instalador (recomendado) o una copia manual de los archivos. Ambas dan el mismo resultado:
+la aplicación, el panel de la barra de herramientas y la app del EFB en la carpeta Community y, opcionalmente, el inicio automático junto
+con el simulador.</p>
+
+<h2 id="installer">Con el instalador (recomendado)</h2>
+<ol>
+<li>Cierra MSFS 2024 si está en marcha y ejecuta <span class="mono">VirtualCrewSetup-&lt;versión&gt;.exe</span>.</li>
+<li>El asistente detecta MSFS 2024 (Microsoft Store o Steam) a partir de su archivo <span class="mono">UserCfg.opt</span>. Si encuentra las dos,
+prefiere la de la Store, y puedes elegir la otra o buscar la carpeta.</li>
+<li>En la página de opciones comprueba dónde va la aplicación (por defecto <span class="mono">C:\Jacinsoft\VirtualCrew</span>), la carpeta
+Community y si quieres <strong>iniciar Virtual Crew con el simulador</strong> (añade una entrada a <span class="mono">exe.xml</span>) y crear un
+<strong>acceso directo en el menú Inicio</strong>.</li>
+<li>Pulsa Install. El asistente copia la aplicación y los dos paquetes de Community (<span class="mono">virtualcrew-toolbar</span> y
+<span class="mono">virtualcrew-efb</span>).</li>
+<li>En la última página, inicia Virtual Crew o termina.</li>
+</ol>
+<figure id="fig-installer-welcome" class="fig-w105"><img src="images/screens/installer-welcome.png" alt="Página de bienvenida del instalador"><figcaption>Figura #. La primera página del instalador.</figcaption></figure>
+<div class="fig-row">
+<figure id="fig-installer-progress"><img src="images/screens/installer-progress.png" alt="Página de progreso del instalador"><figcaption>Figura #. La instalación en curso.</figcaption></figure>
+<figure id="fig-installer-finish"><img src="images/screens/installer-finish.png" alt="Última página del instalador"><figcaption>Figura #. La última página: iniciar la aplicación y terminar.</figcaption></figure>
+</div>
+
+<div class="note">
+<p>Si ya tienes una instalación, el instalador la sustituye en el mismo sitio: no hace falta desinstalar antes y se conservan tus ajustes. Si <span class="mono">virtualcrew.exe</span> está en ejecución desde la carpeta de instalación, el asistente te pide que lo cierres (icono de la bandeja, Quit) y que lo reintentes.</p>
+<p>Si se usa la opción de <span class="mono">exe.xml</span>, el instalador solo añade su propia entrada. El resto del archivo, y cualquier otro complemento que contenga, queda como estaba;
+antes del primer cambio se escribe una copia de seguridad, <span class="mono">exe.xml.virtualcrew.bak</span>.</p>
+</div>
+<p><strong>Instalación silenciosa.</strong> Para automatizar, <span class="mono">VirtualCrewSetup-&lt;versión&gt;.exe /S</span> instala sin interfaz de usuario, con
+la instalación de MSFS detectada. Las opciones (<span class="mono">/dir=</span>, <span class="mono">/community=</span>, <span class="mono">/exexml=</span>,
+<span class="mono">/noexexml</span>, <span class="mono">/noshortcut</span>) se describen en <span class="mono">installer\README.md</span> del repositorio del código fuente.</p>
+
+<h2 id="manual-install">Instalación manual</h2>
+<p>Úsala si prefieres controlar cada paso. El zip de distribución contiene:</p>
+<table>
+<thead><tr><th class="w30">Elemento</th><th>Contenido</th></tr></thead>
+<tbody>
+<tr><td>VirtualCrew\</td><td>La aplicación: <span class="mono">virtualcrew.exe</span>, las bibliotecas Qt, <span class="mono">SimConnect.dll</span> y las voces, junto con
+la licencia (<span class="mono">LICENSE.txt</span>) y <span class="mono">THIRD-PARTY-NOTICES.txt</span>.</td></tr>
+<tr><td>Community\</td><td>Los dos paquetes ya compilados: <span class="mono">virtualcrew-toolbar</span> y <span class="mono">virtualcrew-efb</span>.</td></tr>
+<tr><td>exe.xml.example</td><td>Un ejemplo para iniciar la aplicación con el simulador.</td></tr>
+<tr><td>INSTALL.txt</td><td>Una versión breve de estas instrucciones.</td></tr>
+</tbody>
+</table>
+
+<h3>1. La aplicación</h3>
+<p>Copia la carpeta <span class="mono">VirtualCrew</span> donde quieras, por ejemplo <span class="mono">C:\VirtualCrew</span>. No uses Archivos de programa: no hace falta y
+solo complica los permisos. Ejecuta <span class="mono">virtualcrew.exe</span>. Si tu antivirus lo bloquea, añade la carpeta como excepción.</p>
+
+<h3 id="community">2. El panel de la barra de herramientas y la app del EFB (carpeta Community)</h3>
+<p>Copia las carpetas <span class="mono">virtualcrew-toolbar</span> y <span class="mono">virtualcrew-efb</span> de <span class="mono">Community\</span> a la
+carpeta Community de MSFS 2024 y reinicia el simulador.</p>
+<table>
+<thead><tr><th class="w25">Instalación</th><th>Carpeta Community</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Store</td><td><span class="mono">%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\Packages\Community</span></td></tr>
+<tr><td>Steam</td><td><span class="mono">%APPDATA%\Microsoft Flight Simulator 2024\Packages\Community</span></td></tr>
+</tbody>
+</table>
+<p class="small">Si cambiaste la ubicación del contenido del simulador al instalarlo, busca la línea <span class="mono">InstalledPackagesPath</span> de
+<span class="mono">UserCfg.opt</span>, en la misma carpeta <span class="mono">LocalCache</span> o <span class="mono">Microsoft Flight Simulator 2024</span>; la carpeta Community está
+dentro de esa ruta.</p>
+
+<h3 id="exe-xml">3. Iniciar con el simulador: exe.xml (opcional)</h3>
+<p>MSFS 2024 lanza los programas que figuran en <span class="mono">exe.xml</span>:</p>
+<table>
+<thead><tr><th class="w25">Instalación</th><th>exe.xml</th></tr></thead>
+<tbody>
+<tr><td>Microsoft Store</td><td><span class="mono">%LOCALAPPDATA%\Packages\Microsoft.Limitless_8wekyb3d8bbwe\LocalCache\exe.xml</span></td></tr>
+<tr><td>Steam</td><td><span class="mono">%APPDATA%\Microsoft Flight Simulator 2024\exe.xml</span></td></tr>
+</tbody>
+</table>
+<p>Si el archivo no existe, copia <span class="mono">exe.xml.example</span> como <span class="mono">exe.xml</span>. Si ya existe, añade solo el bloque
+<span class="mono">&lt;Launch.Addon&gt;</span> dentro de su <span class="mono">&lt;SimBase.Document&gt;</span> y pon en <span class="mono">&lt;Path&gt;</span> el lugar donde
+copiaste <span class="mono">virtualcrew.exe</span>:</p>
+<pre><code>&lt;Launch.Addon&gt;
+  &lt;Name&gt;Virtual Crew&lt;/Name&gt;
+  &lt;Disabled&gt;False&lt;/Disabled&gt;
+  &lt;Path&gt;C:\VirtualCrew\virtualcrew.exe&lt;/Path&gt;
+  &lt;CommandLine&gt;--minimized&lt;/CommandLine&gt;
+&lt;/Launch.Addon&gt;</code></pre>
+<p>Con <span class="mono">--minimized</span> la aplicación arranca oculta en la bandeja del sistema.</p>
+
+<h2 id="check-install">Comprobar la instalación</h2>
+<ol>
+<li>Inicia Virtual Crew (o inicia el simulador, si configuraste <span class="mono">exe.xml</span>). Su icono aparece en la bandeja del sistema.</li>
+<li>Empieza un vuelo en MSFS 2024 con el Asobo 737 MAX 8 o el Fenix A320. El estado en la parte superior de la ventana se pone verde:
+<em>Connected to the simulator</em> (conectado al simulador), seguido del título del avión.</li>
+<li>En vuelo, abre la barra de herramientas de MSFS y pulsa el icono de Virtual Crew: el panel muestra la misma página que la ventana.</li>
+</ol>
+</section>
+
+<!-- ============================================================ 4 -->
+<section class="chapter" id="first-start">
+<h1>Primer arranque y ajustes</h1>
+
+<h2 id="first-run">Primer arranque</h2>
+<p>Cuando ejecutas <span class="mono">virtualcrew.exe</span> a mano, se abre su ventana. Cuando lo lanza el simulador
+(<span class="mono">--minimized</span>) o cuando está activada la opción <em>Start minimized in the system tray</em> (el valor por defecto), arranca oculto y
+lo abres desde el icono de la bandeja. Cerrar la ventana no cierra el programa: solo la oculta. Para salir, usa
+<em>Quit</em> en el menú del icono de la bandeja.</p>
+<p>Por defecto Virtual Crew <strong>se cierra solo cuando el simulador termina</strong>, igual que los complementos iniciados por <span class="mono">exe.xml</span>.
+Si se pierde la conexión con el simulador, la aplicación sigue en marcha y vuelve a conectarse cuando el simulador regresa.</p>
+
+<h2 id="settings">La ventana de ajustes</h2>
+<p>Ábrela con el botón del engranaje, arriba a la derecha de la ventana principal. <em>OK</em> guarda y cierra, <em>Apply</em> guarda y
+deja la ventana abierta, <em>Cancel</em> descarta los cambios. Los ajustes se guardan en
+<span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span> y se conservan cuando actualizas o desinstalas el programa.</p>
+
+<div class="fig-row">
+<figure id="fig-settings-top"><img src="images/screens/settings-top.png" alt="Ventana de ajustes"><figcaption>Figura #. La ventana de ajustes al abrirse: la parte superior de la lista.</figcaption></figure>
+<figure id="fig-settings-bottom"><img src="images/screens/settings-bottom.png" alt="Ventana de ajustes desplazada hasta el final"><figcaption>Figura #. La misma ventana desplazada hasta el final: los tests de cabina, la versión y la licencia, y los botones OK, Cancel y Apply.</figcaption></figure>
+</div>
+
+<h3>Crew (tripulación)</h3>
+<table>
+<thead><tr><th class="w25">Ajuste</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Your seat</td><td><em>Captain (left seat)</em> o <em>First officer (right seat)</em> (comandante en el asiento izquierdo o primer oficial en el derecho). Tú eres siempre el piloto a los mandos; el tripulante virtual
+ocupa el otro asiento. Por defecto: comandante.</td></tr>
+<tr><td>Voice language</td><td>El idioma de las voces de la tripulación: <em>English</em> o <em>Espa&ntilde;ol</em> (español de España, ver
+<a href="#spanish">Volar en español</a>). La lista muestra los idiomas instalados en la carpeta <span class="mono">voices</span>. Se aplica al instante, sin
+reiniciar. Por defecto: English. Con las voces en inglés, la tripulación dice las frases en inglés (las de la edición inglesa de este manual); con las voces en español dice
+las frases en español que se citan aquí (los checklists, en inglés en ambos casos).</td></tr>
+<tr><td>Captain voice / First officer voice</td><td>La voz del tripulante de cada asiento: <em>male</em> (masculina) o <em>female</em> (femenina). Por defecto: comandante con voz masculina, primer oficial con voz femenina.
+Tus propias frases (las órdenes y respuestas que lanzas con PRIMARY) se dicen con la voz de tu asiento.</td></tr>
+<tr><td>Volume</td><td>De 0 a 100 %. Por defecto 100 %.</td></tr>
+</tbody>
+</table>
+
+<h3>Cabin crew (tripulación de cabina)</h3>
+<table>
+<thead><tr><th class="w25">Ajuste</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Cabin crew enabled</td><td>Activado por defecto. El tripulante de cabina llama a la cabina de vuelo y hace los anuncios a la cabina durante el vuelo (ver <em>Cabin crew</em> en el capítulo <em>Volar con Virtual Crew</em>). Desactivado: ningún evento de cabina y tampoco se dicen las respuestas de los pilotos que los acompañan.</td></tr>
+<tr><td>Flight attendant voice</td><td><em>Female</em> o <em>Male</em>. Por defecto: femenina.</td></tr>
+<tr><td>Cabin volume</td><td>De 0 a 100 %, relativo a <em>Volume</em>. Por defecto 60 %. Solo se aplica a los anuncios a la cabina, que oyes &ldquo;a través de la puerta de la cabina de vuelo&rdquo;; las llamadas por interfono a la cabina de vuelo usan el <em>Volume</em> normal.</td></tr>
+</tbody>
+</table>
+
+<h3>Dispatcher (despachador)</h3>
+<table>
+<thead><tr><th class="w25">Ajuste</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Dispatcher (load sheet)</td><td>Activado por defecto, independiente de <em>Cabin crew enabled</em>. El despachador trae la hoja de carga 15 minutos después de empezar la preparación (ver <em>Despachador y hoja de carga</em>). Desactivado: ni visita, ni ventana, ni botón.</td></tr>
+<tr><td>SimBrief username</td><td>Vacío por defecto (función desactivada). Con tu nombre de usuario de SimBrief, el despachador completa la hoja de carga con tu último plan de vuelo de SimBrief (ver <em>Despachador y hoja de carga</em>). Solo se envía este nombre a simbrief.com; mientras el campo esté vacío no se envía nada.</td></tr>
+</tbody>
+</table>
+
+<h3>Application (aplicación)</h3>
+<table>
+<thead><tr><th class="w35">Ajuste</th><th>Descripción</th></tr></thead>
+<tbody>
+<tr><td>Start minimized in the system tray</td><td>Activado por defecto. La ventana no se muestra al iniciar el programa.</td></tr>
+<tr><td>Close when the simulator exits</td><td>Activado por defecto. El programa se cierra solo cuando se cierra MSFS 2024.</td></tr>
+</tbody>
+</table>
+
+<figure id="fig-settings-crew" class="fig-w100"><img src="images/screens/settings-crew.png" alt="Grupos Crew y Application de los ajustes"><figcaption>Figura #. Los grupos Crew y Application.</figcaption></figure>
+<h3 id="buttons">Buttons (botones)</h3>
+<p>El <em>Primary button</em> y el <em>Secondary button</em> tienen cada uno un tipo y un valor:</p>
+<table>
+<thead><tr><th class="w25">Tipo</th><th>Cómo configurarlo</th></tr></thead>
+<tbody>
+<tr><td>Keyboard shortcut</td><td>Haz clic en el campo y pulsa la combinación (por ejemplo <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F1</kbd>). <kbd>Esc</kbd> cancela.
+Es un atajo global: funciona mientras el simulador tiene el foco.</td></tr>
+<tr><td>Game controller</td><td>Haz clic en el campo y pulsa el botón de tu joystick, palanca de gases, yoke o botonera. <kbd>Esc</kbd> cancela. Se pueden usar los botones del 1 al 32 de cada
+mando. El botón se guarda con la identidad del dispositivo (sus identificadores de fabricante y de producto, VID/PID) y el número de botón.</td></tr>
+<tr><td>Simulator event</td><td>El nombre de un evento de SimConnect. Por defecto es <span class="mono">VirtualCrew.PRIMARY</span> y <span class="mono">VirtualCrew.SECONDARY</span>, que se pueden
+asignar a un botón en los controles de MSFS o enviar desde otras herramientas.</td></tr>
+<tr><td>Local variable</td><td>El nombre de una variable <span class="mono">L:</span> que otra herramienta (por ejemplo un Stream Deck) pone a 1; Virtual Crew la restablece a 0.</td></tr>
+<tr><td>None</td><td>El botón no está asignado. Aun así puedes pulsarlo en la ventana, el panel o el EFB.</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<p>Los tipos atajo de teclado y mando de juego son los más sencillos: se capturan en la ventana de ajustes y funcionan al instante, sin
+asignación en el simulador.</p>
+</div>
+
+<figure id="fig-settings-buttons" class="fig-w100"><img src="images/screens/settings-buttons.png" alt="Grupo Buttons de los ajustes"><figcaption>Figura #. El grupo Buttons: aquí los dos botones usan los eventos del simulador por defecto.</figcaption></figure>
+<h3 id="ssr">Opciones del avión: política de SSR</h3>
+<p>La ventana de ajustes muestra un grupo por cada avión compatible. Para el 737 MAX 8 y el Fenix hay una opción, la <strong>SSR policy</strong>, que indica cuándo gestiona
+el FO el transpondedor, según la red online en la que vueles:</p>
+<table>
+<thead><tr><th class="w20">Política</th><th>Comportamiento</th></tr></thead>
+<tbody>
+<tr><td>VATSIM (por defecto)</td><td>Transpondedor a TA/RA en el flow Before start; a STBY (selector de modo TCAS en ALT OFF) en el flow Shutdown, en el estacionamiento.</td></tr>
+<tr><td>IVAO</td><td>Transpondedor a TA/RA en el flow de entrada en pista (Before takeoff); a STBY (selector de modo TCAS en ALT OFF) en el flow After landing.</td></tr>
+</tbody>
+</table>
+
+<figure id="fig-settings-aircraft" class="fig-w100"><img src="images/screens/settings-aircraft.png" alt="Opciones del avión y tests de cabina"><figcaption>Figura #. Las opciones del avión (SSR policy) y el comienzo de la lista de tests de cabina.</figcaption></figure>
+<h3 id="cockpit-tests">Cockpit tests (tests de cabina)</h3>
+<p>Al final de la ventana hay una lista de acciones de prueba, cada una con un botón <em>Run</em> (luces de aterrizaje encendidas, flaps 5, arranque del APU, etc.). Sirven
+para comprobar que el FO puede mover de verdad un interruptor de tu avión, por ejemplo cuando un mando no responde durante un vuelo.
+Necesitan que el 737 MAX 8 o el Fenix esté cargado.</p>
+
+<p class="small">En la parte inferior de la ventana se muestran la versión, la licencia y un enlace a los avisos de terceros.</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section class="chapter" id="interfaces">
+<h1>Las interfaces</h1>
+<p>Todas las interfaces muestran el mismo estado y envían los mismos comandos. Puedes combinarlas: por ejemplo, rellena un briefing en el
+panel de la barra de herramientas y pulsa <span class="btn">PRIMARY</span> con un botón del joystick.</p>
+
+<h2 id="main-window">La ventana principal</h2>
+<div class="fig-row">
+<figure id="fig-main-preflight"><img src="images/screens/main-preflight.png" alt="Ventana principal durante la preparación de la cabina"><figcaption>Figura #. La ventana principal durante la preparación de la cabina: cuenta atrás, flow en curso.</figcaption></figure>
+<figure id="fig-main-checklist"><img src="images/screens/main-checklist.png" alt="Ventana principal con un checklist"><figcaption>Figura #. La ventana principal mientras un checklist espera tu respuesta: el botón primary indica qué hacer.</figcaption></figure>
+</div>
+
+<table>
+<thead><tr><th class="w25">Zona</th><th>Qué muestra</th></tr></thead>
+<tbody>
+<tr><td>Header</td><td>Un punto de color y el estado de la conexión (<em>Connected to the simulator</em>, <em>Connecting&hellip;</em>, <em>Simulator not connected</em>), el título del
+avión y si es compatible (<em>Aircraft not supported</em>, <em>No aircraft loaded</em>). El botón del engranaje abre los ajustes.</td></tr>
+<tr><td>PHASE</td><td>La fase actual del vuelo, con los botones <span class="btn sec">&#9664;</span> y <span class="btn sec">&#9654;</span> para pasar a mano a la fase anterior o a la siguiente.</td></tr>
+<tr><td>PREFLIGHT</td><td>Solo durante la preparación de la cabina: el tiempo restante (mm:ss), una barra de progreso y el botón <span class="btn sec">Accelerate &times;30</span>
+(después <em>Normal speed</em>).</td></tr>
+<tr><td>Primary button</td><td>Botón azul grande. Su texto dice siempre qué hará al pulsarlo ahora: <em>BEFORE START checklist</em>, <em>Line-up</em>, <em>Takeoff</em>, <em>Gear up</em>&hellip;
+En blanco cuando no hay nada que hacer.</td></tr>
+<tr><td>Secondary</td><td>Cancelar u omitir, ver <a href="#buttons-use">Los dos botones</a>.</td></tr>
+<tr><td>CHECKLIST</td><td>El checklist que se está leyendo, el punto que espera tu respuesta, una nota cuando hay discrepancia, los checklists ya hechos y el flow o la comprobación en curso.</td></tr>
+<tr><td>Flight buttons</td><td><span class="btn sec">Start flight</span>, <span class="btn danger">Reset flight</span> (pide confirmación; la tripulación vuelve a inactiva y olvida checklists, flows y briefings),
+<span class="btn sec">Takeoff briefing</span> y <span class="btn sec">Approach briefing</span> (muestran un &#10003; cuando están hechos).</td></tr>
+<tr><td>CREW LOG</td><td>Lo que ocurre, con el tiempo desde que empezó el vuelo. El texto azul en negrita entre comillas es habla; el texto gris son eventos (flow iniciado, checklist completado&hellip;); la cursiva ámbar son
+mensajes para ti (por ejemplo <em>Simulation paused</em>).</td></tr>
+</tbody>
+</table>
+
+<h2 id="tray">El icono de la bandeja</h2>
+<p>El icono del área de notificación de Windows tiene un texto emergente con la fase actual (<em>Virtual Crew - Taxi</em>). Su menú tiene <em>Show</em> / <em>Hide</em>
+(para mostrar la ventana o esconderla) y <em>Quit</em>. Windows puede poner el icono en el área de desbordamiento (la flecha junto al reloj).</p>
+
+<h2 id="web-panel">El panel web</h2>
+<p>La aplicación sirve una versión compacta de la interfaz en <span class="mono">http://localhost:47820</span>. Es la página que se muestra en el panel de la barra de herramientas y en el EFB, y también puedes abrirla
+en un navegador ({{fig:fig-web}}). Contiene el estado de la conexión y el avión, la fase (con los botones anterior/siguiente mientras hay un vuelo en curso), la cuenta atrás de la preparación, los botones
+<span class="btn">PRIMARY</span> y <span class="btn sec">SECONDARY</span>, el punto actual del checklist, el crew log y los botones <span class="btn sec">Start flight</span> y <span class="btn danger">Reset</span>.</p>
+<p>Aparece un botón <strong>Briefing</strong> en la fase adecuada (briefing de despegue durante la preparación, briefing de aproximación desde el crucero). Sustituye la página por el formulario
+del briefing, ver <a href="#briefings">Briefings</a>. Los botones de arriba a la derecha son un icono de ventana (mostrar la ventana de Virtual Crew en el escritorio) y, en el panel de la barra de herramientas, un botón de minimizar.</p>
+
+<div class="fig-row">
+<figure id="fig-web"><img src="images/screens/web-preflight.png" alt="Panel web durante la preparación"><figcaption>Figura #. El panel web durante la preparación; el botón verde abre el briefing de despegue.</figcaption></figure>
+<figure id="fig-web-checklist"><img src="images/screens/web-checklist.png" alt="Panel web con un checklist"><figcaption>Figura #. El panel web mientras un checklist espera tu respuesta.</figcaption></figure>
+</div>
+
+<h2 id="toolbar">El panel de la barra de herramientas (MSFS)</h2>
+<p>Con el paquete <span class="mono">virtualcrew-toolbar</span> en la carpeta Community, la barra de herramientas de MSFS 2024 tiene un icono de auriculares. Púlsalo en vuelo para abrir el panel, que es el
+panel web dentro del simulador. El botón de minimizar de la página (<strong>&minus;</strong>) cierra el panel; vuelve a abrirlo desde la barra de herramientas. Si la aplicación no está en marcha, el panel
+dice <em>Virtual Crew is not running</em> y lo reintenta cada 3 segundos, así que puedes iniciar la aplicación más tarde.</p>
+
+<figure id="fig-toolbar" class="fig-h95"><img src="images/screens/web-toolbar.png" alt="Panel web con el tamaño del panel de la barra de herramientas"><figcaption>Figura #. El panel web con el tamaño del panel de la barra de herramientas (dentro del simulador, la ventana de panel de MSFS lo enmarca). El botón de arriba a la derecha lo minimiza.</figcaption></figure>
+<h2 id="efb">La app del EFB</h2>
+<p>Con <span class="mono">virtualcrew-efb</span> en la carpeta Community, <em>Virtual Crew</em> es una aplicación de la tableta de vuelo electrónica, disponible en todos los aviones. Muestra
+la misma página web. Como en el panel, dice <em>Virtual Crew is not running</em> mientras la aplicación no responde.</p>
+
+<p>Mientras hay una hoja de carga disponible, la página tiene un botón <strong>Load sheet</strong> (resaltado hasta que firmas) que abre la ventana de la hoja de carga; ver <em>Despachador y hoja de carga</em>.</p>
+
+<figure id="fig-efb" class="fig-w110"><img src="images/screens/web-efb.png" alt="Panel web con el tamaño del EFB"><figcaption>Figura #. El panel web con el tamaño del EFB: en una ventana ancha los botones van a la izquierda. No hay botón de minimizar.</figcaption></figure>
+<h2 id="keyboard-capture">Escribir en los formularios de briefing</h2>
+<p>Cuando un campo del briefing tiene el foco, Virtual Crew pide al simulador que deje de enviar las teclas a sus propias asignaciones (el mismo método que usan otros paneles para los cuadros de texto), de modo que al escribir
+un número no se muevan los mandos del avión. El comportamiento normal vuelve al salir del campo, cerrar el formulario o pulsar Cancel. Consulta <a href="#troubleshooting">Solución de problemas</a> si algunas teclas siguen
+llegando al simulador.</p>
+</section>
+
+<!-- ============================================================ voice -->
+<section class="chapter" id="voice-recognition">
+<h1>Reconocimiento de voz (preview)</h1>
+<p>La versión 0.5.0 añade una primera forma, experimental, de dar tus órdenes, respuestas de checklist y briefings con la voz, en inglés y, desde la 0.6.0,
+en español (ver <a href="#voice-spanish">Reconocimiento de voz en español</a>). Funciona sin conexión: el
+motor de voz <a href="https://alphacephei.com/vosk">Vosk</a> se ejecuta en tu ordenador y no sale ningún audio de él. Es una preview:
+úsala para evaluarla, todavía no como única forma de volar.</p>
+<p>Las frases de ejemplo de las secciones siguientes (hasta <em>Reconocimiento de voz en español</em>) son las que se dicen con las voces en inglés.</p>
+
+<h2 id="voice-modes">Modos de funcionamiento</h2>
+<p>El ajuste <em>Operation mode</em> (grupo Buttons de la ventana de ajustes) tiene dos valores.</p>
+<ul>
+<li><strong>Button</strong> (por defecto): la aplicación funciona como siempre.</li>
+<li><strong>Voice recognition</strong>: lo que haría ahora el botón <span class="btn">PRIMARY</span>, lo dices tú.
+La frase grabada del comandante no se reproduce (ya la has dicho tú), el resto de la tripulación responde como de costumbre. El botón
+<span class="btn">SECONDARY</span> no cambia.</li>
+</ul>
+<p>La aplicación solo escucha lo que puedes decir en ese momento: la frase de la acción primaria (por ejemplo
+<em>line up</em>, <em>flaps five</em> o la respuesta al punto del checklist que se está leyendo) más <em>say again</em> y <em>stand by</em>.
+Todo lo demás que oye se ignora, y cada reconocimiento (texto, confianza, aceptado o rechazado) se escribe en el archivo de registro.</p>
+
+<p>El micrófono se ignora mientras habla un tripulante (y un momento después), de modo que la tripulación nunca se oye a sí misma. Los anuncios por megafonía
+de la cabina no te bloquean: puedes hablar por encima. Una orden dada demasiado pronto, mientras todavía se lee un punto del checklist, se
+ignora; lo mismo ocurre con el botón <span class="btn">PRIMARY</span> en el modo de botones.</p>
+
+<h2 id="voice-checklists">Checklists por voz</h2>
+<p>Cuando el FO lee un punto del checklist, responde con su respuesta tal como aparece en el botón primary. También puedes responder siempre
+<em>checked</em>. Se aceptan además formas naturales de decir la respuesta, por ejemplo:</p>
+<ul>
+<li><em>flaps thirty</em> y también <em>flaps three zero</em>;</li>
+<li><em>down, three green</em>, <em>gear down</em> o <em>three green</em> para el tren de aterrizaje;</li>
+<li>formas cortas de algunas respuestas, como <em>closed</em>, <em>cut off</em> o <em>idle</em>.</li>
+</ul>
+<p>El botón primary muestra solo la respuesta principal y <em>checked</em>; las demás formas se aceptan sin aparecer en la lista.</p>
+
+<h2 id="voice-briefings">Briefings hablados</h2>
+<p>En el modo de voz puedes dar los briefings de salida y de aproximación con tus propias palabras en lugar de rellenar el formulario.</p>
+<ol>
+<li>Pregunta <em>Are you ready for the departure briefing?</em> (o <em>&hellip;approach briefing?</em>). Funciona cuando ese briefing
+está disponible y aún no se ha hecho, y no hay ningún checklist en curso. El FO responde <em>Go ahead</em> y abre la página LEGS.</li>
+<li>Da el briefing. El reconocedor pasa a dictado libre y la tripulación se queda solo con los datos que necesita (tabla siguiente). Todo
+lo demás (amenazas, el procedimiento de fallo de motor, la ruta de rodaje&hellip;) se ignora.</li>
+<li>Di <em>Any questions?</em> (<em>that's all</em> y <em>end of briefing</em> también valen). El FO responde <em>No questions</em>,
+y el registro muestra qué se entendió y qué valores no se dijeron (esos conservan el valor por defecto del formulario, por ejemplo las velocidades V del FMC).</li>
+<li>Di <em>Departure briefing complete</em> (o <em>Approach briefing complete</em>). El briefing queda registrado, como si hubieras
+rellenado el formulario; tu voz grabada no se reproduce.</li>
+</ol>
+<p>Para abandonar: el botón <span class="btn sec">SECONDARY</span>, <em>cancel briefing</em>, o tres minutos sin hablar.</p>
+<table>
+<thead><tr><th class="w25">Briefing</th><th class="w35">Datos</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td>Salida (Departure)</td><td>Pista, flaps, V1, VR (<em>rotate</em>), V2, altitud inicial, QNH, altitud de crucero, packs, secuencia de arranque, antihielo, elevación del destino</td>
+<td><em>Runway two five right, flaps five, V1 one four two, rotate one four five, V2 one five one, climb to five thousand feet, cruise flight level three five zero</em></td></tr>
+<tr><td>Aproximación (Approach)</td><td>Tipo de aproximación (ILS, RNAV&hellip;), pista, mínimos, flaps 30 o 40, autobrake, VREF, altitud de motor y al aire, último vuelo del día</td>
+<td><em>ILS runway three two left, minimums two hundred, flaps thirty, autobrake two, VREF one four one, go around altitude three thousand</em></td></tr>
+</tbody>
+</table>
+<ul>
+<li>Los números se pueden decir dígito a dígito (<em>one four five</em>, <em>niner</em>, <em>oh</em>) o enteros (<em>one forty five</em>,
+<em>a hundred and forty five</em>).</li>
+<li>Las altitudes, en pies (<em>five thousand</em>, <em>five thousand five hundred</em>) o como niveles de vuelo (<em>flight level seven zero</em>,
+<em>flight level three fifty</em>).</li>
+<li>Si un valor se dice dos veces, cuenta el último.</li>
+</ul>
+<div class="warn">
+<p>El modelo inglés incluido es pequeño. Reconoce bien las órdenes cortas, pero en dictado libre puede perder o entender mal palabras clave
+(<em>runway</em>, <em>flaps</em>, <em>V1</em>). Revisa la línea <em>Briefing understood</em> del registro; si faltan valores,
+usa el formulario del briefing del EFB o de la ventana principal.</p>
+</div>
+
+<h2 id="voice-spanish">Reconocimiento de voz en español</h2>
+<p>Con las voces en español escuchan a la vez dos modelos de voz: uno español para órdenes, callouts, briefings y conversación,
+y uno inglés para lo que se dice en inglés (respuestas de checklist, <em>checked</em>, <em>Flight control check</em>). Di cada frase en
+su idioma, tal como aparece en el botón primary; una respuesta en inglés dicha con acento español se entiende.</p>
+<ul>
+<li>Las palabras globales son <em>repite</em> (o <em>repite, por favor</em>) y <em>espera</em> (o <em>un momento</em>).</li>
+<li>Las respuestas con valores llevan números en español: <em>uno dos mil cuatrocientos kilos, pumps on</em>, <em>flaps treinta, green light</em>.</li>
+<li>Briefings hablados: empieza con <em>¿Listo para el briefing de salida?</em> (o <em>&hellip;de aproximación?</em>), da el briefing en
+español, ciérralo con <em>¿Alguna pregunta?</em> (<em>eso es todo</em> y <em>fin del briefing</em> también valen) y, tras la respuesta del FO,
+<em>Briefing de salida completado</em> (o <em>de aproximación</em>). Para abandonar: <em>cancela el briefing</em>.</li>
+<li>En el briefing, las velocidades V se pueden decir en español (<em>uve uno ciento cuarenta y dos</em>) o a la inglesa (<em>vi uan uno cuatro dos</em>);
+los números, enteros o dígito a dígito; las altitudes, en pies (<em>cinco mil pies</em>) o en niveles de vuelo (<em>nivel de vuelo trescientos cincuenta</em>).
+Los lados de la pista son <em>izquierda</em>, <em>derecha</em> y <em>centro</em>; los mínimos son <em>mínimos</em>; la altitud de motor y al aire es
+<em>motor y al aire</em>.</li>
+</ul>
+<div class="warn">
+<p>Como el inglés, el modelo español es pequeño: las frases cortas funcionan bien, el dictado libre menos. Después de <em>¿Alguna pregunta?</em>
+revisa la línea <em>Briefing understood</em> del registro.</p>
+</div>
+
+<h2 id="voice-mute">Silencio duro y silencio suave</h2>
+<p>En el modo de voz el botón <span class="btn">PRIMARY</span> (pantalla, panel web, EFB, barra de herramientas o el botón de tu joystick) ya no
+lanza la acción: enciende y apaga el micrófono. Es el <strong>silencio duro</strong> (hard mute). Empieza silenciado, de modo que
+la aplicación no escucha hasta que lo pulses, y el micrófono permanece cerrado mientras está silenciado.</p>
+<p>El <strong>silencio suave</strong> (soft mute) es temporal: mientras mantienes el <em>Soft mute button/key</em> la aplicación no escucha.
+Asígnalo a la tecla o al botón de push-to-talk que uses con IVAO, VATSIM o cualquier programa de voz, para que lo que digas al ATC no se tome nunca
+como un comando. El botón solo se observa: sigue llegando al otro programa. Una tecla del teclado puede ser un modificador por sí sola
+(Ctrl, Shift, Alt), y los botones de joystick también valen.</p>
+
+<h2 id="voice-icon">El icono del micrófono</h2>
+<p>Solo en el modo de voz, la ventana principal, el panel web, el EFB y el panel de la barra de herramientas muestran un micrófono: verde cuando la
+aplicación escucha, naranja y tachado cuando está silenciado (duro o suave).</p>
+
+<h2 id="voice-settings">Ajustes</h2>
+<ul>
+<li><em>Operation mode</em>: Button o Voice recognition.</li>
+<li><em>Soft mute button/key</em>: ninguno, una tecla del teclado o un botón de joystick.</li>
+<li><em>Audio input device</em>: el micrófono; la primera entrada es el dispositivo predeterminado de Windows.</li>
+</ul>
+
+<h2 id="voice-install">Obtener el motor de voz</h2>
+<p>El motor y sus modelos no forman parte del repositorio del código fuente. El instalador los incluye. En una copia de desarrollo, ejecuta una vez
+<code>powershell -ExecutionPolicy Bypass -File scripts\fetch_vosk.ps1</code>: descarga la versión oficial de Vosk
+y los modelos <em>vosk-model-small-en-us-0.15</em> y <em>vosk-model-small-es-0.42</em> (todos con licencia Apache 2.0), verifica su SHA-256 y los instala en
+<code>third_party\vosk</code>, <code>models\vosk\en</code> y <code>models\vosk\es</code>. Sin ellos la aplicación funciona con normalidad y el modo de voz dice
+<em>speech recognition not available</em>.</p>
+<p>Para probarlo sin el simulador, ejecuta <code>virtualcrew-testbench.exe --listen</code> (micrófono en directo, añade <code>--device "nombre"</code> para elegir uno,
+<code>--list-devices</code> para verlos) o <code>--listen-file archivo.wav</code>.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section class="chapter" id="flying">
+<h1>Volar con Virtual Crew</h1>
+
+<h2 id="buttons-use">Los dos botones</h2>
+<p><span class="btn">PRIMARY</span> significa &ldquo;adelante&rdquo;: pedir lo siguiente, responder, dar la orden. <span class="btn sec">SECONDARY</span> significa &ldquo;no&rdquo;:
+cancelar u omitir. Lo que hace cada uno depende del momento:</p>
+<table>
+<thead><tr><th class="w30">Situación</th><th class="w35">PRIMARY</th><th>SECONDARY</th></tr></thead>
+<tbody>
+<tr><td>Nada en curso</td><td>Inicia la acción que muestra el botón: un checklist, el arranque de motor, la comprobación de mandos de vuelo, las luces de rodaje (<em>Clear on the left</em>), la entrada en pista, el flow de luces de rodaje apagadas o la siguiente orden.</td><td>Nada.</td></tr>
+<tr><td>Un checklist espera tu respuesta</td><td>Das la respuesta del punto (se dice con tu voz). El FO comprueba el avión y lee el siguiente punto.</td><td>Detiene el checklist.</td></tr>
+<tr><td>Un punto del checklist en discrepancia</td><td>Respondes de nuevo al punto.</td><td>Omite el punto (úsalo cuando el punto no se puede verificar, por ejemplo un interruptor que el simulador no lee).</td></tr>
+<tr><td>Flight control check</td><td>&mdash;</td><td>Termina la comprobación.</td></tr>
+<tr><td>Hay una orden pendiente (tren, flaps&hellip;)</td><td>Da la orden; el FO la repite y la ejecuta.</td><td>Omite la orden pendiente.</td></tr>
+<tr><td>Carrera de despegue por debajo de V1</td><td>&mdash;</td><td>Rechaza el despegue: dices &ldquo;¡Abortar!&rdquo;.</td></tr>
+</tbody>
+</table>
+<div class="tip">
+<p>El texto del botón primary es la mejor guía. Si está en blanco, la tripulación está ocupada (hay un flow en marcha) o no tiene nada que ofrecer en la situación actual: simplemente vuela.</p>
+</div>
+
+<h2 id="overview">El vuelo de un vistazo</h2>
+<table>
+<thead><tr><th class="w25">Fase</th><th class="w35">Empieza cuando&hellip;</th><th>Uso típico de PRIMARY</th></tr></thead>
+<tbody>
+<tr><td>Preflight</td><td>Pulsas <em>Start flight</em>.</td><td>Nada; el FO hace la preparación. Haz el briefing de despegue.</td></tr>
+<tr><td>Before start</td><td>La preparación de 30 minutos está completa.</td><td>Checklist BEFORE START y después Start engine 2 (o 1).</td></tr>
+<tr><td>Engine start</td><td>Un arrancador de motor está en marcha.</td><td>Start engine 1 (o 2) cuando el primer motor ya funciona.</td></tr>
+<tr><td>After start</td><td>Los dos motores están en marcha.</td><td>Flight control check, checklist BEFORE TAXI, Clear on the left.</td></tr>
+<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno soltado, motores en marcha).</td><td>Checklist BEFORE TAKEOFF y después Line-up.</td></tr>
+<tr><td>Before takeoff</td><td>Has pedido la entrada en pista.</td><td>Takeoff.</td></tr>
+<tr><td>Takeoff</td><td>Empuje de despegue y más de 40 kt.</td><td>Gear up, Flaps 5 / 1 / up.</td></tr>
+<tr><td>After takeoff</td><td>En el aire.</td><td>Checklist AFTER TAKEOFF.</td></tr>
+<tr><td>Climb</td><td>Flow y checklist de After takeoff hechos.</td><td>&mdash;</td></tr>
+<tr><td>Cruise</td><td>Nivelado en la altitud de crucero.</td><td>Briefing de aproximación.</td></tr>
+<tr><td>Descent preparation</td><td>El briefing de aproximación está hecho.</td><td>Checklist DESCENT.</td></tr>
+<tr><td>Descent</td><td>Descendiendo a más de 1000 ft/min.</td><td>Checklist APPROACH (por debajo de 10000 ft).</td></tr>
+<tr><td>Approach</td><td>Por debajo de 10000 ft, en descenso.</td><td>Órdenes de flaps y tren, checklist LANDING.</td></tr>
+<tr><td>Landing</td><td>Por debajo de 50 ft de altura radioaltimétrica o en tierra.</td><td>&mdash;</td></tr>
+<tr><td>Go-around</td><td>Ascendiendo con empuje de motor y al aire en la aproximación.</td><td>Órdenes de motor y al aire.</td></tr>
+<tr><td>After landing</td><td>En tierra, despacio, aerofreno recogido.</td><td>Taxi lights off.</td></tr>
+<tr><td>Parking</td><td>Freno de estacionamiento puesto y parado.</td><td>Checklist SHUTDOWN.</td></tr>
+<tr><td>Securing</td><td>Solo el último vuelo del día, después del checklist SHUTDOWN.</td><td>Checklist SECURE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="walkthrough">Fase por fase</h2>
+
+<div class="phase" id="ph-preflight">
+<h3>Preparación de la cabina <small>Fase: Preflight</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li>Carga el vuelo en frío y oscuro o en la puerta con el Asobo 737 MAX 8 o el Fenix A320; Virtual Crew detecta el avión.</li>
+<li>Pulsa <span class="btn sec">Start flight</span>. El FO dice <em>&ldquo;Pues vamos al lío.&rdquo;</em></li>
+<li>Haz el <strong>briefing de despegue</strong> (ver <a href="#briefings">Briefings</a>) en cualquier momento antes del arranque de motores.</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd>Trabaja durante una <strong>cuenta atrás de 30 minutos</strong> (tiempo de simulación: se detiene mientras la simulación está en pausa). Los flows empiezan solos en estos momentos:
+<ul>
+<li><strong>0:00</strong> preflight preliminar: IRS a NAV, batería conectada, energía externa conectada, comprobación de la energía eléctrica, luces de posición fijas, luces de salida de emergencia armadas, puerta de la cabina de vuelo, oxígeno y equipo de emergencia.</li>
+<li><strong>4:00</strong> anuncia la inspección exterior (<em>&ldquo;Salgo a hacer la inspección exterior.&rdquo;</em>) y sale; <strong>12:00</strong> vuelve (<em>&ldquo;Ya estoy por aquí. Inspección completa y sin novedades.&rdquo;</em>).</li>
+<li><strong>13:00</strong> panel superior (overhead), <strong>19:00</strong> panel frontal (incluida la prueba de luces), <strong>24:00</strong> pedestal (transpondedor en STBY, TCAS, radios, comprobación del FMC).</li>
+</ul>
+</dd>
+<dt>Consejos</dt>
+<dd>Pulsa <span class="btn sec">Accelerate &times;30</span> para que el reloj corra más deprisa entre flows. La aceleración vuelve sola a la velocidad normal mientras el FO está haciendo algo, de modo que nunca
+va con prisas. Cuando la cuenta atrás llega a cero y el último flow ha terminado, la fase pasa a Before start.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-before-start">
+<h3>Before start <small>Fase: Before start</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li>Pulsa <span class="btn">PRIMARY</span> (<em>BEFORE START checklist</em>) y responde a los puntos que son tuyos: cantidad de combustible, freno de estacionamiento puesto, interruptores de control de combustible en CUTOFF&hellip;</li>
+<li>Conecta la baliza (beacon) cuando estés listo para el pushback.</li>
+<li>Cuando el FO haya terminado el flow Before start, <span class="btn">PRIMARY</span> da la orden de arranque de motor (ver más abajo).</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd>Lee el checklist. Una vez hecho el checklist y con la baliza conectada, ejecuta el <strong>flow Before start</strong>: puertas cerradas, bombas hidráulicas eléctricas conectadas, presurización,
+altitud del MCP, heading bug y altímetros (del briefing de despegue) y, con la política VATSIM, el transpondedor a TA/RA.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-start">
+<h3>Pushback y arranque de motores <small>Fases: Engine start, After start</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li>Gestiona el pushback con el simulador o con la herramienta que prefieras. Virtual Crew no tiene una fase propia de pushback: la fase sigue a los motores.</li>
+<li>El <strong>arranque de motores lo dirige el FO</strong>. Cuando el checklist BEFORE START está hecho y el flow Before start se ha ejecutado, pulsa <span class="btn">PRIMARY</span> (<em>Start engine 2</em>, o <em>Start engine 1</em> si en el briefing indicaste <em>1 then 2</em>).
+Dices <em>&ldquo;Arrancamos el motor dos.&rdquo;</em>; el FO responde <em>&ldquo;Comprobado.&rdquo;</em>, pone los <strong>packs en OFF</strong> (solo en el primer motor) y el interruptor de arranque de ese motor en GND.</li>
+<li>Tú mueves la <strong>palanca de arranque del motor</strong> a IDLE, como siempre.</li>
+<li>Cuando el primer motor está en marcha y su arrancador se ha cortado, <span class="btn">PRIMARY</span> ofrece el otro motor (<em>Start engine 1</em>): el mismo diálogo, sin los packs.
+Hasta entonces el botón permanece vacío.</li>
+<li>Si arrancas tú un motor (interruptor de arranque a GND a mano, o el motor ya en marcha), su orden se da por hecha y el FO ofrece el otro motor cuando este esté en marcha.</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd><ul>
+<li>Vigila los arranques. Si un arrancador se corta con normalidad, canta <em>&ldquo;Starter cutout.&rdquo;</em> (en inglés).</li>
+<li>Cuando los dos motores están en marcha, inicia el <strong>flow Before taxi</strong>: generadores, calefacción de sondas, interruptores de arranque de motor en CONT, antihielo según el briefing, packs y válvula de aislamiento, APU apagado, flaps de despegue (del briefing),
+autobrake RTO, comprobación de recall.</li>
+<li>Pulsa <span class="btn">PRIMARY</span> (<em>Flight control check</em>): dice <em>&ldquo;Flight control check&rdquo;</em> y tú mueves los mandos todo alante, todo atrás, todo a la izquierda, todo a la derecha (yoke) y
+a izquierda y derecha (timón de dirección). Él canta cada deflexión (<em>&ldquo;Todo alante&rdquo;</em>, <em>&ldquo;Todo atrás&rdquo;</em>, <em>&ldquo;Todo a la izquierda&rdquo;</em>, <em>&ldquo;Todo a la derecha&rdquo;</em>) y <em>&ldquo;Neutral&rdquo;</em> cuando los centras. <span class="btn sec">SECONDARY</span> termina la comprobación antes de tiempo.</li>
+<li>Después <span class="btn">PRIMARY</span> (<em>BEFORE TAXI checklist</em>).</li>
+<li>Una vez hecho el checklist, <span class="btn">PRIMARY</span> (<em>Clear on the left</em>) mientras el avión no ha empezado a moverse: dices <em>&ldquo;Libre por la izquierda.&rdquo;</em>, el FO responde
+<em>&ldquo;Libre por la derecha.&rdquo;</em> y conecta las luces de salida de pista y la luz de rodaje. El botón se ofrece una sola vez, solo mientras el avión está parado (por debajo de 3 kt), hasta que el checklist BEFORE TAKEOFF está hecho,
+y no se ofrece si esas luces ya están encendidas. Nunca retiene el checklist BEFORE TAKEOFF después de que lo hayas usado, ni la entrada en pista.</li>
+</ul></dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-taxi">
+<h3>Rodaje y entrada en pista <small>Fases: Taxi, Before takeoff</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li>Rueda. La fase pasa a Taxi cuando el avión se mueve con el freno de estacionamiento soltado y los dos motores en marcha.</li>
+<li>Cuando estés listo, <span class="btn">PRIMARY</span> para el <em>BEFORE TAKEOFF checklist</em> (flaps, compensador del estabilizador).</li>
+<li>En el punto de espera, <span class="btn">PRIMARY</span> (<em>Line-up</em>).</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd>Ejecuta el <strong>flow Before takeoff</strong>: luces de posición STROBE &amp; STEADY, radar meteorológico en ON (NORM), transpondedor a TA/RA (con la política IVAO) y el anuncio a la cabina,
+<em>&ldquo;Tripulación de cabina, entrando en pista para despegue.&rdquo;</em></dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-takeoff">
+<h3>Despegue y ascenso inicial <small>Fases: Takeoff, After takeoff, Climb</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li><span class="btn">PRIMARY</span> (<em>Takeoff</em>): dices <em>&ldquo;Despegue.&rdquo;</em>, el FO responde <em>&ldquo;Comprobado.&rdquo;</em> y conecta las luces de aterrizaje y de salida de pista. Avanza el empuje.</li>
+<li>Con ascenso positivo, <span class="btn">PRIMARY</span> (<em>Gear up</em>). A la altura de aceleración (1000 ft sobre el suelo) púlsalo otra vez para <em>Flaps 5</em>, <em>Flaps 1</em> y <em>Flaps up</em>
+según lo permita la velocidad.</li>
+<li>Un despegue abortado por debajo de V1: <span class="btn sec">SECONDARY</span> (<em>&ldquo;¡Abortar!&rdquo;</em>). Cuando el avión baja de 30 kt la fase vuelve a Taxi y se vuelven a preparar la entrada en pista y el despegue.</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd>Callouts: <em>&ldquo;Comprobado&rdquo;</em> en respuesta a tu <em>&ldquo;Despegue&rdquo;</em>, <em>&ldquo;Empuje ajustado&rdquo;</em>, <em>&ldquo;Ochenta nudos&rdquo;</em> (tú respondes &ldquo;Comprobado&rdquo;), <em>&ldquo;Uve uno&rdquo;</em>, <em>&ldquo;Rotación&rdquo;</em> (un único <em>&ldquo;Uve uno, rotación&rdquo;</em> cuando se desconoce VR o está a menos de 3 kt de V1), <em>&ldquo;Ascenso positivo&rdquo;</em>.
+Repite y ejecuta cada orden. En cuanto el tren está arriba, el <strong>flow Gear up lights</strong> apaga las luces de salida de pista, de rodaje y del pozo del tren, sea cual sea lo que estén haciendo los flaps. Cuando los flaps están arriba, se ejecuta el <strong>flow After takeoff</strong> (palanca del tren en OFF, autobrake en OFF, interruptores de arranque de motor en OFF salvo que el antihielo de motor esté en ON) y puedes pedir el <em>AFTER TAKEOFF checklist</em>.
+La fase es Climb cuando el flow y el checklist están hechos. Al pasar 10000 ft ejecuta el <strong>flow Climb through 10000 ft</strong> (luces de aterrizaje y de ala apagadas, en cualquier fase del ascenso).</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-cruise">
+<h3>Crucero <small>Fase: Cruise</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd>Vuela. El crucero se detecta cuando estás por encima de 10000 ft y nivelado, en la altitud de crucero del briefing de despegue o en la altitud seleccionada en el MCP (si no se indicó altitud de crucero, por encima de 18000 ft).
+Haz el <strong>briefing de aproximación</strong> cuando estés listo.</dd>
+<dt>El FO</dt>
+<dd>Canta <em>&ldquo;Mil para nivelar&rdquo;</em> cuando te acercas a un cambio de altitud seleccionado en el MCP; tú respondes &ldquo;Comprobado&rdquo;.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-descent">
+<h3>Descenso y aproximación <small>Fases: Descent preparation, Descent, Approach</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd><ul>
+<li>Tras el briefing de aproximación, el FO ejecuta el <strong>flow Descent preparation</strong> (el autobrake de aterrizaje según el briefing). Después <span class="btn">PRIMARY</span> (<em>DESCENT checklist</em>).</li>
+<li>La fase pasa a Descent con más de 1000 ft/min de descenso, y a Approach por debajo de 10000 ft en descenso.</li>
+<li>Por debajo de 10000 ft <span class="btn">PRIMARY</span> te da el <em>APPROACH checklist</em> (altímetros).</li>
+<li>Ordena la configuración (<em>Flaps 1</em> y las órdenes siguientes se ofrecen solo en la fase Approach, no en la fase Descent): <em>Flaps 1</em>, <em>Flaps 5</em> (por debajo de 250 kt), <em>Gear down, flaps 15</em> (por debajo de 200 kt), después <em>Flaps 30</em> o <em>Flaps 40</em> según el briefing.
+Si vas demasiado rápido, el FO dice <em>&ldquo;Comprueba velocidad&rdquo;</em> y espera.</li>
+<li>Con el tren abajo y los flaps de aterrizaje puestos, <span class="btn">PRIMARY</span> para el <em>LANDING checklist</em> (interruptores de arranque, aerofreno armado, tren abajo, flaps).</li>
+</ul></dd>
+<dt>El FO</dt>
+<dd>Al descender por 10000 ft ejecuta el <strong>flow Descent through 10000 ft</strong>: luces de aterrizaje encendidas, luces de ala encendidas de noche y el anuncio a la cabina
+<em>&ldquo;Tripulación de cabina, preparados para el aterrizaje.&rdquo;</em> Canta <em>&ldquo;Localizador vivo&rdquo;</em>, <em>&ldquo;Senda viva&rdquo;</em> y <em>&ldquo;Mil pies&rdquo;</em> (1000 ft sobre el suelo).
+Con <em>Gear down, flaps 15</em> arma además el aerofreno, y una vez que el tren está abajo el <strong>flow Gear down lights</strong> conecta las luces de salida de pista y de rodaje (y las del pozo del tren de noche) y el <strong>flow Final approach</strong> pone los interruptores de arranque de motor en CONT.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-landing">
+<h3>Aterrizaje y motor y al aire <small>Fases: Landing, Go-around</small></h3>
+<div class="body"><dl>
+<dt>El FO</dt>
+<dd>Tras el contacto con la pista canta <em>&ldquo;Aerofrenos arriba&rdquo;</em> (o <em>&ldquo;Aerofrenos no arriba&rdquo;</em> si no están arriba en 3 segundos), <em>&ldquo;Reversas normales&rdquo;</em> y <em>&ldquo;Sesenta nudos&rdquo;</em>.</dd>
+<dt>Go-around (motor y al aire)</dt>
+<dd>Si asciendes con empuje de motor y al aire, la fase pasa a <strong>Go-around</strong>. Da las órdenes con <span class="btn">PRIMARY</span>: <em>Motor y al aire, flaps quince</em>, ascenso positivo (lo canta el FO),
+<em>Tren arriba</em>, <em>Flaps cinco</em>, <em>Flaps uno</em>, <em>Flaps arriba</em>. Los checklists APPROACH y LANDING se olvidan para que se lean de nuevo en la siguiente aproximación, y la fase vuelve a Climb.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-taxi-in">
+<h3>Rodaje de llegada <small>Fase: After landing</small></h3>
+<div class="body"><dl>
+<dt>El FO</dt>
+<dd>Cuando el avión está por debajo de 30 kt con el aerofreno recogido ejecuta el <strong>flow After landing</strong>: luces de posición fijas, luces de aterrizaje apagadas, luz de rodaje encendida, calefacción de sondas apagada, luces de ala apagadas,
+<strong>arranque del APU</strong>, radar meteorológico apagado (TEST), interruptores de arranque de motor apagados, flaps arriba, autobrake apagado, transpondedor en STBY con el selector de modo TCAS en ALT OFF (política IVAO), flight directors, autothrottle y punteros VOR/ADF apagados.</dd>
+<dt>Tú</dt>
+<dd>Pulsa <span class="btn">PRIMARY</span> (<em>Taxi lights off</em>) cuando quieras que el FO apague las luces de salida de pista y de rodaje, y dice <em>&ldquo;Luces de rodaje fuera.&rdquo;</em> Se puede hacer hasta el apagado de motores.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-parking">
+<h3>Estacionamiento y apagado <small>Fase: Parking</small></h3>
+<div class="body"><dl>
+<dt>Tú</dt>
+<dd>Pon el freno de estacionamiento y apaga los motores (lo haces tú, como comandante). La fase pasa a Parking cuando el avión está parado con el freno puesto.
+Después <span class="btn">PRIMARY</span> (<em>SHUTDOWN checklist</em>).</dd>
+<dt>El FO</dt>
+<dd>Con los motores apagados ejecuta el <strong>flow Shutdown</strong>: luces de salida de pista, de rodaje y del pozo del tren apagadas, transpondedor en STBY con el selector de modo TCAS en ALT OFF (política VATSIM), bombas hidráulicas eléctricas apagadas, calefacción de ventanas, comprobación de packs y sangrado del APU.</dd>
+<dt>Fin del vuelo</dt>
+<dd>Tras el checklist SHUTDOWN el vuelo termina (la fase vuelve a Idle), salvo que se marcara como <strong>último vuelo del día</strong> en el briefing de aproximación. En ese caso continúa con el aseguramiento del avión.</dd>
+</dl></div>
+</div>
+
+<div class="phase" id="ph-securing">
+<h3>Asegurar el avión <small>Fase: Securing (último vuelo del día)</small></h3>
+<div class="body"><dl>
+<dt>El FO</dt>
+<dd>Ejecuta el <strong>flow Secure</strong>: IRS apagados, luces de salida de emergencia apagadas, calefacción de ventanas apagada, packs apagados. Después, <span class="btn">PRIMARY</span> (<em>SECURE checklist</em>). Cuando está completo, la tripulación vuelve a Idle y puedes
+empezar otro vuelo.</dd>
+</dl></div>
+</div>
+
+<h2 id="briefings">Briefings</h2>
+<p>Los briefings son formularios. Virtual Crew los dice como un briefing real (tú, como piloto a los mandos, dices cada punto con su valor; el FO responde <em>&ldquo;Adelante&rdquo;</em> al principio y
+<em>&ldquo;Ninguna pregunta&rdquo;</em> al final) y usa los valores para configurar el avión. El FO abre además la <strong>página LEGS</strong> de su CDU para seguir el briefing.</p>
+<ul>
+<li><strong>Briefing de despegue</strong> (takeoff): disponible desde el comienzo de la preparación hasta el arranque de motores.</li>
+<li><strong>Briefing de aproximación</strong> (approach): disponible desde el crucero hasta la aproximación.</li>
+<li>Cada uno se puede hacer una vez por vuelo. Solo es posible después de <em>Start flight</em> (si no, el registro dice <em>Start the flight before the briefing</em>).</li>
+<li>En el panel web (barra de herramientas, EFB, navegador) pulsa el botón verde <strong>Briefing</strong>, rellena el formulario y pulsa <em>Perform briefing</em> (o <em>Cancel</em>).
+En la ventana principal usa los botones <em>Takeoff briefing</em> y <em>Approach briefing</em>.</li>
+</ul>
+
+<div class="fig-row">
+<figure id="fig-main-briefing"><img src="images/screens/main-briefing.png" alt="Diálogo del briefing de despegue"><figcaption>Figura #. El briefing de despegue en la ventana principal, rellenado.</figcaption></figure>
+<figure id="fig-web-briefing-approach"><img src="images/screens/web-briefing-approach.png" alt="Briefing de aproximación en el panel web"><figcaption>Figura #. El briefing de aproximación en el panel web.</figcaption></figure>
+</div>
+
+<h3>Campos del briefing de despegue</h3>
+<table>
+<thead><tr><th class="w30">Campo</th><th class="w25">Tipo</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Texto (p. ej. 27L)</td><td>Se dice. El heading bug se pone en el rumbo de la pista (27L: 270, 09: 90, 36: 360).</td></tr>
+<tr><td>SID</td><td>Texto</td><td>Se dice.</td></tr>
+<tr><td>Initial altitude</td><td>Pies o FLxxx</td><td>Se dice; se pone en la altitud del MCP.</td></tr>
+<tr><td>QNH (hPa)</td><td>Número</td><td>Se usa para ajustar los altímetros.</td></tr>
+<tr><td>Flaps</td><td>1, 5, 10, 15, 25 (por defecto 5)</td><td>Se dice; el FO los pone en el flow Before taxi y el checklist BEFORE TAKEOFF los comprueba.</td></tr>
+<tr><td>V1, VR, V2</td><td>Números</td><td>Se dicen; V1 y VR se usan para los callouts (los valores del briefing; si no se indican, los del avión). Se rellenan desde el avión cuando este los proporciona.</td></tr>
+<tr><td>Takeoff thrust</td><td>Texto</td><td>Se dice.</td></tr>
+<tr><td>Anti-ice after start</td><td>OFF, ENG, ENG+WING</td><td>Lo pone el FO en el flow Before taxi.</td></tr>
+<tr><td>Start sequence</td><td>2 then 1, 1 then 2 (por defecto 2 then 1)</td><td>Orden de los arranques de motor dirigidos por el FO (no se dice en el briefing).</td></tr>
+<tr><td>Packs for takeoff</td><td>OFF, ON (por defecto OFF)</td><td>Con OFF el FO apaga los packs en la entrada en pista y los vuelve a poner en AUTO después de tren arriba (&ldquo;Packs a on.&rdquo;).</td></tr>
+<tr><td>Cruise altitude</td><td>Pies o FLxxx</td><td>Presurización y detección del crucero.</td></tr>
+<tr><td>Landing elevation (ft)</td><td>Número (puede ser negativo)</td><td>Presurización.</td></tr>
+<tr><td>Engine failure procedure, Threats</td><td>Texto</td><td>Se dicen como &ldquo;según lo comentado&rdquo;.</td></tr>
+</tbody>
+</table>
+
+<h3>Campos del briefing de aproximación</h3>
+<table>
+<thead><tr><th class="w30">Campo</th><th class="w25">Tipo</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Texto</td><td>Se dice.</td></tr>
+<tr><td>Approach</td><td>ILS, RNAV, VOR, LOC, NDB, VISUAL</td><td>Se dice.</td></tr>
+<tr><td>Minimums (ft)</td><td>Número</td><td>Se dice; lo lee el checklist DESCENT.</td></tr>
+<tr><td>Landing flaps</td><td>30 o 40</td><td>Qué orden de flaps espera el FO, y los flaps que comprueba el checklist LANDING.</td></tr>
+<tr><td>Autobrake</td><td>1, 2, 3, MAX</td><td>Lo pone el FO en el flow Descent preparation.</td></tr>
+<tr><td>VREF</td><td>Número</td><td>Lo lee el checklist DESCENT.</td></tr>
+<tr><td>Go-around altitude</td><td>Pies o FLxxx</td><td>Se dice.</td></tr>
+<tr><td>Last flight of the day</td><td>NO o YES</td><td>Con YES, la fase de aseguramiento sigue al apagado.</td></tr>
+<tr><td>Threats</td><td>Texto</td><td>Se dice como &ldquo;según lo comentado&rdquo;.</td></tr>
+</tbody>
+</table>
+<p>Los campos que dejas vacíos o que no se pueden entender simplemente no se dicen. El texto se convierte a mayúsculas al escribir, y los campos numéricos solo aceptan dígitos.</p>
+
+<h2 id="cabin-crew">Tripulación de cabina</h2>
+<p>Un tripulante de cabina participa en el vuelo (ajuste <em>Cabin crew enabled</em>, activado por defecto). Hay dos tipos de frases, que distingues por su etiqueta en el registro:</p>
+<ul>
+<li><strong>FA</strong>: el tripulante de cabina que llama a la cabina de vuelo por el interfono (antes suena un timbre o dos golpes en la puerta) y las respuestas de los pilotos. Se dicen por turnos con la tripulación, como cualquier diálogo, y duran unos segundos.</li>
+<li><strong>PA</strong>: los anuncios a los pasajeros (antes suena un timbre de megafonía). Suenan como si vinieran a través de la puerta de la cabina de vuelo, al <em>Cabin volume</em>, y <strong>se reproducen a la vez que la tripulación</strong>: el primer oficial no los espera, de modo que una demostración de seguridad de cuatro minutos nunca retrasa un flow, un checklist ni un callout. Los timbres y los golpes llevan la etiqueta <strong>FX</strong>.</li>
+</ul>
+<p>Cada evento ocurre una vez por vuelo (un motor y al aire no repite los de la salida) y ninguno necesita un botón.</p>
+<table>
+<thead><tr><th class="w15">Evento</th><th class="w35">Cuándo</th><th>Qué oyes</th></tr></thead>
+<tbody>
+<tr><td>Cabin ready (cabina lista)</td><td>5 minutos después de empezar la preparación (unos 20 minutos antes de que termine)</td><td>Dos golpes en la puerta. FA: &ldquo;Comandante, la cabina está lista. ¿Podemos empezar el embarque?&rdquo; Tú: &ldquo;Sí, adelante con el embarque.&rdquo;</td></tr>
+<tr><td>Boarding (embarque)</td><td>20 minutos después de empezar la preparación (unos 5 minutos antes de que termine)</td><td>PA: el anuncio de bienvenida a bordo.</td></tr>
+<tr><td>Doors (puertas)</td><td>El primer oficial ha terminado la parte del pedestal de la preparación</td><td>La tripulación de cabina cierra las puertas del avión (solo si hay alguna abierta) y, unos 6 segundos después, retira la pasarela. PA: &ldquo;Tripulación de cabina, puertas y rampas.&rdquo; Unos 12 segundos después, por el interfono: &ldquo;Rampas armadas, crosscheck OK.&rdquo; Tú: &ldquo;Gracias.&rdquo;</td></tr>
+<tr><td>Safety demonstration (demostración de seguridad)</td><td>Arranca el primer motor</td><td>PA: la demostración de seguridad completa (unos cuatro minutos). De noche, al terminar: se atenúan las luces de la cabina para el despegue.</td></tr>
+<tr><td>Cabin secure (cabina asegurada)</td><td>El avión rueda (o espera en el punto de espera) y la demostración de seguridad ha terminado</td><td>FA: &ldquo;Chicos, cabina asegurada.&rdquo; FO: &ldquo;Gracias.&rdquo; y a ti: &ldquo;Cabina asegurada.&rdquo;</td></tr>
+<tr><td>Seat belts (cinturones)</td><td>Ascendiendo por 10000 ft</td><td>PA: la señal de cinturones está apagada; se recomienda mantener el cinturón abrochado mientras se está sentado.</td></tr>
+<tr><td>Service (servicio)</td><td>Crucero, o por encima de 25000 ft en el ascenso, lo que ocurra primero</td><td>PA: el servicio a bordo comenzará en breve.</td></tr>
+<tr><td>Descent (descenso)</td><td>Descendiendo por debajo de 20000 ft</td><td>PA: hemos iniciado el descenso; asientos, cinturones, mesas y aseos.</td></tr>
+<tr><td>Landing in two minutes (aterrizaje en dos minutos)</td><td>Tren abajo en la aproximación (de nuevo en una nueva aproximación tras un motor y al aire)</td><td>El FO a la tripulación de cabina: &ldquo;Tripulación de cabina, aterrizaje en dos minutos.&rdquo; (el anterior &ldquo;preparados para el aterrizaje&rdquo; a 10000 ft no cambia).</td></tr>
+<tr><td>Arrival (llegada)</td><td>Tras el aterrizaje, flaps arriba, por debajo de 30 kt</td><td>PA: bienvenidos a su destino, permanezcan sentados, gracias por volar con nosotros.</td></tr>
+</tbody>
+</table>
+<div class="note">
+<p>Las puertas y la pasarela solo se gestionan con <em>Cabin crew enabled</em> activado; desactivado, no se cierra ni se retira nada por ti. Las escaleras de embarque no se retiran automáticamente (el simulador no dice si están ahí), y la pasarela tampoco cuando todas las puertas ya están cerradas. Retíralas tú mismo desde el menú de servicios en tierra si hace falta.</p>
+<p>Si arrancas los motores y ruedas más rápido de lo que dura la demostración de seguridad, la llamada de <em>cabina asegurada</em> espera al final de la demostración, como en la realidad. Despega después de oírla. Si las grabaciones de la tripulación de cabina no están instaladas, las frases son silenciosas pero duran lo que durarían habladas, de modo que los tiempos del vuelo son los mismos.</p>
+</div>
+
+<h2 id="dispatcher">Despachador y hoja de carga</h2>
+<p>Una vez por vuelo, cuando han transcurrido 15 minutos de preparación (unos 10 minutos antes de la salida prevista), el despachador llega a la cabina de vuelo (ajuste <em>Dispatcher (load sheet)</em>, activado por defecto). Oyes dos golpes y al despachador: &ldquo;Muy buenas, comandante, por aquí traigo la hoja de carga. ¿Me echa una firmita?&rdquo; Tú respondes &ldquo;Gracias.&rdquo; Se abre una ventana con la hoja de carga en el simulador. El primer oficial sigue trabajando: nada te espera a ti. El botón <strong>Load sheet</strong> aparece en la página solo después de que haya llegado.</p>
+<p>La hoja es un LOADSHEET FINAL impreso con los valores escritos a mano con tinta azul: fecha, vuelo, matrícula, tipo, DOW, pasajeros, carga, carga de pago, ZFW, combustible de despegue, TOW, pesos máximos, underload, centro de gravedad (MACTOW), compensación aproximada del estabilizador y la distribución por secciones. Todos los pesos están en kg y proceden del simulador, salvo lo que se toma de SimBrief (abajo). Lo que ninguno da (por ejemplo la versión, MACZFW) se imprime como <span class="mono">----</span>; no se inventa nada. TOW es el peso a bordo ahora (no se descuenta el combustible de rodaje) y la compensación del estabilizador es una aproximación a partir del CG, no un dato de performance.</p>
+<p>Escribe tu nombre en el campo y pulsa <em>Sign</em> (o Enter). El nombre se sustituye por tu firma y unos 5 segundos después se cierra la ventana; el despachador dice &ldquo;Gracias, comandante. Que tenga buen vuelo.&rdquo; y tú respondes &ldquo;Gracias, hasta luego.&rdquo; Si nunca firmas, no cambia nada más. Durante el resto del vuelo, el botón <strong>Load sheet</strong> del panel web y del EFB vuelve a abrir la hoja (solo lectura, con tu firma si firmaste; si no, todavía puedes firmarla ahí). Empieza de nuevo con el siguiente vuelo.</p>
+<p><strong>SimBrief.</strong> El simulador no conoce tu plan de vuelo. Si escribes tu <em>SimBrief username</em> en los ajustes, la aplicación descarga tu último plan de vuelo (OFP) de SimBrief al empezar el vuelo y, si hace falta, una vez más justo antes de que llegue el despachador; él espera como mucho un par de segundos. Del plan la hoja toma el <strong>combustible de trayecto</strong> (trip fuel), el <strong>peso de aterrizaje</strong> (LAW = peso de despegue del simulador menos el combustible de trayecto, incluido en el underload y en el peso limitante; si el avión no tiene un peso máximo de aterrizaje conocido, se usa el del plan), y la <strong>matrícula</strong>, la <strong>aerolínea</strong> y el <strong>número de vuelo</strong>, que tienen prioridad sobre los valores del simulador (los del simulador solo se usan cuando el plan no los trae). Un plan de más de 24 horas, o de un tipo de avión distinto del cargado, se ignora (el motivo queda en el registro). Solo se envía tu nombre de usuario a simbrief.com (una petición normal del plan de vuelo público); no sale nada más de tu ordenador. Sin nombre de usuario, sin plan o sin Internet, el combustible de trayecto y el peso de aterrizaje quedan en <span class="mono">----</span> y la matrícula, la aerolínea y el número de vuelo son los del simulador.</p>
+<div class="note">
+<p>La ventana es un panel de la barra de herramientas (<em>Load sheet</em>, también disponible desde el icono de la barra de herramientas). La aplicación pide al simulador que la abra mediante la variable <span class="mono">L:VCREW_LOADSHEET_REQ</span>, que vigilan la app del EFB y el panel de Virtual Crew. Si la ventana no se abre sola, ábrela desde la barra de herramientas.</p>
+</div>
+
+<h2 id="spanish">Volar en español</h2>
+<p>Con <em>Voice language</em> en <em>Espa&ntilde;ol</em> la tripulación habla español de España, como vuela una tripulación española:</p>
+<ul>
+<li><strong>Checklists en inglés con acento español</strong>: títulos, preguntas y respuestas (&ldquo;Engine start switches?&rdquo; &ndash;
+&ldquo;Up and off.&rdquo;), con los números en español (&ldquo;altimeter, uno cero uno tres&rdquo;; combustible &ldquo;uno dos mil cuatrocientos kilos, pumps on&rdquo;).
+<em>Flight control check</em> y <em>Starter cutout</em> también se dicen en inglés.</li>
+<li><strong>Todo lo demás en español</strong>: callouts (&ldquo;Uve uno, rotación&rdquo;, &ldquo;Tren arriba&rdquo;, &ldquo;Flaps cinco&rdquo;), órdenes,
+briefings y conversación. El comandante es el <em>comandante</em>.</li>
+<li><strong>Tripulación de cabina y despachador en español</strong>. Cada anuncio de megafonía se hace en español y después se repite en inglés, como en una aerolínea española.</li>
+</ul>
+<div class="note">
+<p>Con las voces en inglés, todas las frases son las del manual inglés (<span class="mono">VirtualCrew-Manual.pdf</span>). Las frases de la tripulación que se citan en este manual son las del paquete de voces en español.</p>
+</div>
+<p>Algunas frases están adaptadas más que traducidas. Las principales que dices tú (o lanzas con <span class="btn">PRIMARY</span>):</p>
+<table>
+<thead><tr><th class="w35">Momento</th><th>Español</th></tr></thead>
+<tbody>
+<tr><td>Inicio del vuelo</td><td>Pues vamos al lío.</td></tr>
+<tr><td>Arranque de motor</td><td>Arrancamos el motor dos. / Arrancamos el motor uno.</td></tr>
+<tr><td>Luces de rodaje</td><td>Libre por la izquierda. (FO: Libre por la derecha.)</td></tr>
+<tr><td>Briefing</td><td>¿Listo para el briefing de salida? / ¿Listo para el briefing de aproximación?</td></tr>
+<tr><td>Embarque</td><td>Sí, adelante con el embarque.</td></tr>
+</tbody>
+</table>
+<p>Las voces en español se generan con Piper (masculina: <span class="mono">es_ES-davefx-medium</span>; femenina, tripulantes de cabina y despachador:
+<span class="mono">es_ES-sharvard-medium</span>). La voz de la tripulante de cabina se sube de tono para distinguirla de un primer oficial femenino.</p>
+
+<h2 id="forcing">Forzar la fase</h2>
+<p>Normalmente la tripulación sigue al avión por sí sola. Pero si inicias la aplicación a mitad de un vuelo, o ha ocurrido algo inesperado, puedes forzar la fase con los botones
+<span class="btn sec">&#9664;</span> (anterior) y <span class="btn sec">&#9654;</span> (siguiente) junto al nombre de la fase. Avanzar marca como hechos los flows, checklists y comprobaciones que pertenecen a las fases anteriores; retroceder
+olvida los de la nueva fase y los siguientes, de modo que el FO los volverá a hacer. En el panel web estos botones aparecen mientras hay un vuelo en curso.</p>
+<figure id="fig-phase" class="fig-w100"><img src="images/screens/main-phase.png" alt="Fase y botones de fase"><figcaption>Figura #. El nombre de la fase con los botones de fase anterior y siguiente.</figcaption></figure>
+<p>Para empezar de nuevo, <span class="btn danger">Reset flight</span> devuelve la tripulación a inactiva y olvida todos los checklists, flows y briefings.</p>
+<div class="note">
+<p>La tripulación solo avanza mientras la simulación está en marcha. Cuando pones el simulador en pausa o estás en un menú, el registro muestra <em>Simulation paused</em>, la cuenta atrás de la preparación se detiene y todo
+se reanuda cuando vuelves a volar.</p>
+</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section class="chapter" id="flows">
+<h1>Qué hace el primer oficial en cada flow</h1>
+<p>Un flow es una serie de acciones en la cabina que el FO ejecuta al ritmo de un humano: cada punto tarda de uno a unos pocos segundos. Los puntos marcados <em>check</em> solo se verifican; los demás se
+hacen solo si el interruptor no está ya en la posición correcta.</p>
+
+<table>
+<thead><tr><th class="w20">Flow</th><th class="w20">Empieza</th><th>Acciones del FO</th></tr></thead>
+<tbody>
+<tr><td>Preliminary preflight</td><td>0:00 de la preparación</td><td>Inicio de la preparación de la cabina; selectores de modo IRS en NAV; batería ON; energía externa ON; comprobación de la energía eléctrica; luces de posición STEADY; luces de salida de emergencia ARMED; de noche, luces del logotipo, de ala y del pozo del tren ON para la inspección exterior; puerta de la cabina de vuelo (check); oxígeno y equipo de emergencia (check); ajustes de presurización.</td></tr>
+<tr><td>Exterior inspection</td><td>4:00 y 12:00</td><td>Te dice que sale; más tarde, que ha vuelto y que no hay novedades.</td></tr>
+<tr><td>Overhead panel</td><td>13:00</td><td>Yaw damper ON; paneles de combustible y eléctrico (check); CAB/UTIL e IFE/PASS SEATS ON; calefacción de sondas OFF; calefacción de ventanas ON; antihielo de ala y de motor OFF; bombas hidráulicas de motor ON; bombas hidráulicas eléctricas OFF; no smoking AUTO, fasten belts OFF; panel de aire acondicionado (packs AUTO, ventiladores de recirculación ON, válvula de aislamiento AUTO, sangrados de motor y de APU ON); las pruebas del panel (grabadora de voz, aviso de Mach/velocidad, aviso de pérdida, sobrecalentamiento de conductos, calefacción de ventanas, TAT, detección de incendios, extintores e incendio de bodega); interruptores de iluminación, de encendido y de arranque (check).</td></tr>
+<tr><td>Forward panel</td><td>19:00</td><td>Luces maestras TEST y después BRT; altitud del MCP, heading bug y altímetros (si el briefing de despegue está hecho); oxígeno y reloj (check); reinicio de mínimos del EFIS y punteros VOR/ADF a VOR; rumbo del MCP copiado del tuyo, los dos flight directors ON (el suyo primero, después el tuyo); instrumentos de vuelo, panel del tren de aterrizaje y panel de proximidad al suelo (check).</td></tr>
+<tr><td>Pedestal</td><td>24:00</td><td>Radar meteorológico OFF (TEST); sintonía de radios y paneles de audio (check); transpondedor STBY, TCAS N, TA/RA; comprobación y crosscheck del CDU del FMC.</td></tr>
+<tr><td>Before start</td><td>Checklist BEFORE START hecho y baliza conectada</td><td>Puertas (check); bombas hidráulicas eléctricas ON; bombas de combustible ON (las centrales solo si el depósito central contiene más de 453 kg); presurización FLT ALT y LAND ALT; altitud del MCP, heading bug, altímetros (del briefing); transpondedor TA/RA (política VATSIM).</td></tr>
+<tr><td>Taxi lights (Clear on the left)</td><td>Pulsas PRIMARY después del checklist BEFORE TAXI, estando parado</td><td>&ldquo;Libre por la derecha.&rdquo;; luces de salida de pista ON; luz de rodaje ON (cada una solo si no estaba ya ON).</td></tr>
+<tr><td>Before taxi</td><td>Los dos motores en marcha</td><td>Generadores 1 y 2 ON; calefacción de sondas ON; interruptores de arranque de motor en CONT; antihielo según el briefing; packs y válvula de aislamiento AUTO; sangrado del APU OFF; interruptor del APU OFF; flaps de despegue (del briefing); autobrake RTO; recall pulsado.</td></tr>
+<tr><td>Before takeoff (line-up)</td><td>Pulsas PRIMARY (Line-up)</td><td>Luces de posición STROBE &amp; STEADY; luces de aterrizaje y de salida de pista ON; radar meteorológico ON (NORM); packs OFF (si así se indicó); autothrottle armado; LNAV; transpondedor TA/RA (política IVAO); fasten belts OFF y luego ON (timbre); anuncio a la cabina.</td></tr>
+<tr><td>After takeoff</td><td>Flaps arriba tras el despegue</td><td>Autobrake OFF; interruptores de arranque de motor en OFF, salvo que el antihielo de motor esté en ON.</td></tr>
+<tr><td>Gear up lights</td><td>En el aire, tren arriba (despegue o ascenso de motor y al aire)</td><td>Luces de salida de pista OFF; luz de rodaje OFF; luces del pozo del tren OFF.</td></tr>
+<tr><td>Packs on</td><td>Gear up lights hecho, packs indicados en OFF</td><td>Pack izquierdo en AUTO, un segundo después el pack derecho en AUTO, &ldquo;Packs a on.&rdquo;</td></tr>
+<tr><td>Center fuel pumps off</td><td>En vuelo, depósito central vacío, bombas centrales ON</td><td>Bombas de combustible centrales OFF.</td></tr>
+<tr><td>Climb through 10000 ft</td><td>En el aire, por encima de 10000 ft tras el despegue</td><td>Luces de aterrizaje OFF; luces de ala OFF.</td></tr>
+<tr><td>Final approach</td><td>Descenso o aproximación, tren abajo</td><td>Interruptores de arranque de motor en CONT.</td></tr>
+<tr><td>Descent preparation</td><td>Briefing de aproximación hecho</td><td>Autobrake según el briefing.</td></tr>
+<tr><td>Descent through 10000 ft</td><td>Descenso o aproximación, por debajo de 10000 ft</td><td>Luces de aterrizaje ON; luces de ala ON (de noche); fasten belts ON; anuncio a la cabina.</td></tr>
+<tr><td>Gear down lights</td><td>Descenso o aproximación, tren abajo</td><td>Luces de salida de pista ON; luz de rodaje ON; luces del pozo del tren ON (de noche).</td></tr>
+<tr><td>After landing</td><td>Fase After landing</td><td>Luces de posición STEADY; luces de aterrizaje OFF; luz de rodaje ON; calefacción de sondas OFF; luces de ala OFF; APU START (mantenido 3 s, después ON); radar meteorológico OFF (TEST); interruptores de arranque de motor OFF; flaps UP; autobrake OFF; transpondedor STBY, selector de modo TCAS en ALT OFF (política IVAO); flight directors OFF (el suyo, después el tuyo); autothrottle OFF; los cuatro punteros VOR/ADF OFF.</td></tr>
+<tr><td>Parking arrival</td><td>Freno de estacionamiento puesto con los motores en marcha, una vez disponible el APU (interruptor ON, APU en marcha o flow After landing hecho)</td><td>Generadores 1 y 2 del APU ON; sangrado del APU ON; sangrados de motor 1 y 2 OFF.</td></tr>
+<tr><td>Taxi lights off</td><td>Pulsas PRIMARY</td><td>Luces de salida de pista OFF; luz de rodaje OFF.</td></tr>
+<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>Luces de salida de pista, de rodaje y del pozo del tren OFF; transpondedor STBY, selector de modo TCAS en ALT OFF (política VATSIM); bombas de combustible OFF; fasten belts OFF; bombas hidráulicas eléctricas OFF; calefacción de ventanas (check); packs AUTO; sangrado del APU ON.</td></tr>
+<tr><td>Secure</td><td>Fase Securing</td><td>IRS OFF; luces de salida de emergencia OFF; calefacción de ventanas OFF; packs OFF.</td></tr>
+</tbody>
+</table>
+
+<div class="note">
+<p>El FO actúa sobre el avión mediante las propias entradas de la cabina, como si hiciera clic en los interruptores. Si mueves tú un interruptor, el FO lo nota y no pelea contigo en un flow una vez que el interruptor ya está en la posición que necesita.
+Según el SOP, el comandante arranca los motores y pone el freno de estacionamiento; Virtual Crew nunca arranca los motores.</p>
+</div>
+</section>
+
+<!-- ============================================================ 8 -->
+<section class="chapter" id="checklists">
+<h1>Checklists</h1>
+<p>El FO lee cada punto (la <em>pregunta</em>, o challenge). Según el punto:</p>
+<ul>
+<li>si es para ti, pulsa <span class="btn">PRIMARY</span> para dar la respuesta, que se dice con tu voz. Después el FO comprueba el avión;</li>
+<li>si es para el FO (<em>PM</em>), él comprueba y responde por sí mismo;</li>
+<li>si es para los dos (<em>Both</em>), respondes tú y después él confirma.</li>
+</ul>
+<p>Cuando el avión no concuerda con la respuesta (por ejemplo, el freno de estacionamiento no está puesto) el FO lo dice y el checklist espera en <strong>discrepancia</strong>. Corrige el punto y el FO sigue por sí mismo; o pulsa <span class="btn">PRIMARY</span> para responder de nuevo; o <span class="btn sec">SECONDARY</span> para omitir el punto si no se puede verificar.
+<span class="btn sec">SECONDARY</span> mientras el FO espera tu respuesta detiene el checklist; vuelve a pedirlo con <span class="btn">PRIMARY</span>.</p>
+<p>Los checklists se dicen siempre en inglés, también con las voces en español (con los números en español, por ejemplo &ldquo;altimeter, uno cero uno tres&rdquo;). Por eso la tabla es la misma para los dos idiomas.</p>
+
+<table class="plain">
+<thead><tr><th class="w25">Checklist</th><th class="w40">Punto</th><th class="w15">Responde</th><th>Se verifica con</th></tr></thead>
+<tbody>
+<tr><td rowspan="6">BEFORE START<br><span class="small">Fase Before start</span></td><td>Flight deck door ... Closed and locked</td><td>FO</td><td></td></tr>
+<tr><td>Fuel ... quantity (kg), pumps ON</td><td>Comandante</td><td></td></tr>
+<tr><td>Pressurization mode selector ... AUTO</td><td>FO</td><td></td></tr>
+<tr><td>Flight instruments ... Heading, altimeter</td><td>Ambos</td><td></td></tr>
+<tr><td>Parking brake ... Set</td><td>Comandante</td><td>Freno de estacionamiento puesto</td></tr>
+<tr><td>Fuel control switches ... CUTOFF</td><td>Comandante</td><td>Motores apagados</td></tr>
+<tr><td rowspan="10">BEFORE TAXI<br><span class="small">Después del flight control check</span></td><td>Generators ... On</td><td>Comandante</td><td></td></tr>
+<tr><td>Probe heat ... On</td><td>Comandante</td><td></td></tr>
+<tr><td>Anti-ice ... On / Off</td><td>Comandante</td><td></td></tr>
+<tr><td>Isolation valve ... AUTO</td><td>Comandante</td><td></td></tr>
+<tr><td>Engine start switches ... CONT / OFF</td><td>Comandante</td><td></td></tr>
+<tr><td>Recall ... Checked</td><td>Ambos</td><td></td></tr>
+<tr><td>Autobrake ... RTO</td><td>Comandante</td><td></td></tr>
+<tr><td>Engine start levers ... IDLE detent</td><td>Comandante</td><td>Los dos motores en marcha</td></tr>
+<tr><td>Flight controls ... Checked</td><td>Comandante</td><td>Flight control check hecho</td></tr>
+<tr><td>Ground equipment ... Clear</td><td>Ambos</td><td></td></tr>
+<tr><td rowspan="2">BEFORE TAKEOFF<br><span class="small">Taxi</span></td><td>Flaps ... as briefed, green light</td><td>Piloto a los mandos</td><td>Flaps en los flaps de despegue indicados</td></tr>
+<tr><td>Stabilizer trim ... units</td><td>Piloto a los mandos</td><td></td></tr>
+<tr><td rowspan="4">AFTER TAKEOFF<br><span class="small">Flaps arriba</span></td><td>Engine bleeds ... On</td><td>PM</td><td></td></tr>
+<tr><td>Packs ... AUTO</td><td>PM</td><td></td></tr>
+<tr><td>Landing gear ... UP and OFF</td><td>PM</td><td>Tren arriba</td></tr>
+<tr><td>Flaps ... UP, no lights</td><td>PM</td><td>Flaps arriba</td></tr>
+<tr><td rowspan="5">DESCENT<br><span class="small">Aproximación indicada y flow Descent preparation hecho</span></td><td>Pressurization ... LAND ALT</td><td>PM</td><td></td></tr>
+<tr><td>Recall ... Checked</td><td>Ambos</td><td></td></tr>
+<tr><td>Autobrake ... as briefed</td><td>PM</td><td></td></tr>
+<tr><td>Landing data ... VREF, minimums</td><td>Ambos</td><td></td></tr>
+<tr><td>Approach briefing ... Completed</td><td>Piloto a los mandos</td><td></td></tr>
+<tr><td>APPROACH<br><span class="small">Por debajo de 10000 ft</span></td><td>Altimeters ... QNH</td><td>Ambos</td><td></td></tr>
+<tr><td rowspan="4">LANDING<br><span class="small">Tren abajo y flaps de aterrizaje</span></td><td>Engine start switches ... CONT / OFF</td><td>Piloto a los mandos</td><td></td></tr>
+<tr><td>Speedbrake ... ARMED</td><td>Piloto a los mandos</td><td>Aerofreno armado</td></tr>
+<tr><td>Landing gear ... Down</td><td>Piloto a los mandos</td><td>Tren abajo</td></tr>
+<tr><td>Flaps ... as briefed, green light</td><td>Piloto a los mandos</td><td>Flaps en los flaps de aterrizaje indicados</td></tr>
+<tr><td rowspan="7">SHUTDOWN<br><span class="small">Parking, motores apagados</span></td><td>Fuel pumps ... Off</td><td>Comandante</td><td></td></tr>
+<tr><td>Probe heat ... Off</td><td>Comandante</td><td></td></tr>
+<tr><td>Hydraulic panel ... Set</td><td>Comandante</td><td></td></tr>
+<tr><td>Flaps ... UP</td><td>Piloto a los mandos</td><td>Flaps arriba</td></tr>
+<tr><td>Parking brake ... Set / Released</td><td>Comandante</td><td></td></tr>
+<tr><td>Engine start levers ... CUTOFF</td><td>Comandante</td><td>Motores apagados</td></tr>
+<tr><td>Weather radar ... Off</td><td>Ambos</td><td></td></tr>
+<tr><td rowspan="4">SECURE<br><span class="small">Después del flow Secure</span></td><td>IRSs ... OFF</td><td>Comandante</td><td></td></tr>
+<tr><td>Emergency exit lights ... OFF</td><td>Comandante</td><td></td></tr>
+<tr><td>Window heat ... Off</td><td>Comandante</td><td></td></tr>
+<tr><td>Packs ... OFF</td><td>Comandante</td><td></td></tr>
+</tbody>
+</table>
+<p class="small">&ldquo;Comandante&rdquo; significa el asiento del comandante y &ldquo;PM&rdquo; el piloto que monitoriza. Con el asiento por defecto, tú respondes a los puntos del comandante y del piloto a los mandos, y el FO a los del piloto que monitoriza.
+Una columna <em>Se verifica con</em> en blanco significa que la respuesta se da sin comprobar el avión.</p>
+</section>
+
+<!-- ============================================================ 9 -->
+<section class="chapter" id="callouts">
+<h1>Callouts</h1>
+<p>Estas son las frases que la tripulación dice por sí sola, además de los puntos de los checklists y las confirmaciones de las órdenes. Se muestran tal como se dicen con las voces en español; con las voces en inglés,
+las frases son las de la edición inglesa de este manual.</p>
+
+<table>
+<thead><tr><th class="w25">Frase</th><th class="w20">La dice</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>Arrancamos el motor dos. / Arrancamos el motor uno.</td><td>PF (tú)</td><td>Cuando pulsas PRIMARY (<em>Start engine 2 / 1</em>), en el orden indicado en el briefing.</td></tr>
+<tr><td>Comprobado.</td><td>FO</td><td>Respuesta a tu orden de arranque, mientras pone el interruptor de arranque en GND (y los packs en OFF en el primer motor).</td></tr>
+<tr><td>Starter cutout.</td><td>FO</td><td>Durante la preparación o el arranque de motores, cuando un arrancador se apaga con normalidad (N2 por encima del 50 %). Se dice en inglés.</td></tr>
+<tr><td>Flight control check. Todo alante / todo atrás / todo a la izquierda / todo a la derecha / neutral.</td><td>PF, después FO</td><td>Durante el flight control check, en cada deflexión del yoke y del timón de dirección. &ldquo;Flight control check&rdquo; se dice en inglés.</td></tr>
+<tr><td>Despegue.</td><td>PF (tú)</td><td>Cuando pulsas PRIMARY (<em>Takeoff</em>).</td></tr>
+<tr><td>Comprobado.</td><td>FO</td><td>Respuesta a tu &ldquo;Despegue.&rdquo;</td></tr>
+<tr><td>Empuje ajustado.</td><td>FO</td><td>Las dos palancas de gases por encima del 60 %, a partir de 40 kt, o como muy tarde a 60 kt.</td></tr>
+<tr><td>Ochenta nudos. / Comprobado.</td><td>FO / PF</td><td>A 80 kt.</td></tr>
+<tr><td>Uve uno.</td><td>FO</td><td>A V1 (del briefing de despegue, si no del avión).</td></tr>
+<tr><td>Rotación.</td><td>FO</td><td>A VR (del briefing de despegue, si no del avión). Cuando se desconoce VR o está a menos de 3 kt de V1, un único &ldquo;Uve uno, rotación.&rdquo; a V1.</td></tr>
+<tr><td>Ascenso positivo.</td><td>FO</td><td>Ascendiendo por encima de 20 ft, en el despegue y tras un motor y al aire.</td></tr>
+<tr><td>¡Abortar!</td><td>PF</td><td>Cuando pulsas SECONDARY en tierra por debajo de V1 durante el despegue.</td></tr>
+<tr><td>Mil para nivelar. / Comprobado.</td><td>FO / PF</td><td>Al acercarse, a menos de 1000 ft, a una altitud seleccionada en el MCP, en ascenso o descenso.</td></tr>
+<tr><td>Localizador vivo. / Senda viva.</td><td>FO</td><td>En el descenso o la aproximación, cuando se recibe el localizador o la senda de planeo y la desviación está dentro de la escala.</td></tr>
+<tr><td>Mil pies.</td><td>FO</td><td>Descendiendo por 1000 ft sobre el suelo.</td></tr>
+<tr><td>Aerofrenos arriba. / Aerofrenos no arriba.</td><td>FO</td><td>Tras el contacto con la pista; &ldquo;no arriba&rdquo; si no se han extendido en 3 segundos.</td></tr>
+<tr><td>Reversas normales.</td><td>FO</td><td>Las dos reversas desplegadas en la carrera de aterrizaje.</td></tr>
+<tr><td>Sesenta nudos.</td><td>FO</td><td>En la carrera de aterrizaje a 60 kt.</td></tr>
+<tr><td>Comprueba velocidad.</td><td>FO</td><td>Has ordenado flaps o tren por encima de la velocidad límite. No los mueve hasta que la velocidad es correcta.</td></tr>
+<tr><td>Tren arriba. Flaps cinco / uno / arriba. Tren abajo, flaps quince. Flaps treinta / cuarenta. Motor y al aire, flaps quince.</td><td>PF, después FO</td><td>Tus órdenes (PRIMARY) y su confirmación.</td></tr>
+<tr><td>Tripulación de cabina, entrando en pista para despegue. / preparados para el aterrizaje.</td><td>FO</td><td>Flow de entrada en pista; descenso por 10000 ft.</td></tr>
+<tr><td>Gracias. / Cabina asegurada.</td><td>FO</td><td>Después de la llamada por interfono &ldquo;cabina asegurada&rdquo; del tripulante de cabina (ver <em>Tripulación de cabina</em>). El primer oficial da las gracias al tripulante de cabina y te informa.</td></tr>
+<tr><td>Tripulación de cabina, aterrizaje en dos minutos.</td><td>FO</td><td>Tren abajo en la aproximación.</td></tr>
+<tr><td>Libre por la izquierda. / Libre por la derecha.</td><td>PF (tú) / FO</td><td>Cuando pulsas PRIMARY (<em>Clear on the left</em>) antes de rodar; el FO conecta las luces de rodaje.</td></tr>
+<tr><td>Luces de rodaje fuera.</td><td>PF</td><td>Cuando pulsas PRIMARY después de aterrizar.</td></tr>
+</tbody>
+</table>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="chapter" id="fenix">
+<h1>Volar el Fenix A320</h1>
+<p>Virtual Crew también vuela el <strong>Fenix A319, A320 y A321</strong> (versión V3, con motores CFM o IAE) con los
+<strong>procedimientos operativos estándar de Airbus</strong>. Carga el avión y la aplicación lo detecta sola: la ventana principal muestra el módulo
+<em>Fenix A32X</em> en cuanto el Fenix termina de cargar (espera a que la cabina esté lista; con el avión aún cargando, la tripulación permanece inactiva).
+Todo lo de los <a href="#buttons-use">dos botones</a>, las <a href="#interfaces">interfaces</a>, el <a href="#voice-checklists">reconocimiento de voz</a>,
+la <a href="#cabin-crew">tripulación de cabina</a> y el <a href="#dispatcher">despachador</a> funciona igual que con el 737 MAX 8. Este capítulo describe lo que es distinto.</p>
+
+<h2 id="fenix-roles">Roles y qué cambia respecto al 737</h2>
+<ul>
+<li><strong>Tú eres siempre el piloto que vuela (PF)</strong> y el miembro de la tripulación virtual es el <strong>piloto que monitoriza (PM)</strong>, en el asiento que ocupes.
+En este capítulo &ldquo;el PM&rdquo; es el miembro de la tripulación virtual.</li>
+<li><strong>Los motores los arrancas tú.</strong> En el Fenix el arranque es cosa tuya (selector ENG MODE e interruptores ENG MASTER). El PM no dice nada durante el arranque
+y sigue con su flow cuando los dos motores están en marcha.</li>
+<li><strong>Los flows se hacen de memoria</strong> y los checklists se leen después, como en el SOP de Airbus. Los checklists BEFORE START y BEFORE TAKEOFF están
+partidos en dos, <em>down to the line</em> y <em>below the line</em>; cada mitad es una petición de PRIMARY.</li>
+<li><strong>El flight control check</strong> se hace con el sidestick y los pedales mientras ruedas, y el PM canta las deflexiones.</li>
+<li><strong>Los callouts del SOP de Airbus</strong> (<em>Empuje ajustado</em>, <em>Cien nudos</em>, <em>Ascenso positivo</em>, <em>Spoilers</em>,
+<em>Reverse green</em>, <em>Decel</em>&hellip;), más abajo.</li>
+<li>Los briefings, la tripulación de cabina, el despachador y la hoja de carga (con SimBrief, ver <a href="#dispatcher">Despachador y hoja de carga</a>)
+son los mismos que en el 737, con los campos y las frases de Airbus.</li>
+</ul>
+<div class="note">
+<p>La opción <a href="#ssr">SSR policy</a> existe también para el Fenix. VATSIM (por defecto): TCAS en TA/RA en el flow Before start y en STBY en el flow Shutdown.
+IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
+</div>
+
+<h2 id="fenix-flight">El vuelo de un vistazo</h2>
+<table>
+<thead><tr><th class="w20">Fase</th><th class="w30">Empieza cuando&hellip;</th><th>Qué hace el PM / qué ofrece PRIMARY</th></tr></thead>
+<tbody>
+<tr><td>Preflight</td><td>Pulsas <em>Start flight</em>.</td><td>Flow Cockpit preparation. Haz el briefing de salida.</td></tr>
+<tr><td>Before start</td><td>La preparación de 20 minutos está completa.</td><td>Checklist BEFORE START down to the line. Después el flow Before start (beacon) y el checklist BEFORE START below the line.</td></tr>
+<tr><td>Engine start</td><td>Un ENG MASTER está en ON y su motor aún no está en marcha.</td><td>Nada: los motores los arrancas tú.</td></tr>
+<tr><td>After start</td><td>Los dos motores en marcha y estables.</td><td>Flow After start. Después <em>Flight control check</em>.</td></tr>
+<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno suelto, motores en marcha).</td><td>Flow de luces de rodaje, flight control check, checklist BEFORE TAKEOFF down to the line y luego <em>Line-up</em>.</td></tr>
+<tr><td>Before takeoff</td><td>Has pedido el line-up.</td><td>Flow Line-up, checklist BEFORE TAKEOFF below the line y luego <em>Takeoff</em>.</td></tr>
+<tr><td>Takeoff</td><td>Empuje en FLX/MCT o TOGA y más de 40 kt (o la orden <em>Takeoff</em>).</td><td>Llamada del FMA, callouts, <em>Gear up</em>, <em>Flaps one</em>, <em>Flaps zero</em>.</td></tr>
+<tr><td>After takeoff</td><td>En el aire, tren arriba y flaps retraídos.</td><td>Checklist AFTER TAKEOFF.</td></tr>
+<tr><td>Climb</td><td>Checklist AFTER TAKEOFF hecho.</td><td>Flow y callouts de diez mil pies.</td></tr>
+<tr><td>Cruise</td><td>Por encima de 10000 ft, nivelado en la altitud seleccionada en el FCU.</td><td>Briefing de llegada.</td></tr>
+<tr><td>Descent preparation</td><td>El briefing de llegada está hecho.</td><td>Checklist APPROACH.</td></tr>
+<tr><td>Descent</td><td>Descendiendo a más de 1000 ft/min.</td><td>Flow y callouts de diez mil pies.</td></tr>
+<tr><td>Approach</td><td>Por debajo de 10000 ft, descendiendo.</td><td>Órdenes <em>Flaps one / two</em>, <em>Gear down</em>, <em>Flaps three / full</em>; flow Gear down; checklist LANDING.</td></tr>
+<tr><td>Landing</td><td>Por debajo de 50 ft de radioaltímetro o en tierra.</td><td>Callouts de aterrizaje.</td></tr>
+<tr><td>Go-around</td><td>Ascendiendo con empuje FLX/MCT o TOGA en la aproximación.</td><td>Órdenes de motor y al aire.</td></tr>
+<tr><td>After landing</td><td>En tierra, por debajo de 30 kt, spoilers de tierra desarmados (palanca del speedbrake replegada).</td><td>Flow After landing.</td></tr>
+<tr><td>Parking</td><td>Freno de estacionamiento puesto y parado.</td><td>Flow Shutdown y checklist PARKING (con los motores apagados).</td></tr>
+<tr><td>Securing</td><td>Solo en el último vuelo del día, después del checklist PARKING.</td><td>Flow Secure y checklist SECURE.</td></tr>
+</tbody>
+</table>
+
+<h2 id="fenix-flows">Qué hace el PM en cada flow</h2>
+<table>
+<thead><tr><th class="w20">Flow</th><th class="w25">Empieza</th><th>Acciones del PM</th></tr></thead>
+<tbody>
+<tr><td>Cockpit preparation</td><td>Al pulsar <em>Start flight</em></td><td>BAT 1 y 2 AUTO; ENG MODE NORM; APU MASTER ON y APU START (si el APU está apagado); APU BLEED ON; IRS 1, 2 y 3 NAV; SEAT BELTS / NO SMOKING ON; las seis bombas de combustible ON; paneles ADIRS, ELEC e HYD (comprueba).</td></tr>
+<tr><td>Before start</td><td>Checklist BEFORE START down to the line hecho</td><td>BEACON ON; TCAS TA/RA (política VATSIM).</td></tr>
+<tr><td>After start</td><td>Los dos motores en marcha y estables</td><td>ENG MODE NORM; APU BLEED OFF; ENG y WING ANTI ICE (comprueba, según necesidad); APU MASTER OFF; GROUND SPOILERS ARM; compensador de timón neutral (comprueba); flaps en el CONF de despegue del briefing de salida; compensador de cabeceo (comprueba); memo STATUS y N/W STEER DISC (comprueba).</td></tr>
+<tr><td>Taxi lights</td><td>Rodando, a más de 3 kt</td><td>NOSE LIGHT TAXI; RWY TURN OFF ON; AUTOBRAKE MAX (si no está ya seleccionado).</td></tr>
+<tr><td>Line-up</td><td>Pulsas PRIMARY (<em>Line-up</em>)</td><td>TCAS TA/RA; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; PACKS OFF (si está en el briefing); prueba T.O. CONFIG (el PM pulsa el botón).</td></tr>
+<tr><td>Gear up lights</td><td>En el aire, tren arriba (despegue o motor y al aire)</td><td>NOSE LIGHT OFF; RWY TURN OFF OFF; PACKS ON (si el briefing era OFF).</td></tr>
+<tr><td>Subiendo por 10000 ft</td><td>Ascendiendo por 10000 ft</td><td>LANDING LIGHTS RETRACT; SEAT BELTS (comprueba, según necesidad).</td></tr>
+<tr><td>Bajando por 10000 ft</td><td>Descendiendo por debajo de 10000 ft</td><td>LANDING LIGHTS ON; SEAT BELTS ON.</td></tr>
+<tr><td>Gear down</td><td>Aproximación, tren abajo</td><td>NOSE LIGHT T.O.; RWY TURN OFF ON; GROUND SPOILERS ARM; AUTOBRAKE según el briefing.</td></tr>
+<tr><td>After landing</td><td>Desarmas los spoilers de tierra (palanca del speedbrake replegada) fuera de la pista</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; radar meteorológico OFF (comprueba); PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retraídos; TCAS STBY (política IVAO); APU MASTER ON y APU START; ANTI ICE (comprueba); temperatura de frenos (comprueba).</td></tr>
+<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>APU BLEED ON (si el APU está en marcha); BEACON OFF; WING LIGHTS OFF; NOSE LIGHT OFF; RWY TURN OFF OFF; SEAT BELTS OFF; FUEL PUMPS OFF; TCAS STBY (política VATSIM).</td></tr>
+<tr><td>Secure</td><td>Fase Securing</td><td>Slats y flaps (comprueba); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; APU BLEED OFF; APU MASTER OFF; oxígeno y luces de salidas de emergencia (comprueba). Las baterías se quedan encendidas: las apagas tú después del checklist SECURE.</td></tr>
+</tbody>
+</table>
+<p class="small">Los puntos marcados <em>comprueba</em> solo se verifican. Los demás se hacen únicamente si el interruptor no está ya en la posición correcta.</p>
+
+<h2 id="fenix-start">Arranque de motores (el tuyo)</h2>
+<p>Después del checklist BEFORE START below the line, arranca tú los motores: pon el selector ENG MODE en IGN/START y el interruptor ENG MASTER del motor en ON
+(el segundo motor cuando el primero esté estable). La fase pasa a <em>Engine start</em> en cuanto un master está en ON y el motor aún no está en marcha. El PM no dice
+ningún callout. Cuando los dos motores están en marcha y estables, la fase pasa a <em>After start</em> y el PM hace el flow After start, que devuelve el selector ENG MODE a NORM,
+para el APU y arma los spoilers de tierra.</p>
+
+<h2 id="fenix-fcc">Flight control check</h2>
+<p>Cuando el flow After start termina, el botón ofrece <em>Flight control check</em>. Se hace normalmente rodando. Pulsa PRIMARY: dices &ldquo;Flight control check.&rdquo;
+y mueves el sidestick y los pedales del timón, cada eje hasta el tope a los dos lados y de vuelta al neutro. El PM canta <em>Todo arriba / Todo abajo</em> (cabeceo),
+<em>Todo a la izquierda / Todo a la derecha</em> (alabeo y timón) y <em>Neutral</em> cuando cada eje vuelve al centro. Cuando los tres ejes están en neutro el check está hecho y se ofrece
+el checklist BEFORE TAKEOFF, down to the line. <span class="btn sec">SECONDARY</span> termina el check antes de tiempo.</p>
+
+<h2 id="fenix-takeoff">Despegue y llamada del FMA</h2>
+<ol>
+<li>En el punto de espera pulsa PRIMARY (<em>Line-up</em>). El PM hace el flow Line-up y ofrece el checklist BEFORE TAKEOFF below the line.
+Espera el &ldquo;cabina asegurada&rdquo; de la auxiliar, como en el 737.</li>
+<li>Pulsa PRIMARY (<em>Takeoff</em>): dices &ldquo;Despegue.&rdquo; Pon las palancas de gases en FLX/MCT o TOGA.</li>
+<li><strong>Anuncia el FMA.</strong> El botón ofrece ahora <em>FMA call (MAN FLEX)</em> o <em>FMA call (MAN TOGA)</em>, según el detent de las palancas
+(FLX/MCT o TOGA). Pulsa PRIMARY o dilo con la voz: <em>&ldquo;MAN FLEX, SRS, RUNWAY, autothrust blue&rdquo;</em> (o <em>&ldquo;MAN TOGA, SRS, RUNWAY, autothrust blue&rdquo;</em>).
+La llamada es <strong>siempre en inglés</strong>, también con las voces en español; si la dices con acento español se entiende.</li>
+<li>Solo <strong>después de tu llamada</strong> el PM dice <em>&ldquo;Empuje ajustado&rdquo;</em> (a partir de 40 kt). Si no haces la llamada no hay &ldquo;Empuje ajustado&rdquo;:
+se omite, y la llamada del FMA deja de ofrecerse cuando el avión pasa de 80 kt.</li>
+<li>El PM sigue con <em>Cien nudos</em>, <em>Uve uno</em>, <em>Rotaci&oacute;n</em> (un solo <em>Uve uno, rotaci&oacute;n</em> si VR está a menos de 3 kt de V1 o no se conoce)
+y <em>Ascenso positivo</em>. Después de <em>Ascenso positivo</em> ordena el tren (<em>Gear up</em>). Pulsa SECONDARY por debajo de V1 para abortar el despegue (&ldquo;&iexcl;Stop!&rdquo;).</li>
+<li>Por encima de 400 ft el botón ofrece las órdenes de retracción de flaps: <em>Flaps two</em> (solo tras un despegue con CONF 3), <em>Flaps one</em> y <em>Flaps zero</em>.
+Con <em>Flaps zero</em> el PM desarma además los spoilers de tierra un segundo después. Después se ofrece el checklist AFTER TAKEOFF.</li>
+</ol>
+
+<h2 id="fenix-callouts">Callouts</h2>
+<p>Estas son las frases de la tripulación por sí sola, además de los puntos de los checklists. Se muestran como se dicen con las voces en español.</p>
+<table>
+<thead><tr><th class="w30">Frase</th><th class="w15">La dice</th><th>Cuándo</th></tr></thead>
+<tbody>
+<tr><td>Flight control check. / Todo arriba, todo abajo, todo a la izquierda, todo a la derecha, neutral.</td><td>PF, después PM</td><td>Durante el flight control check, en cada deflexión del sidestick y de los pedales.</td></tr>
+<tr><td>Despegue.</td><td>PF (tú)</td><td>Cuando pulsas PRIMARY (<em>Takeoff</em>).</td></tr>
+<tr><td>Man flex, SRS, runway, autothrust blue. / Man toga, SRS, runway, autothrust blue.</td><td>PF (tú)</td><td>Después de poner las palancas en FLX/MCT o TOGA (botón <em>FMA call</em> o voz, en inglés).</td></tr>
+<tr><td>Empuje ajustado.</td><td>PM</td><td>Después de tu llamada del FMA, con las palancas en FLX/MCT o TOGA, a partir de 40 kt. Se omite a partir de 80 kt.</td></tr>
+<tr><td>Cien nudos.</td><td>PM</td><td>A 100 kt.</td></tr>
+<tr><td>Uve uno. / Rotaci&oacute;n.</td><td>PM</td><td>En V1 y en VR (los valores del briefing; si no, los del MCDU). Un solo &ldquo;Uve uno, rotaci&oacute;n.&rdquo; si VR está a menos de 3 kt de V1 o no se conoce.</td></tr>
+<tr><td>Ascenso positivo.</td><td>PM</td><td>Ascendiendo por encima de 15 ft, en el despegue y tras un motor y al aire.</td></tr>
+<tr><td>&iexcl;Stop!</td><td>PF</td><td>Cuando pulsas SECONDARY en tierra por debajo de V1 durante el despegue.</td></tr>
+<tr><td>Tren arriba. Flaps dos / uno / cero.</td><td>PF, después PM</td><td>Tus órdenes (PRIMARY) y su confirmación.</td></tr>
+<tr><td>Diez mil pies, comprobaciones. / Diez mil pies.</td><td>PF / PM</td><td>Al subir y al bajar por 10000 ft; las dice la tripulación sola.</td></tr>
+<tr><td>Flaps uno. Flaps dos. Tren abajo. Flaps tres. Full flaps.</td><td>PF, después PM</td><td>Tus órdenes de aproximación, en este orden. Solo son posibles por debajo de la velocidad límite de cada posición (230, 200, 250 para el tren, 185 y 177 kt). Full flaps no se pide si el briefing es CONF 3.</td></tr>
+<tr><td>Comprueba velocidad.</td><td>PM</td><td>Has ordenado flaps o tren por encima de su velocidad límite. No los mueve hasta que la velocidad sea correcta.</td></tr>
+<tr><td>Pitch, pitch. / Bank, bank.</td><td>PM</td><td>Por debajo de 100 ft de radioaltímetro en la aproximación, cabeceo de más de 10&deg; o alabeo de más de 7&deg;.</td></tr>
+<tr><td>Spoilers. / Sin spoilers.</td><td>PM</td><td>Después del toque; &ldquo;Sin spoilers&rdquo; si no han salido a los 3 segundos.</td></tr>
+<tr><td>Reverse green. / No reverse.</td><td>PM</td><td>Los dos reversores desplegados en la carrera de aterrizaje; &ldquo;No reverse&rdquo; si las palancas están en reversa 2,5 segundos sin reversores desplegados.</td></tr>
+<tr><td>Decel. / No decel.</td><td>PM</td><td>Cuando el avión decelera (autobrake o frenada manual); &ldquo;No decel&rdquo; si no lo hace en los 5 segundos siguientes al toque.</td></tr>
+<tr><td>Setenta nudos.</td><td>PM</td><td>En la carrera de aterrizaje, a 70 kt.</td></tr>
+<tr><td>Go around, flaps. / Flaps tres, dos, uno.</td><td>PF, después PM</td><td>Tu orden de motor y al aire (PRIMARY); el PM sube los flaps un escalón. Después <em>Ascenso positivo</em>, <em>Tren arriba</em>, <em>Flaps uno</em> y <em>Flaps cero</em> como tras un despegue.</td></tr>
+<tr><td>Tripulación de cabina, entrando en pista para despegue. / Tripulación de cabina, aterrizaje en dos minutos. / Cabina asegurada.</td><td>PM</td><td>Como en el 737: ver <a href="#cabin-crew">Tripulación de cabina</a>.</td></tr>
+</tbody>
+</table>
+<div class="note">
+<p>El avión hace él mismo algunos callouts: las alturas del radioaltímetro, <em>MINIMUM</em>, <em>RETARD</em> y los avisos del GPWS. La tripulación virtual nunca los repite.
+El PM no puede leer el FMA del Fenix: los anuncios del FMA son tuyos.</p>
+</div>
+
+<h2 id="fenix-checklists">Checklists</h2>
+<p>El PM lee cada punto (el <em>challenge</em>) y las respuestas funcionan como en el 737 (ver <a href="#checklists">Checklists</a>): los puntos del piloto que vuela los respondes tú con
+PRIMARY (o con la voz), los del PM los responde él y ambos responden los marcados <em>Both</em>. Una respuesta que el avión no confirma da una discrepancia. Los títulos, preguntas y respuestas son en inglés
+con acento español, como en el resto de checklists.</p>
+<table class="plain">
+<thead><tr><th class="w25">Checklist</th><th class="w40">Punto</th><th class="w15">Responde</th><th>Se verifica con</th></tr></thead>
+<tbody>
+<tr><td rowspan="6">BEFORE START, down to the line<br><span class="small">Fase Before start</span></td><td>Cockpit preparation ... Completed</td><td>Both</td><td></td></tr>
+<tr><td>Signs ... On</td><td>PF</td><td>Signs en ON</td></tr>
+<tr><td>ADIRS ... Nav</td><td>PF</td><td>Los tres IRS en NAV</td></tr>
+<tr><td>Fuel quantity ... kg</td><td>PF</td><td>Dices la cantidad (leída del avión)</td></tr>
+<tr><td>Takeoff data ... Set</td><td>PF</td><td></td></tr>
+<tr><td>Baro ref ... Set</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
+<tr><td rowspan="4">BEFORE START, below the line<br><span class="small">Después del flow Before start</span></td><td>Windows and doors ... Closed</td><td>Both</td><td></td></tr>
+<tr><td>Beacon ... On</td><td>PF</td><td>Beacon en ON</td></tr>
+<tr><td>Thrust levers ... Idle</td><td>PF</td><td>Palancas en idle</td></tr>
+<tr><td>Parking brake ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="7">BEFORE TAKEOFF, down to the line<br><span class="small">Después del flight control check</span></td><td>Flight controls ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Flight instruments ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
+<tr><td>Flap setting ... Config</td><td>Both</td><td>Flaps fuera; dices el config puesto (config one plus F, two, three)</td></tr>
+<tr><td>Takeoff speeds and thrust ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>ATC ... Set</td><td>PF</td><td></td></tr>
+<tr><td>ECAM memo ... Takeoff no blue</td><td>PF</td><td></td></tr>
+<tr><td rowspan="7">BEFORE TAKEOFF, below the line<br><span class="small">Después del flow Line-up</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
+<tr><td>Takeoff runway ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>Spoilers ... Armed</td><td>PF</td><td>Spoilers de tierra armados</td></tr>
+<tr><td>T.O. config ... Normal</td><td>PF</td><td>Sin master warning ni caution encendidos</td></tr>
+<tr><td>TCAS ... TA/RA</td><td>PF</td><td>TCAS en TA o TA/RA</td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Packs ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="3">AFTER TAKEOFF<br><span class="small">Flaps retraídos</span></td><td>Landing gear ... Up</td><td>PM</td><td>Tren arriba</td></tr>
+<tr><td>Flaps ... Retracted</td><td>PM</td><td>Flaps arriba</td></tr>
+<tr><td>Packs ... On</td><td>PM</td><td></td></tr>
+<tr><td rowspan="6">APPROACH<br><span class="small">Briefing de llegada hecho</span></td><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
+<tr><td>ECAM status ... Checked</td><td>PF</td><td></td></tr>
+<tr><td>Seat belts ... On</td><td>PF</td><td>Signs en ON</td></tr>
+<tr><td>Baro ref ... Set</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
+<tr><td>Minimum ... Set</td><td>Both</td><td></td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="4">LANDING<br><span class="small">Tren abajo y CONF de aterrizaje</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
+<tr><td>A/THR ... Speed</td><td>PF</td><td>Se acepta &ldquo;Speed&rdquo; u &ldquo;Off&rdquo;</td></tr>
+<tr><td>Autobrake ... Low / Medium / Max</td><td>PF</td><td>Dices el autobrake seleccionado (leído del avión)</td></tr>
+<tr><td>ECAM memo ... Landing no blue</td><td>PF</td><td></td></tr>
+<tr><td rowspan="6">PARKING<br><span class="small">Motores apagados</span></td><td>APU bleed ... On</td><td>PF</td><td></td></tr>
+<tr><td>Engines ... Off</td><td>PF</td><td>Motores apagados</td></tr>
+<tr><td>Seat belts ... Off</td><td>PF</td><td>Signs en OFF</td></tr>
+<tr><td>Exterior lights ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Fuel pumps ... Off</td><td>PF</td><td></td></tr>
+<tr><td>Parking brake and chocks ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="6">SECURE<br><span class="small">Después del flow Secure</span></td><td>ADIRS ... Off</td><td>PF</td><td>Los tres IRS en OFF</td></tr>
+<tr><td>Oxygen ... Off</td><td>PF</td><td></td></tr>
+<tr><td>APU bleed ... Off</td><td>PF</td><td>APU BLEED en OFF</td></tr>
+<tr><td>Emergency exit lights ... Off</td><td>PF</td><td></td></tr>
+<tr><td>Signs ... Off</td><td>PF</td><td>Signs en OFF</td></tr>
+<tr><td>APU and batteries ... Off</td><td>PF</td><td></td></tr>
+</tbody>
+</table>
+<p class="small">PF eres tú, PM el miembro de la tripulación virtual. Un <em>Se verifica con</em> vacío significa que la respuesta se da sin comprobar el avión.</p>
+
+<h2 id="fenix-briefings">Briefings</h2>
+<p>Los dos briefings (<em>Takeoff briefing</em> y <em>Approach briefing</em> en la ventana principal, <em>Briefing</em> en el panel web y en el EFB) se hacen como en
+el 737 (ver <a href="#briefings">Briefings</a>), con los campos de Airbus.</p>
+<h3>Campos del briefing de salida</h3>
+<table>
+<thead><tr><th class="w30">Campo</th><th class="w25">Tipo</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Texto (p. ej. 27L)</td><td>Se dice en voz alta.</td></tr>
+<tr><td>SID</td><td>Texto</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Initial altitude</td><td>Pies o FLxxx</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Transition altitude (ft)</td><td>Número</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Takeoff CONF</td><td>1+F, 2, 3 (por defecto 1+F)</td><td>Se dice; el PM pone la palanca de flaps en el flow After start, el checklist BEFORE TAKEOFF lo lee y las órdenes de retracción de flaps lo siguen.</td></tr>
+<tr><td>FLEX temperature o TOGA</td><td>Texto (p. ej. 58)</td><td>Se dice (&ldquo;Flex cincuenta y ocho&rdquo; o &ldquo;Empuje de despegue TOGA&rdquo;).</td></tr>
+<tr><td>V1, VR, V2</td><td>Números</td><td>Se dicen; se usan para los callouts (los valores del briefing; los del MCDU si no se dan). Se rellenan desde el MCDU cuando el Fenix los facilita.</td></tr>
+<tr><td>Packs for takeoff</td><td>ON, OFF (por defecto ON)</td><td>Con OFF el PM apaga los packs en el line-up y los vuelve a encender tras el tren arriba.</td></tr>
+<tr><td>Engine failure procedure, Threats</td><td>Texto</td><td>Se dicen como &ldquo;como hemos hablado&rdquo;.</td></tr>
+</tbody>
+</table>
+<h3>Campos del briefing de llegada</h3>
+<table>
+<thead><tr><th class="w30">Campo</th><th class="w25">Tipo</th><th>Uso</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Texto</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Approach</td><td>ILS, RNAV, VOR, LOC, NDB, VISUAL</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Minimums (ft)</td><td>Número</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Landing CONF</td><td>3, FULL (por defecto FULL)</td><td>Se dice; con qué órdenes de flaps cuenta el PM (con CONF 3 no hay <em>Full flaps</em>) y qué flaps espera el checklist LANDING.</td></tr>
+<tr><td>Autobrake</td><td>LO, MED, MAX (por defecto MED)</td><td>Se dice; lo pone el PM en el flow Gear down.</td></tr>
+<tr><td>VAPP</td><td>Número</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Go-around altitude</td><td>Pies o FLxxx</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Last flight of the day</td><td>NO o YES</td><td>Con YES, tras el parking sigue la fase Securing.</td></tr>
+<tr><td>Threats</td><td>Texto</td><td>Se dice como &ldquo;como hemos hablado&rdquo;.</td></tr>
+</tbody>
+</table>
+<p>Los campos que dejes vacíos o que no se entiendan no se dicen.</p>
+
+<h3>Briefings hablados</h3>
+<p>Con el reconocimiento de voz (ver <a href="#voice-briefings">Briefings hablados</a>) el briefing del Fenix entiende el CONF, la temperatura FLEX (o TOGA), V1, VR (<em>rotaci&oacute;n</em>), V2,
+los packs, el autobrake, VAPP y el resto de campos anteriores. Ejemplos con las voces en español (ver <a href="#voice-spanish">Reconocimiento de voz en español</a>):</p>
+<table>
+<thead><tr><th class="w15">Briefing</th><th>Ejemplo</th></tr></thead>
+<tbody>
+<tr><td>Salida</td><td><em>Pista dos siete izquierda, config dos, flex cincuenta y ocho, uve uno ciento cuarenta, rotaci&oacute;n ciento cuarenta y cinco, uve dos ciento cincuenta, packs off, altitud inicial cinco mil pies</em></td></tr>
+<tr><td>Llegada</td><td><em>ILS pista cero nueve, m&iacute;nimos doscientos, config full, autobrake medio, vapp ciento treinta y ocho, motor y al aire tres mil pies</em></td></tr>
+</tbody>
+</table>
+<p>Con las voces en inglés el mismo briefing se da en inglés, por ejemplo: <em>Runway two seven left, config two, flex five eight, V1 one four zero, rotate one four five, V2 one five zero, packs off, climb to five thousand feet</em>.</p>
+
+<h2 id="fenix-crew">Tripulación de cabina y despachador</h2>
+<p>La auxiliar y el despachador hacen lo mismo que en el 737 (ver <a href="#cabin-crew">Tripulación de cabina</a> y
+<a href="#dispatcher">Despachador y hoja de carga</a>): el embarque, las puertas, la demostración de seguridad en el arranque de motores, el &ldquo;cabina asegurada&rdquo; antes del
+despegue, los avisos a 10000 ft y tras aterrizar, y la hoja de carga con los datos del simulador y, si has escrito tu SimBrief username, los de tu plan de vuelo.
+El PM avisa a la tripulación de cabina cuando faltan dos minutos para aterrizar (tren abajo) y cuando hay que sentarse para el despegue.</p>
+</section>
+
+<!-- ============================================================ 10 -->
+<section class="chapter" id="troubleshooting">
+<h1>Solución de problemas</h1>
+
+<h2>La aplicación dice que el simulador no está conectado</h2>
+<ul>
+<li>Inicia MSFS 2024. El estado pasa a <em>Simulator not connected</em> (rojo), después a <em>Connecting&hellip;</em> (ámbar) y a <em>Connected to the simulator</em> (verde). La conexión se reintenta automáticamente.</li>
+<li>Si reinicias el simulador, Virtual Crew se reconecta solo. Si estaba configurado para cerrarse cuando el simulador termina, vuelve a iniciarlo.</li>
+</ul>
+
+<h2>&ldquo;Aircraft not supported&rdquo; o &ldquo;No aircraft loaded&rdquo;</h2>
+<p>Carga el <strong>Asobo Boeing 737 MAX 8</strong> o el <strong>Fenix A319/A320/A321</strong>. Los 737 y los Airbus de otros desarrolladores no se reconocen. La tripulación permanece inactiva con cualquier otro avión. Espera a que el avión esté totalmente cargado (no en el menú ni en la pantalla de carga).</p>
+
+<h2>El primer oficial no hace nada, o un mando no se mueve</h2>
+<ul>
+<li>La tripulación solo trabaja mientras la simulación está en marcha: comprueba que el simulador no esté en pausa (mira el registro).</li>
+<li>Pulsa <span class="btn sec">Start flight</span>. Hasta entonces la tripulación está inactiva.</li>
+<li>Mira la fase y el texto del botón primary. Si la fase es incorrecta, fuérzala (<a href="#forcing">Forzar la fase</a>).</li>
+<li>En los ajustes, en <em>Cockpit tests</em>, ejecuta una acción como <em>Landing lights ON</em>. Si el interruptor no se mueve, los eventos de entrada del avión no responden: reinicia el vuelo.</li>
+<li>Si un punto de un checklist no se puede verificar, pulsa <span class="btn sec">SECONDARY</span> para omitirlo.</li>
+</ul>
+
+<h2>Probe aircraft variables (diagnóstico)</h2>
+<p>Una herramienta para probar un avión que Virtual Crew aún no soporta (por ejemplo, para ayudar a añadirlo). Funciona con cualquier avión cargado.</p>
+<ol>
+<li>Carga el avión en un vuelo y espera a que esté listo.</li>
+<li>Abre los ajustes. En <em>Cockpit tests</em> pulsa <span class="btn sec">Probe aircraft variables&hellip;</span>, acepta la lista que se ofrece (<span class="mono">probe\fenix-a32x.txt</span>, junto a <span class="mono">virtualcrew.exe</span>) o elige otra. El botón pasa a indicar <em>ON</em>; púlsalo de nuevo para parar.</li>
+<li>Maneja los mandos de la cabina de uno en uno. Cada variable se registra una vez con su valor inicial y después en cada cambio, en líneas que empiezan por <span class="mono">PROBE</span>, por ejemplo <span class="mono">PROBE L:S_OH_EXT_LT_BEACON 0 -&gt; 1</span>.</li>
+<li>Opcional: <span class="btn sec">Write test&hellip;</span> escribe una variable (set, pulse o step) y registra el valor leído un segundo después, para ver si el mando se mueve.</li>
+<li>Para la sonda y envía el archivo <span class="mono">probe-&lt;fecha&gt;-&lt;hora&gt;.log</span> de la carpeta <span class="mono">Documentos\VirtualCrew</span> (la misma carpeta que <span class="mono">virtualcrew.log</span>, que tiene las mismas líneas).</li>
+</ol>
+
+<h2>No oigo a la tripulación</h2>
+<ul>
+<li>Comprueba el control <em>Volume</em> de los ajustes y el mezclador de volumen de Windows (la aplicación es <em>Virtual Crew</em>). Las voces se reproducen en el dispositivo de reproducción predeterminado de Windows.</li>
+<li>La carpeta <span class="mono">voices</span> (con una subcarpeta por idioma, p. ej. <span class="mono">en</span>, que contiene <span class="mono">phrases.json</span> y las subcarpetas <span class="mono">male</span> y <span class="mono">female</span>) debe estar junto a <span class="mono">virtualcrew.exe</span>. Si las listas de voces de los ajustes están vacías, reinstala.</li>
+<li>Los anuncios a la cabina son más bajos a propósito: se reproducen al <em>Cabin volume</em> (60 % de <em>Volume</em> por defecto). Si no oyes en absoluto al tripulante de cabina, comprueba que <em>Cabin crew enabled</em> esté activado y que las grabaciones de la tripulación de cabina estén en <span class="mono">voices</span> (carpetas <span class="mono">attendant-female</span> y <span class="mono">attendant-male</span> del idioma, y <span class="mono">effects</span>); sin ellas las frases son silenciosas.</li>
+<li>Las voces de los dos asientos son distintas. Comprueba <em>Captain voice</em> y <em>First officer voice</em>.</li>
+</ul>
+
+<h2>El botón PRIMARY o SECONDARY no hace nada</h2>
+<ul>
+<li>Comprueba la asignación en los ajustes. Para un atajo de teclado, asegúrate de que otro programa no usa la misma combinación.</li>
+<li>Para un mando de juego, vuelve a pulsar el campo de captura y pulsa el botón; el botón debe ser uno de los 32 primeros del mando.</li>
+<li>Si usas el tipo <em>Simulator event</em>, el evento debe estar asignado en los controles del simulador. Si no está disponible ahí, usa en su lugar un atajo de teclado o un botón de mando.</li>
+<li>Siempre puedes pulsar los botones en la ventana, el panel o el EFB.</li>
+</ul>
+
+<h2>Las teclas llegan al simulador mientras escribo en un formulario de briefing</h2>
+<p>El panel pide a la aplicación que capture el teclado mientras un campo tiene el foco. Esto tarda un momento y, en algunas situaciones, la petición no llega. Haz clic de nuevo dentro del campo,
+o rellena el briefing en la <strong>ventana de escritorio</strong> o en un <strong>navegador web</strong> (<span class="mono">http://localhost:47820</span>), donde este problema no existe. La captura se libera sola
+tras 60 segundos sin actividad, y cuando sales del campo, envías o cancelas el formulario.</p>
+
+<h2>El panel no aparece en la barra de herramientas, o está vacío</h2>
+<ul>
+<li>Comprueba que las carpetas <span class="mono">virtualcrew-toolbar</span> y <span class="mono">virtualcrew-efb</span> están dentro de la carpeta Community de <em>tu</em> instalación del simulador (Store o Steam, ver
+<a href="#community">paquetes de Community</a>) y reinicia MSFS después de copiarlas.</li>
+<li>Si el panel muestra <em>Virtual Crew is not running</em>, inicia <span class="mono">virtualcrew.exe</span>. El panel se conecta solo en 3 segundos.</li>
+<li>Abre <span class="mono">http://localhost:47820</span> en un navegador. Si la página no se abre, la aplicación no está en marcha o hay otro programa que usa el puerto.</li>
+</ul>
+
+<h2>Cerré la ventana y no encuentro la aplicación</h2>
+<p>Está en la bandeja del sistema. Haz clic en el icono (o abre el área de desbordamiento junto al reloj) y elige <em>Show</em>. Para salir, usa <em>Quit</em> en el mismo menú.</p>
+
+<h2>La aplicación no se inicia con el simulador</h2>
+<p>Revisa <span class="mono">exe.xml</span> (ver <a href="#exe-xml">Iniciar con el simulador</a>): el bloque debe estar dentro de <span class="mono">&lt;SimBase.Document&gt;</span>, <span class="mono">&lt;Disabled&gt;</span> debe ser <span class="mono">False</span> y
+<span class="mono">&lt;Path&gt;</span> debe apuntar a la ubicación real de <span class="mono">virtualcrew.exe</span>.</p>
+
+<h2>La tripulación está en la fase equivocada, o un flow no se inicia</h2>
+<p>Usa los botones de fase anterior/siguiente para pasar a la fase correcta, o <em>Reset flight</em> y empieza de nuevo. Un flow solo se inicia en su propia fase y, en algunos casos, después de hacer un checklist o un briefing
+(por ejemplo, Descent preparation necesita el briefing de aproximación).</p>
+
+<h2>Informar de un problema</h2>
+<p>Virtual Crew escribe un registro de diagnóstico en <span class="mono">Documents\VirtualCrew\virtualcrew.log</span> (el registro de la ejecución anterior se conserva como <span class="mono">virtualcrew.previous.log</span>); adjúntalo cuando informes de un problema.</p>
+
+<h2>Restablecer los ajustes</h2>
+<p>Cierra la aplicación y borra <span class="mono">%LOCALAPPDATA%\VirtualCrew\VirtualCrew\settings.json</span>. La próxima vez se usarán los valores por defecto.</p>
+</section>
+
+<!-- ============================================================ 11 -->
+<section class="chapter" id="uninstall">
+<h1>Desinstalación</h1>
+
+<h2>Con el instalador</h2>
+<p>Cierra Virtual Crew (icono de la bandeja, <em>Quit</em>) y desinstálalo desde <em>Aplicaciones instaladas</em> de Windows (Configuración &rarr; Aplicaciones) o ejecuta <span class="mono">uninstall.exe</span> desde la carpeta de instalación. Elimina los
+archivos de la aplicación, los paquetes <span class="mono">virtualcrew-toolbar</span> y <span class="mono">virtualcrew-efb</span> de la carpeta Community, la entrada de Virtual Crew de <span class="mono">exe.xml</span>, el acceso directo y
+la entrada del registro.</p>
+
+<h2>Instalación manual</h2>
+<ol>
+<li>Cierra la aplicación y borra su carpeta.</li>
+<li>Borra las carpetas <span class="mono">virtualcrew-toolbar</span> y <span class="mono">virtualcrew-efb</span> de la carpeta Community.</li>
+<li>Quita de <span class="mono">exe.xml</span> el bloque <span class="mono">&lt;Launch.Addon&gt;</span> de Virtual Crew.</li>
+</ol>
+
+<div class="note">
+<p>El desinstalador no elimina tus ajustes de <span class="mono">%LOCALAPPDATA%\VirtualCrew</span>. Borra la carpeta tú mismo si no los necesitas.</p>
+</div>
+</section>
+
+<!-- ============================================================ 12 -->
+<section class="chapter" id="license">
+<h1>Licencia y créditos</h1>
+
+<h2>Licencia</h2>
+<p>Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft).</p>
+<p>Virtual Crew es software libre bajo la <strong>Licencia Pública General de GNU, versión 3 o posterior</strong>, con un <strong>permiso adicional</strong> para enlazar con el SDK de Microsoft Flight Simulator
+(SimConnect). Se distribuye <strong>sin ninguna garantía</strong>. Los textos están en <span class="mono">LICENSE.txt</span> (instalado junto a la aplicación), <span class="mono">LICENSE-EXCEPTION.txt</span> y
+<span class="mono">THIRD-PARTY-NOTICES.txt</span>; la ventana de ajustes enlaza con ellos. El código fuente está disponible en el repositorio del proyecto. Estos textos legales están en inglés, que es la versión que rige.</p>
+<p>Los nombres y logotipos de <strong>Virtual Crew</strong> y de <strong>Jacinsoft</strong> no están cubiertos por la licencia (ver <span class="mono">branding/TRADEMARKS.md</span> en el repositorio).</p>
+
+<h2>Componentes de terceros</h2>
+<table>
+<thead><tr><th class="w35">Componente</th><th>Licencia</th></tr></thead>
+<tbody>
+<tr><td>Qt 6.8.1 (Core, Gui, Widgets, Network, Multimedia, WebSockets, Svg)</td><td>GNU LGPL versión 3, como DLL sin modificar junto al ejecutable.</td></tr>
+<tr><td>Qt HTTP Server</td><td>GNU GPL versión 3.</td></tr>
+<tr><td>FFmpeg 7 (tal como está compilado para Qt Multimedia)</td><td>GNU LGPL versión 2.1 o posterior, como DLL sin modificar.</td></tr>
+<tr><td>SDK de Microsoft Flight Simulator 2024, SimConnect</td><td>Licencia del SDK de Microsoft Flight Simulator; no cubierto por la GPL.</td></tr>
+<tr><td>Runtime de Microsoft Visual C++</td><td>Términos de redistribución de Microsoft.</td></tr>
+<tr><td>API del EFB del SDK de MSFS 2024 (app del EFB)</td><td>MIT.</td></tr>
+<tr><td>miniz 3.0.2 (instalador)</td><td>MIT.</td></tr>
+<tr><td>Voces</td><td>Generadas con el sintetizador de voz Piper. Masculina: <span class="mono">en_US-joe-medium</span> (datos de entrenamiento CC0). Femenina: <span class="mono">en_US-kristin-medium</span> (datos de entrenamiento de dominio público).</td></tr>
+<tr><td>Voces en español</td><td>Generadas con Piper. Masculina: <span class="mono">es_ES-davefx-medium</span> (datos de entrenamiento CC0). Femenina, tripulantes de cabina y despachador: <span class="mono">es_ES-sharvard-medium</span> (corpus Sharvard, <a href="https://datashare.ed.ac.uk/handle/10283/574">datashare.ed.ac.uk/handle/10283/574</a>, CC BY 3.0).</td></tr>
+<tr><td>Reconocimiento de voz Vosk y sus modelos</td><td>Motor (con sus DLL de runtime MinGW) y los modelos <span class="mono">vosk-model-small-en-us-0.15</span> y <span class="mono">vosk-model-small-es-0.42</span>, de Alpha Cephei: licencia Apache 2.0.</td></tr>
+<tr><td>Voz del despachador y tipografía de la hoja de carga</td><td>La voz inglesa del despachador (&ldquo;Brian&rdquo; de la biblioteca de voces de ElevenLabs) se genera con ElevenLabs en los mismos términos que el audio de la tripulación de cabina. La tipografía manuscrita de la hoja de carga es Kalam (SIL Open Font License 1.1).</td></tr>
+<tr><td>Audio de la tripulación de cabina</td><td>Voces inglesas de los tripulantes de cabina (&ldquo;Alice&rdquo; y &ldquo;Daniel&rdquo; de la biblioteca de voces) y efectos de sonido de cabina generados con <a href="https://elevenlabs.io">ElevenLabs</a> (texto a voz y efectos de sonido) con un plan gratuito, que exige atribución y no permite el uso comercial. Estos archivos no están cubiertos por la GPL; se distribuyen bajo las condiciones de servicio de ElevenLabs, que debe respetar quien los reutilice.</td></tr>
+</tbody>
+</table>
+
+<h2>Créditos</h2>
+<p>Diseñado y desarrollado por <strong>Jacinsoft</strong>. Microsoft Flight Simulator, Boeing y 737 MAX son marcas registradas de sus respectivos propietarios; Virtual Crew es un proyecto independiente y no cuenta con su respaldo.</p>
+
+<div class="center keep" style="margin-top:10mm">
+  <img src="images/jacinsoft-256.png" alt="Jacinsoft" style="width:16mm;height:16mm;display:block;margin:0 auto 1.5mm">
+  <div class="small">Virtual Crew {{VERSION}} &middot; Jacinsoft</div>
+</div>
+</section>
+
+</body>
+</html>

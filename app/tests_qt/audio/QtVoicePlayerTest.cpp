@@ -196,31 +196,37 @@ TEST(QtVoicePlayer, MissingRecordingIsSilentAndLastsAsLongAsItsTextTakesToBeRead
     EXPECT_EQ(player.durationMs("attendant-female", "hello"), 8000);  // same language: cache kept
 }
 
-TEST(QtVoicePlayer, SoundEffectsAreLanguageIndependentAndTakeTheirDurationFromTheCatalogue) {
+TEST(QtVoicePlayer, SoundEffectsAreLanguageIndependentAndTakeTheirDurationFromTheCommonCatalogue) {
     QTemporaryDir dir;
     ASSERT_TRUE(dir.isValid());
     const QDir root(dir.path());
     ASSERT_TRUE(root.mkpath("en"));
     ASSERT_TRUE(root.mkpath("es/male"));
-    ASSERT_TRUE(root.mkpath("effects"));
+    ASSERT_TRUE(root.mkpath("common/effects"));
     QFile en(root.filePath("en/phrases.json"));
     ASSERT_TRUE(en.open(QIODevice::WriteOnly));
-    en.write(R"({"lines":{"hello":{"text":"Hello."}},"effects":{"doorKnock":{"prompt":"two knocks","durationSeconds":2.0}}})");
+    en.write(R"({"lines":{"hello":{"text":"Hello."}}})");
     en.close();
-    QFile es(root.filePath("es/phrases.json"));
+    QFile es(root.filePath("es/phrases.json"));  // no "effects" section in any language catalogue
     ASSERT_TRUE(es.open(QIODevice::WriteOnly));
     es.write(R"({"lines":{"hello":{"text":"Hola."}}})");
     es.close();
+    QFile common(root.filePath("common/effects.json"));
+    ASSERT_TRUE(common.open(QIODevice::WriteOnly));
+    common.write(R"({"effects":{"doorKnock":{"prompt":"two knocks","durationSeconds":2.0}}})");
+    common.close();
 
     EXPECT_EQ(QtVoicePlayer::filePath(dir.path(), "es", "effects", "doorKnock"),
-              root.filePath("effects/vcrew_effect_door_knock.wav"));
+              root.filePath("common/effects/vcrew_effect_door_knock.wav"));
     QtVoicePlayer player(dir.path(), "es");
-    EXPECT_EQ(player.durationMs("effects", "doorKnock"), 2000);  // missing file: the catalogue of English says 2 s
+    EXPECT_EQ(player.durationMs("effects", "doorKnock"), 2000);  // missing file: the common catalogue says 2 s
     EXPECT_FALSE(player.durationMs("effects", "paChime").has_value());
 
-    makeRecording(dir.filePath("effects/vcrew_effect_door_knock.wav"), 22050, 22050 * 2 * 3 / 2);  // 1.5 s
+    makeRecording(dir.filePath("common/effects/vcrew_effect_door_knock.wav"), 22050, 22050 * 2 * 3 / 2);  // 1.5 s
     QtVoicePlayer recorded(dir.path(), "en");
     EXPECT_EQ(recorded.durationMs("effects", "doorKnock"), 1500);
+    QtVoicePlayer spanish(dir.path(), "es");
+    EXPECT_EQ(spanish.durationMs("effects", "doorKnock"), 1500);  // the same effect in every language
 }
 
 TEST(QtVoicePlayer, AFlightAttendantLineNotRecordedInTheChosenVoiceUsesTheOtherOne) {
@@ -244,4 +250,70 @@ TEST(QtVoicePlayer, TheFlightAttendantAndTheDispatcherAreNotOfferedAsPilotVoices
     QtVoicePlayer player(dir.path());
     EXPECT_EQ(player.availableVoices(), (QStringList{"female", "male"}));
     EXPECT_EQ(QtVoicePlayer::availableLanguages(dir.path())[0].voices, (std::vector<std::string>{"female", "male"}));
+}
+
+namespace {
+
+/** A language with a PA line, an interphone line and a cockpit line; "bilingual" sets "bilingualPa" */
+void makePaLanguage(const QDir& root, const QString& lang, bool bilingual) {
+    ASSERT_TRUE(root.mkpath(lang + "/attendant-female"));
+    QFile catalogue(root.filePath(lang + "/phrases.json"));
+    ASSERT_TRUE(catalogue.open(QIODevice::WriteOnly));
+    catalogue.write(QString(R"({"language":{"code":"%1","name":"%1"},%2"lines":{
+        "paLine":{"text":"Hola a todos.","speaker":"attendant","channel":"pa"},
+        "interphoneLine":{"text":"Comandante.","speaker":"attendant","channel":"interphone"},
+        "plain":{"text":"Hola."}}})")
+                        .arg(lang, bilingual ? R"("bilingualPa":true,)" : "")
+                        .toUtf8());
+}
+
+}  // namespace
+
+TEST(QtVoicePlayer, BilingualPaIsFollowedByTheEnglishRecordingOfTheSameVoiceAndCountsBothParts) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QDir root(dir.path());
+    makePaLanguage(root, "en", false);
+    ASSERT_TRUE(root.mkpath("en/attendant-male"));
+    makePaLanguage(root, "es", true);
+    ASSERT_TRUE(root.mkpath("es/attendant-male"));
+    makeRecording(dir.filePath("es/attendant-female/vcrew_attendant-female_pa_line.wav"), 22050, 22050 * 2 * 2);  // 2 s
+    makeRecording(dir.filePath("en/attendant-female/vcrew_attendant-female_pa_line.wav"), 22050, 22050 * 2 * 3 / 2);  // 1.5 s
+    makeRecording(dir.filePath("es/attendant-male/vcrew_attendant-male_pa_line.wav"), 22050, 22050 * 2);  // 1 s
+    makeRecording(dir.filePath("en/attendant-female/vcrew_attendant-female_interphone_line.wav"), 22050, 22050 * 2);
+    makeRecording(dir.filePath("es/attendant-female/vcrew_attendant-female_interphone_line.wav"), 22050, 22050 * 2);
+
+    QtVoicePlayer player(dir.path(), "es");
+    EXPECT_EQ(player.englishFollowUp("attendant-female", "paLine"),
+              root.filePath("en/attendant-female/vcrew_attendant-female_pa_line.wav"));
+    EXPECT_EQ(player.durationMs("attendant-female", "paLine"), 2000 + QtVoicePlayer::BILINGUAL_GAP_MS + 1500);
+    // the other variant has no English recording: only the Spanish one
+    EXPECT_TRUE(player.englishFollowUp("attendant-male", "paLine").isEmpty());
+    EXPECT_EQ(player.durationMs("attendant-male", "paLine"), 1000);
+    // only the PA lines are repeated
+    EXPECT_TRUE(player.englishFollowUp("attendant-female", "interphoneLine").isEmpty());
+    EXPECT_EQ(player.durationMs("attendant-female", "interphoneLine"), 1000);
+
+    QtVoicePlayer english(dir.path(), "en");  // English is never repeated
+    EXPECT_TRUE(english.englishFollowUp("attendant-female", "paLine").isEmpty());
+
+    // an English recording of the missing Spanish one still counts: silent first part (estimated), then English
+    QFile::remove(dir.filePath("es/attendant-female/vcrew_attendant-female_pa_line.wav"));
+    QtVoicePlayer silent(dir.path(), "es");
+    const auto total = silent.durationMs("attendant-female", "paLine");
+    ASSERT_TRUE(total.has_value());
+    EXPECT_GT(*total, 1500 + QtVoicePlayer::BILINGUAL_GAP_MS);
+}
+
+TEST(QtVoicePlayer, WithoutTheBilingualFlagAPaIsNotRepeated) {
+    QTemporaryDir dir;
+    ASSERT_TRUE(dir.isValid());
+    const QDir root(dir.path());
+    makePaLanguage(root, "en", false);
+    makePaLanguage(root, "es", false);
+    makeRecording(dir.filePath("es/attendant-female/vcrew_attendant-female_pa_line.wav"), 22050, 22050 * 2);
+    makeRecording(dir.filePath("en/attendant-female/vcrew_attendant-female_pa_line.wav"), 22050, 22050 * 2);
+    QtVoicePlayer player(dir.path(), "es");
+    EXPECT_TRUE(player.englishFollowUp("attendant-female", "paLine").isEmpty());
+    EXPECT_EQ(player.durationMs("attendant-female", "paLine"), 1000);
 }

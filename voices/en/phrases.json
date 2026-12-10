@@ -1,5 +1,5 @@
 {
-  "comment": "Single source of the phrases of the virtual crew in this language. 'text' is what is spoken, written for the speech synthesiser. The identifiers are used by the code (PhraseId); the recordings are voices/<language>/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py --lang <language>. The dispatcher (voice \"dispatcher\", ElevenLabs) has \"speaker\": \"dispatcher\" and \"channel\": \"cockpit\", unprocessed. Cabin crew lines have \"speaker\": \"attendant\" and \"engine\": \"elevenlabs\": they are produced with ElevenLabs (generate_elevenlabs.py), not Piper, and \"channel\" tells how they are heard: \"pa\" (cabin loudspeakers, processed by pa_effect.py) or \"interphone\" (cockpit, unprocessed). \"effects\" are language independent sound effects (voices/effects/vcrew_effect_<snake>.wav) generated with ElevenLabs sound generation.",
+  "comment": "Single source of the phrases of the virtual crew in this language. 'text' is the real text of the phrase (shown in the interface, used by the speech recognition) and, unless the line has a 'speak' field, what the speech synthesiser reads, so it is written for the synthesiser. Optional 'speak' = what the synthesiser reads instead of 'text' (respelled text, e.g. English read with a Spanish accent by a Spanish voice). The identifiers are used by the code (PhraseId); the recordings are voices/<language>/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py --lang <language>. The dispatcher (voice \"dispatcher\") has \"speaker\": \"dispatcher\" and \"channel\": \"cockpit\", unprocessed. Cabin crew lines have \"speaker\": \"attendant\" and \"engine\": \"elevenlabs\": they are produced with ElevenLabs (generate_elevenlabs.py), not Piper, and \"channel\" tells how they are heard: \"pa\" (cabin loudspeakers, processed by pa_effect.py) or \"interphone\" (cockpit, unprocessed). The language independent sound effects (door knock, chimes) are not here: see voices/common/effects.json. Voice settings (object \"voices\"): \"model\" (Piper), optional \"speaker\" (speaker id of a multi-speaker Piper model), optional \"pitchSemitones\" (pitch shift at the same duration, generate_voices.py), or \"engine\": \"elevenlabs\". Optional \"bilingualPa\": true at the top (non-English languages): every cabin PA (\"channel\": \"pa\") is followed by the English recording of the same line and voice. The phrases numHundreds1..9 are one phrase per hundred (Spanish hundreds are irregular).",
   "language": {
     "code": "en",
     "name": "English"
@@ -33,6 +33,12 @@
     },
     "thrustSet": {
       "text": "Thrust set."
+    },
+    "fmaManFlexSrsRunway": {
+      "text": "Man flex, S R S, runway, autothrust blue."
+    },
+    "fmaManTogaSrsRunway": {
+      "text": "Man toga, S R S, runway, autothrust blue."
     },
     "eightyKnots": {
       "text": "Eighty knots."
@@ -177,6 +183,12 @@
     },
     "shutdownChecklistComplete": {
       "text": "Shutdown checklist complete."
+    },
+    "parkingChecklist": {
+      "text": "Parking checklist."
+    },
+    "parkingChecklistComplete": {
+      "text": "Parking checklist complete."
     },
     "secureChecklist": {
       "text": "Secure checklist."
@@ -442,6 +454,24 @@
     "brAnyQuestions": {
       "text": "Any questions?"
     },
+    "brConf": {
+      "text": "Configuration"
+    },
+    "brFlex": {
+      "text": "Flex"
+    },
+    "brToga": {
+      "text": "Toga"
+    },
+    "brPacks": {
+      "text": "Packs"
+    },
+    "brVapp": {
+      "text": "Vee app"
+    },
+    "brTransitionAltitude": {
+      "text": "Transition altitude"
+    },
     "noQuestions": {
       "text": "No questions."
     },
@@ -490,8 +520,32 @@
     "numNine": {
       "text": "Niner"
     },
-    "numHundred": {
-      "text": "hundred"
+    "numHundreds1": {
+      "text": "One hundred"
+    },
+    "numHundreds2": {
+      "text": "Two hundred"
+    },
+    "numHundreds3": {
+      "text": "Three hundred"
+    },
+    "numHundreds4": {
+      "text": "Four hundred"
+    },
+    "numHundreds5": {
+      "text": "Five hundred"
+    },
+    "numHundreds6": {
+      "text": "Six hundred"
+    },
+    "numHundreds7": {
+      "text": "Seven hundred"
+    },
+    "numHundreds8": {
+      "text": "Eight hundred"
+    },
+    "numHundreds9": {
+      "text": "Nine hundred"
     },
     "numThousand": {
       "text": "thousand"
@@ -717,59 +771,234 @@
       "speaker": "attendant",
       "engine": "elevenlabs",
       "channel": "pa"
-    }
-  },
-  "effects": {
-    "doorKnock": {
-      "prompt": "Three quick, firm knocks with the knuckles on a closed aircraft cockpit door, dry and close, no voices, no background noise.",
-      "durationSeconds": 2.0,
-      "edit": {
-        "segments": [
-          [
-            0.135,
-            0.335
-          ],
-          [
-            0.545,
-            0.745
-          ],
-          [
-            0.98,
-            1.2
-          ]
-        ],
-        "fadeOut": 0.08,
-        "gateDb": -33,
-        "peakDb": -4
-      }
     },
-    "paChime": {
-      "prompt": "On-board airliner passenger address chime, as heard inside the cabin of a Boeing jet: a bright, high-pitched electronic two-tone hi-lo chime, clean sine-like tones, short ring, no voices, no background noise.",
-      "durationSeconds": 2.0,
-      "edit": {
-        "notes": [
-          {
-            "ratio": 0.667,
-            "at": 0.0
-          },
-          {
-            "ratio": 0.53,
-            "at": 0.5
-          }
-        ],
-        "noteDecay": 0.3,
-        "end": 1.6,
-        "fadeOut": 0.15,
-        "peakDb": -8
-      }
+    "positiveClimb": {
+      "text": "Positive climb."
     },
-    "interphoneChime": {
-      "prompt": "Airliner cockpit interphone call from the cabin crew: a vibrating electronic warble, two high tones alternating very fast like an incoming fax machine or an old telephone ringer trill, about one second long, no voices, no background noise.",
-      "durationSeconds": 1.5,
-      "edit": {
-        "fadeOut": 0.2,
-        "peakDb": -9
-      }
+    "oneHundredKnots": {
+      "text": "One hundred knots."
+    },
+    "flapsTwo": {
+      "text": "Flaps two."
+    },
+    "flapsThree": {
+      "text": "Flaps three."
+    },
+    "flapsFull": {
+      "text": "Full flaps."
+    },
+    "flapsZero": {
+      "text": "Flaps zero."
+    },
+    "gearDown": {
+      "text": "Gear down."
+    },
+    "goAroundFlaps": {
+      "text": "Go around, flaps."
+    },
+    "stop": {
+      "text": "Stop."
+    },
+    "spoilers": {
+      "text": "Spoilers."
+    },
+    "noSpoilers": {
+      "text": "No spoilers."
+    },
+    "reverseGreen": {
+      "text": "Reverse green."
+    },
+    "noReverse": {
+      "text": "No reverse."
+    },
+    "decel": {
+      "text": "Decel."
+    },
+    "noDecel": {
+      "text": "No decel."
+    },
+    "seventyKnots": {
+      "text": "Seventy knots."
+    },
+    "pitchPitch": {
+      "text": "Pitch, pitch."
+    },
+    "bankBank": {
+      "text": "Bank, bank."
+    },
+    "tenThousandChecks": {
+      "text": "Ten thousand feet checks."
+    },
+    "tenThousandFeet": {
+      "text": "Ten thousand feet."
+    },
+    "fullUp": {
+      "text": "Full up."
+    },
+    "fullDown": {
+      "text": "Full down."
+    },
+    "beforeStartDownToLine": {
+      "text": "Before start checklist, down to the line."
+    },
+    "beforeStartBelowLine": {
+      "text": "Before start checklist, below the line."
+    },
+    "beforeStartDownToLineComplete": {
+      "text": "Before start, down to the line, complete."
+    },
+    "beforeTakeoffDownToLine": {
+      "text": "Before takeoff checklist, down to the line."
+    },
+    "beforeTakeoffBelowLine": {
+      "text": "Before takeoff checklist, below the line."
+    },
+    "beforeTakeoffDownToLineComplete": {
+      "text": "Before takeoff, down to the line, complete."
+    },
+    "clCockpitPrep": {
+      "text": "Cockpit preparation?"
+    },
+    "clSigns": {
+      "text": "Signs?"
+    },
+    "clAdirs": {
+      "text": "ADIRS?"
+    },
+    "clFuelQuantity": {
+      "text": "Fuel quantity?"
+    },
+    "clTakeoffData": {
+      "text": "Takeoff data?"
+    },
+    "clBaroRef": {
+      "text": "Baro reference?"
+    },
+    "clWindowsDoors": {
+      "text": "Windows and doors?"
+    },
+    "clBeacon": {
+      "text": "Beacon?"
+    },
+    "clThrustLevers": {
+      "text": "Thrust levers?"
+    },
+    "clBriefing": {
+      "text": "Briefing?"
+    },
+    "clFlapSetting": {
+      "text": "Flap setting?"
+    },
+    "clTakeoffSpeeds": {
+      "text": "Takeoff speeds and thrust?"
+    },
+    "clAtc": {
+      "text": "ATC?"
+    },
+    "clEcamMemo": {
+      "text": "ECAM memo?"
+    },
+    "clCabinCrew": {
+      "text": "Cabin crew?"
+    },
+    "clTakeoffRunway": {
+      "text": "Takeoff runway?"
+    },
+    "clSpoilers": {
+      "text": "Spoilers?"
+    },
+    "clToConfig": {
+      "text": "T.O. config?"
+    },
+    "clTcas": {
+      "text": "TCAS?"
+    },
+    "clEngineMode": {
+      "text": "Engine mode selector?"
+    },
+    "clEcamStatus": {
+      "text": "ECAM status?"
+    },
+    "clSeatBelts": {
+      "text": "Seat belts?"
+    },
+    "clMinimum": {
+      "text": "Minimum?"
+    },
+    "clAthr": {
+      "text": "Autothrust?"
+    },
+    "clApuBleed": {
+      "text": "APU bleed?"
+    },
+    "clEngines": {
+      "text": "Engines?"
+    },
+    "clExtLights": {
+      "text": "Exterior lights?"
+    },
+    "clParkBrakeChocks": {
+      "text": "Parking brake and chocks?"
+    },
+    "clOxygen": {
+      "text": "Oxygen?"
+    },
+    "clApuBattery": {
+      "text": "APU and batteries?"
+    },
+    "respNav": {
+      "text": "Nav."
+    },
+    "respIdle": {
+      "text": "Idle."
+    },
+    "respAsRequired": {
+      "text": "As required."
+    },
+    "respClosed": {
+      "text": "Closed."
+    },
+    "respConfirmed": {
+      "text": "Confirmed."
+    },
+    "respTakeoffNoBlue": {
+      "text": "Takeoff no blue."
+    },
+    "respAdvised": {
+      "text": "Advised."
+    },
+    "respNormal": {
+      "text": "Normal."
+    },
+    "respTaRa": {
+      "text": "TA RA."
+    },
+    "respRetracted": {
+      "text": "Retracted."
+    },
+    "respLandingNoBlue": {
+      "text": "Landing no blue."
+    },
+    "respLow": {
+      "text": "Low."
+    },
+    "respMedium": {
+      "text": "Medium."
+    },
+    "respSpeed": {
+      "text": "Speed."
+    },
+    "confOnePlusF": {
+      "text": "Config one plus F."
+    },
+    "confTwo": {
+      "text": "Config two."
+    },
+    "confThree": {
+      "text": "Config three."
+    },
+    "confFull": {
+      "text": "Config full."
     }
   }
 }

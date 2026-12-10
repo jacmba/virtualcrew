@@ -4,7 +4,10 @@
 #include <cmath>
 #include <limits>
 
+#include "application/crew/FlightPlanCheck.h"
+#include "application/crew/LoadSheetBuilder.h"
 #include "application/voice/SpeechText.h"
+#include "application/voice/SpeechWords.h"
 #include "application/voice/SpokenBriefing.h"
 #include "domain/SessionVariables.h"
 
@@ -80,6 +83,9 @@ double CrewSession::AircraftReader::read(std::string_view name) const {
 }
 
 std::optional<std::string> CrewSession::AircraftReader::text(std::string_view name) const {
+    if (name == SPEECH_LANGUAGE_VARIABLE) {
+        return session_.speechLanguage();
+    }
     return session_.simulator_.variables().text(name);
 }
 
@@ -145,6 +151,7 @@ void CrewSession::tick() {
         loadSheetRequestActive_ = false;
         simulator_.execute({domain::CockpitAction::setVariable(LOAD_SHEET_REQUEST_VARIABLE, 0)});
     }
+    updateFlightPlan(now);
     updateLoadSheet(now);
 
     const bool running = simulator_.simulationRunning();
@@ -299,6 +306,7 @@ void CrewSession::requestLoadSheetWindow(TimeMs now) {
 }
 
 void CrewSession::clearLoadSheet() {
+    sheetWait_.reset();
     incomingLoadSheet_.reset();
     loadSheet_.reset();
     thanksAt_.reset();
@@ -510,7 +518,8 @@ void CrewSession::process(domain::CrewOutput output, bool spokenByUser) {
     if (!output.actions.empty()) {
         simulator_.execute(output.actions);
     }
-    if (output.loadSheet) {
+    const bool bringsSheet = output.loadSheet.has_value();
+    if (bringsSheet) {
         incomingLoadSheet_ = std::move(output.loadSheet);
     }
     if (spokenByUser) {
@@ -520,7 +529,76 @@ void CrewSession::process(domain::CrewOutput output, bool spokenByUser) {
                    utterance.actions.empty();
         });
     }
+    if (bringsSheet) {
+        const TimeMs now = clock_.nowMs();
+        if (!flightPlan_ && !flightPlanFetch_ && !flightPlanRetried_) {
+            flightPlanRetried_ = true;
+            startFlightPlanFetch(now);  // the first one failed, or the username was set later
+        }
+        if (flightPlanFetch_) {
+            // the dispatcher waits a moment for the plan (the sheet is built without it if it is late)
+            sheetWait_ = SheetWait{now + FLIGHT_PLAN_WAIT_MS, std::move(output.speech)};
+            return;
+        }
+        completeIncomingSheet(now);
+    }
     speech_.enqueue(std::move(output.speech));
+}
+
+void CrewSession::startFlightPlanFetch(TimeMs now) {
+    if (flightPlanPort_ == nullptr || settings_.simbriefUsername.empty() || flightPlanFetch_) {
+        return;
+    }
+    auto fetch = std::make_shared<FlightPlanFetch>();
+    flightPlanFetch_ = fetch;
+    log(now, LogEntry::Kind::Info, "SimBrief: fetching the latest flight plan");
+    flightPlanPort_->fetchLatest(settings_.simbriefUsername, [fetch](FlightPlanResult result) {
+        fetch->result = std::move(result);
+        fetch->done = true;
+    });
+}
+
+void CrewSession::updateFlightPlan(TimeMs now) {
+    if (flightPlanFetch_ && flightPlanFetch_->done) {
+        const auto fetch = std::move(flightPlanFetch_);
+        flightPlanFetch_.reset();
+        if (fetch->result.plan) {
+            flightPlan_ = std::move(fetch->result.plan);
+            flightPlanReceivedUnix_ = fetch->result.receivedAtUnix;
+            log(now, LogEntry::Kind::Info,
+                "SimBrief: flight plan received (" + flightPlan_->aircraftIcao + " " + flightPlan_->origin + "-" +
+                    flightPlan_->destination + ")");
+        } else {
+            log(now, LogEntry::Kind::Info, "SimBrief: no flight plan (" + fetch->result.error + ")");
+        }
+    }
+    if (sheetWait_ && (!flightPlanFetch_ || now >= sheetWait_->deadlineMs)) {
+        if (flightPlanFetch_) {
+            log(now, LogEntry::Kind::Info, "SimBrief: the flight plan is late, the load sheet comes without it");
+        }
+        auto wait = std::move(*sheetWait_);
+        sheetWait_.reset();
+        completeIncomingSheet(now);
+        speech_.enqueue(std::move(wait.speech));
+    }
+}
+
+void CrewSession::completeIncomingSheet(TimeMs now) {
+    if (!incomingLoadSheet_ || !flightPlan_) {
+        return;
+    }
+    const std::string loaded = aircraft_ ? crew::aircraftIcaoOf(aircraft_->atcModel) : std::string();
+    std::string reason;
+    if (!crew::flightPlanUsable(*flightPlan_, flightPlanReceivedUnix_, loaded, reason)) {
+        log(now, LogEntry::Kind::Info, "SimBrief: flight plan not used, " + reason);
+        return;
+    }
+    crew::applyFlightPlan(*incomingLoadSheet_, *flightPlan_);
+    log(now, LogEntry::Kind::Info, "SimBrief: load sheet completed with the flight plan");
+}
+
+std::string CrewSession::speechLanguage() const {
+    return hasSpeechWords(settings_.voiceLanguage) ? settings_.voiceLanguage : std::string(DEFAULT_VOICE_LANGUAGE);
 }
 
 CrewSession::VoicePhrases CrewSession::voicePrimaryPhrases(TimeMs now) const {
@@ -528,42 +606,61 @@ CrewSession::VoicePhrases CrewSession::voicePrimaryPhrases(TimeMs now) const {
     if (!crew_) {
         return phrases;
     }
+    const std::string language = speechLanguage();
     if (spokenBriefing_) {
         // the captain is briefing: nothing else can be said, except to close it once the crew has answered
         if (spokenBriefing_->stage == VoiceStatus::BriefingStage::AwaitingCompletion) {
-            const bool takeoff = spokenBriefing_->kind == domain::BriefingKind::Takeoff;
-            phrases.say.push_back(takeoff ? "departure briefing complete" : "approach briefing complete");
-            phrases.alsoAccepted.push_back(takeoff ? "departure briefing completed" : "approach briefing completed");
+            const auto completion =
+                briefingCompletion(language, spokenBriefing_->kind == domain::BriefingKind::Takeoff);
+            phrases.say.emplace_back(completion.say, language);
+            for (const auto& form : completion.alsoAccepted) {
+                phrases.alsoAccepted.emplace_back(form, language);
+            }
         }
         return phrases;
     }
     std::string text;
+    // the language of the model that listens for each word: the checklists of the Spanish voice are English
+    WordLanguages known;
     for (const auto& phrase : crew_->primarySpeech(now, reader_, settings_.virtualSeat())) {
-        text += (text.empty() ? "" : " ") + voices_.text(phrase).value_or(phrase);
+        const auto written = voices_.text(phrase).value_or(phrase);
+        text += (text.empty() ? "" : " ") + written;
+        auto tag = voices_.recognitionLanguage(phrase);
+        for (const auto& word : wordsOf(normalizeSpeech(written))) {
+            known.emplace(word, tag.empty() ? language : tag);
+        }
     }
+    const auto formOf = [&](const std::string& form) { return recognitionForm(form, known, language); };
     if (!text.empty()) {
         // what the captain really says: "thirty" for "three zero", then the short forms of the item
         // ("down three green" for "Down"), each with its own number forms. The hint shows the main phrase only
-        auto forms = spokenVariants(text);
-        if (forms.size() > 1) {
-            phrases.alsoAccepted.assign(forms.begin() + 1, forms.end());
+        const auto forms = spokenVariants(text, language);
+        for (std::size_t i = 1; i < forms.size(); ++i) {
+            if (auto form = formOf(forms[i]); form.recognized) {
+                phrases.alsoAccepted.push_back(std::move(form));
+            }
         }
         if (crew_->checklistRunner().running()) {
             for (const auto& alternative : crew_->primarySpeechAlternatives(reader_)) {
-                for (auto& form : spokenVariants(alternative)) {
-                    phrases.alsoAccepted.push_back(std::move(form));
+                for (const auto& form : spokenVariants(alternative, language)) {
+                    if (auto tagged = formOf(form); tagged.recognized) {
+                        phrases.alsoAccepted.push_back(std::move(tagged));
+                    }
                 }
             }
         }
-        phrases.say.push_back(std::move(text));
-        if (crew_->checklistRunner().running() && normalizeSpeech(phrases.say.front()) != "checked") {
+        const auto main = normalizeSpeech(text);
+        phrases.say.push_back(formOf(main));
+        if (crew_->checklistRunner().running() && main != "checked") {
             // a checklist response can always be given as "checked": the long ones with values ("twelve thousand
             // four hundred kilograms, pumps on", "heading two seven zero, altimeter ...") are hard to say exactly
-            phrases.say.emplace_back("checked");
+            auto checkedLanguage = voices_.recognitionLanguage("respChecked");
+            phrases.say.emplace_back("checked", checkedLanguage.empty() ? std::string("en") : checkedLanguage);
         }
     } else if (const auto action = crew_->nextPrimaryAction(now, reader_, settings_.virtualSeat());
                !action.label.empty()) {
-        phrases.say.push_back(action.label);  // an action without phrase of its own: "Line-up", "Flight control check"
+        // an action without phrase of its own: "Line-up", "Flight control check" (labels of the interface, English)
+        phrases.say.emplace_back(action.label, "en");
     }
     return phrases;
 }
@@ -574,17 +671,20 @@ bool CrewSession::spokenBriefingPossible() const {
            !crew_->checklistRunner().running();
 }
 
-std::vector<std::string> CrewSession::briefingStartPhrases() const {
-    std::vector<std::string> phrases;
+std::vector<RecognizedPhrase> CrewSession::briefingStartPhrases() {
+    std::vector<RecognizedPhrase> phrases;
+    briefingStartKinds_.clear();
     if (!spokenBriefingPossible()) {
         return phrases;
     }
-    const std::pair<domain::BriefingKind, const char*> kinds[] = {{domain::BriefingKind::Takeoff, "departure"},
-                                                                  {domain::BriefingKind::Approach, "approach"}};
-    for (const auto& [kind, name] : kinds) {
-        if (crew_->briefingAvailable(kind)) {
-            phrases.push_back(std::string("are you ready for the ") + name + " briefing");
-            phrases.push_back(std::string("ready for the ") + name + " briefing");
+    const std::string language = speechLanguage();
+    for (const auto kind : {domain::BriefingKind::Takeoff, domain::BriefingKind::Approach}) {
+        if (!crew_->briefingAvailable(kind)) {
+            continue;
+        }
+        for (auto& phrase : app::briefingStartPhrases(language, kind == domain::BriefingKind::Takeoff)) {
+            briefingStartKinds_.emplace_back(normalizeSpeech(phrase), kind);
+            phrases.emplace_back(std::move(phrase), language);
         }
     }
     return phrases;
@@ -599,18 +699,18 @@ void CrewSession::startSpokenBriefing(domain::BriefingKind kind, TimeMs now) {
     speech_.enqueue(crew_->spokenBriefingStart(kind, now, reader_, settings_.virtualSeat()));
     log(now, LogEntry::Kind::Info,
         std::string(kind == domain::BriefingKind::Takeoff ? "Departure" : "Approach") +
-            " briefing: listening, say \"any questions\" to finish");
+            " briefing: listening, say \"" + anyQuestionsPhrase(speechLanguage()) + "\" to finish");
 }
 
 void CrewSession::hearBriefing(const std::string& text, TimeMs now) {
     auto& briefing = *spokenBriefing_;
     briefing.lastActivityMs = now;
-    if (cancelsBriefingDictation(text)) {
+    if (cancelsBriefingDictation(text, speechLanguage())) {
         cancelSpokenBriefing(now, "cancelled by the captain");
         return;
     }
     briefing.transcript += (briefing.transcript.empty() ? "" : " ") + text;
-    if (endsBriefingDictation(text)) {
+    if (endsBriefingDictation(text, speechLanguage())) {
         endBriefingDictation(now);
     }
 }
@@ -622,7 +722,7 @@ void CrewSession::endBriefingDictation(TimeMs now) {
     briefing.lastActivityMs = now;
     speech_.enqueue({domain::Utterance::pm("noQuestions")});
 
-    const auto parsed = module_->parseSpokenBriefing(briefing.kind, briefing.transcript);
+    const auto parsed = module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage());
     std::string understood;
     for (const auto& [key, value] : parsed) {
         understood += (understood.empty() ? "" : ", ") + key + " " + value;
@@ -647,7 +747,7 @@ void CrewSession::completeSpokenBriefing(TimeMs now) {
     for (const auto& field : module_->briefingFields(briefing.kind, reader_)) {
         values[field.key] = field.defaultValue;
     }
-    for (auto& [key, value] : module_->parseSpokenBriefing(briefing.kind, briefing.transcript)) {
+    for (auto& [key, value] : module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage())) {
         values[key] = std::move(value);
     }
     // what the captain said is not read again, and the crew says nothing after "briefing complete"
@@ -695,9 +795,12 @@ void CrewSession::updateVoice(TimeMs now) {
                 pressPrimaryByVoice();
             }
         } else if (heard.outcome == VoiceHeard::Outcome::BriefingStart) {
-            startSpokenBriefing(heard.text.find("departure") != std::string::npos ? domain::BriefingKind::Takeoff
-                                                                                  : domain::BriefingKind::Approach,
-                                now);
+            for (const auto& [text, kind] : briefingStartKinds_) {
+                if (text == heard.text) {
+                    startSpokenBriefing(kind, now);
+                    break;
+                }
+            }
         } else if (heard.outcome == VoiceHeard::Outcome::Dictation && spokenBriefing_ &&
                    spokenBriefing_->stage == VoiceStatus::BriefingStage::Dictating) {
             hearBriefing(heard.text, now);
@@ -765,6 +868,10 @@ void CrewSession::updateStatus(TimeMs now) {
     for (const auto& event : crew_->takeEvents()) {
         if (event.type == domain::CrewEvent::Type::FlightStarted || event.type == domain::CrewEvent::Type::FlightReset) {
             clearLoadSheet();  // a new flight, a new load sheet
+            flightPlan_.reset();
+            flightPlanFetch_.reset();
+            flightPlanRetried_ = false;
+            startFlightPlanFetch(now);
         }
         log(event.time, LogEntry::Kind::Event, describe(event));
     }

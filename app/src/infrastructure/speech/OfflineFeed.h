@@ -3,6 +3,7 @@
 #include <vector>
 
 #include "application/ports/SpeechRecognizerPort.h"
+#include "infrastructure/speech/MultiDecoder.h"
 #include "infrastructure/speech/PcmConverter.h"
 #include "infrastructure/speech/VoskDecoder.h"
 
@@ -22,6 +23,9 @@ struct OfflineReport {
  * Used by the tests and `virtualcrew-testbench --listen-file`.
  */
 OfflineReport feedOffline(VoskDecoder& decoder, const PcmAudio& audio, int leadSilenceMs = 300, int tailSilenceMs = 1500,
+                          int chunkMs = 100);
+/** The same for the models of several languages listening to the same audio */
+OfflineReport feedOffline(MultiDecoder& decoder, const PcmAudio& audio, int leadSilenceMs = 300, int tailSilenceMs = 1500,
                           int chunkMs = 100);
 
 }  // namespace vc::infra

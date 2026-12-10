@@ -10,6 +10,10 @@
 #include "application/VoiceLanguage.h"
 #include "application/ports/ControllerCapture.h"
 
+namespace vc::app {
+class AircraftProbe;
+}
+
 class QComboBox;
 class QLabel;
 class QLineEdit;
@@ -30,6 +34,12 @@ public:
 
     /** Shows a "Dump input events" button calling the handler (diagnostic); no button if the handler is empty */
     void setDumpInputEventsHandler(std::function<void()> handler);
+
+    /**
+     * Shows the "Probe aircraft variables..." (on/off) and "Write test..." buttons of the probe diagnostic. `defaultFile` is the
+     * candidate list offered first (the one shipped with the application); nothing is shown if the probe is null.
+     */
+    void setProbe(app::AircraftProbe* probe, const QString& defaultFile);
 
 private slots:
     void apply();
@@ -76,6 +86,7 @@ private:
     QSlider* volume_ = nullptr;
     QCheckBox* cabinCrew_ = nullptr;
     QCheckBox* dispatcher_ = nullptr;
+    QLineEdit* simbriefUsername_ = nullptr;
     QComboBox* attendantVoice_ = nullptr;
     QSlider* cabinVolume_ = nullptr;
     QCheckBox* startMinimized_ = nullptr;

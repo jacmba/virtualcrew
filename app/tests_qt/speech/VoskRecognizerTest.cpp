@@ -461,3 +461,80 @@ TEST_F(VoskRecognizerTest, AFileAtAnotherSampleRateWorksAsWell) {
     ASSERT_EQ(report.results.size(), 1u);
     EXPECT_EQ(report.results[0].text, "gear up");
 }
+
+namespace {
+
+/** The two models (English and Spanish) listening together: the Spanish voice pack, see MultiDecoder */
+class MultiDecoderTest : public ::testing::Test {
+protected:
+    static void SetUpTestSuite() {
+        const infra::VoskLocations locations{{QStringLiteral(VC_VOSK_DEV_DIR)}, {QStringLiteral(VC_VOSK_MODELS_DEV_DIR)}};
+        infra::VoskRecognizer probe(locations);
+        QString error;
+        api_ = infra::VoskApi::load(locations.libraryDirs, &error);
+        if (api_ == nullptr) {
+            return;
+        }
+        auto decoder = std::make_unique<infra::MultiDecoder>(api_);
+        for (const char* language : {"en", "es"}) {
+            const QString path = probe.modelPath(language);
+            if (path.isEmpty() || !decoder->addModel(language, path, &error)) {
+                return;
+            }
+        }
+        decoder_ = std::move(decoder);
+    }
+    static void TearDownTestSuite() {
+        decoder_.reset();
+        api_.reset();
+    }
+    void SetUp() override {
+        if (!decoder_) {
+            GTEST_SKIP() << "The English and Spanish models are not installed: run scripts/fetch_vosk.ps1";
+        }
+        decoder_->reset();
+    }
+
+    /** What the captain hears of a recording of the Spanish pack, after a second of silence like a live microphone */
+    static std::vector<app::SpeechResult> hear(const std::string& relativePath) {
+        const QString path = QDir(QStringLiteral(VC_VOICES_DIR)).filePath(QString::fromStdString(relativePath));
+        const auto audio = QFileInfo::exists(path) ? infra::readWav(path) : std::nullopt;
+        if (!audio) {
+            return {};
+        }
+        // the grammars of a checklist item said in English and a briefing phrase said in Spanish, as the session gives them
+        decoder_->setGrammars({{"en", {"up and off", "gear up", "checked"}},
+                               {"es", {"arrancamos el motor dos", "arrancamos el motor uno", "repite"}}});
+        return infra::feedOffline(*decoder_, *audio, 1000).results;
+    }
+
+    static std::shared_ptr<infra::VoskApi> api_;
+    static std::unique_ptr<infra::MultiDecoder> decoder_;
+};
+
+std::shared_ptr<infra::VoskApi> MultiDecoderTest::api_;
+std::unique_ptr<infra::MultiDecoder> MultiDecoderTest::decoder_;
+
+}  // namespace
+
+TEST_F(MultiDecoderTest, ASpanishPhraseIsHeardByTheSpanishModel) {
+    const auto results = hear("es/male/vcrew_male_start_engine_two.wav");
+    if (results.empty() && !QFileInfo::exists(QDir(QStringLiteral(VC_VOICES_DIR)).filePath("es/male/vcrew_male_start_engine_two.wav"))) {
+        GTEST_SKIP() << "The Spanish recordings are not generated";
+    }
+    ASSERT_EQ(results.size(), 1u);
+    EXPECT_EQ(results[0].text, "arrancamos el motor dos");
+    EXPECT_EQ(results[0].language, "es");
+    EXPECT_TRUE(accepted(results[0]));
+}
+
+TEST_F(MultiDecoderTest, EnglishSaidWithASpanishAccentIsHeardByTheEnglishModel) {
+    const auto results = hear("es/female/vcrew_female_resp_up_and_off.wav");
+    if (results.empty() && !QFileInfo::exists(QDir(QStringLiteral(VC_VOICES_DIR)).filePath("es/female/vcrew_female_resp_up_and_off.wav"))) {
+        GTEST_SKIP() << "The Spanish recordings are not generated";
+    }
+    ASSERT_EQ(results.size(), 1u);
+    EXPECT_EQ(results[0].text, "up and off");
+    EXPECT_EQ(results[0].language, "en");
+    EXPECT_TRUE(accepted(results[0]));
+}

@@ -1,11 +1,11 @@
 # User manual
 
-The user manual of Virtual Crew (English) is an HTML document printed to PDF by a headless Chromium-based browser.
+The user manual of Virtual Crew, in English and in Spanish, is an HTML document printed to PDF by a headless Chromium-based browser.
 
 ## Build
 
 ```powershell
-python docs\manual\build_manual.py [--output build\manual\VirtualCrew-Manual.pdf] [--version 0.5.0] [--browser <path>]
+python docs\manual\build_manual.py [--lang en|es] [--output build\manual\VirtualCrew-Manual.pdf] [--version 0.7.0] [--browser <path>]
 ```
 
 - Python 3 standard library only; no packages to install.
@@ -13,7 +13,9 @@ python docs\manual\build_manual.py [--output build\manual\VirtualCrew-Manual.pdf
   `VIRTUALCREW_MANUAL_BROWSER`). The browser runs with a temporary profile, so it works while your browser is open.
 - The version on the cover is read from `project(VirtualCrew VERSION x.y.z)` in the root `CMakeLists.txt`
   (override with `--version`).
-- Default output: `build\manual\VirtualCrew-Manual.pdf` (`build/` is not committed).
+- `--lang en` (default) builds `manual.html`; `--lang es` builds `manual_es.html` (Spanish from Spain).
+- Default output: `build\manual\VirtualCrew-Manual.pdf` for English and `build\manual\VirtualCrew-Manual_ES.pdf` for Spanish
+  (`build/` is not committed). `scripts\package.ps1` builds both next to the exe.
 - `--save-html <dir>` also writes the final HTML site (with the table of contents filled in) to inspect it in a browser.
 
 ## Structure
@@ -21,6 +23,8 @@ python docs\manual\build_manual.py [--output build\manual\VirtualCrew-Manual.pdf
 | File | What |
 | --- | --- |
 | `manual.html` | The whole content: cover, `<!--TOC-->` placeholder, and one `<section class="chapter" id="...">` per chapter |
+| `manual_es.html` | The Spanish translation of `manual.html`: same structure, ids, classes and figures (`<html lang="es">`, "Figura #."). Crew lines come from `voices/es/phrases.json`; checklist items stay in English, as the Spanish crew says them. Keep it in step with `manual.html` |
+| `manual_es.css` | Loaded after `manual.css` only by `manual_es.html`: Spanish text of the CSS-generated strings (footer, "Capítulo", call-out titles) |
 | `manual.css` | A4 print style: `@page` margins and footer (page number in a margin box), cover page, headings numbering (CSS counters), tables, call-outs, phase cards |
 | `images/` | Logos and cover photo (copies of `branding/out` and `branding/source`, which is not committed) |
 | `images/screens/` | Screenshots of the application (generated, committed; see below) |

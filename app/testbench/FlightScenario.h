@@ -54,7 +54,19 @@ public:
     static constexpr double CENTER_FUEL_GALLONS = 400.0;
     static constexpr double CENTER_FUEL_BURN_GALLONS_PER_SECOND = 4.0;
 
+    /** The aircraft whose variables the scenario drives: the Asobo 737 MAX (default) or the Fenix A320 family */
+    enum class Airframe { B38m, A320 };
+    /** Radio altitude above which the thrust levers of the A320 go from FLX/TOGA to CL (thrust reduction), feet */
+    static constexpr double A320_THRUST_REDUCTION_RA = 1500.0;
+    /** N2 of a running A320 engine, percent */
+    static constexpr double A320_IDLE_N2 = 62.0;
+
     explicit FlightScenario(SimulatedAircraft& aircraft, QObject* parent = nullptr);
+
+    void setAirframe(Airframe airframe) { airframe_ = airframe; }
+    [[nodiscard]] Airframe airframe() const { return airframe_; }
+    /** A320: thrust lever input of the takeoff, 4 FLX/MCT (default) or 5 TOGA */
+    void setTakeoffDetent(double detent) { takeoffDetent_ = detent; }
 
     [[nodiscard]] static QString stepName(Step step);
 
@@ -87,6 +99,10 @@ private:
     void publish();
     void setEngines(bool running);
     void followStartSwitches(double dt);
+    /** A320: the engines follow ENG MODE and the masters */
+    void followFenixEngines(double dt);
+    void publishFenix();
+    [[nodiscard]] double fenixThrustLever() const;
 
     SimulatedAircraft& aircraft_;
     Step step_ = Step::Parked;
@@ -120,6 +136,13 @@ private:
     /** Radio altitude, feet */
     double radioAltitude_ = 0.0;
     bool speedsSet_ = false;
+
+    Airframe airframe_ = Airframe::B38m;
+    double takeoffDetent_ = 4.0;
+    /** A320: N2 of the engines (they spool up with the starter and down after the shutdown) */
+    double n2_[2] = {0.0, 0.0};
+    /** A320: the ground spoilers came out at the touchdown (the lever was armed) */
+    bool rolloutSpoilers_ = false;
 };
 
 }  // namespace vc::testbench

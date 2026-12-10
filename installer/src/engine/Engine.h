@@ -8,15 +8,20 @@
 
 namespace vcsetup {
 
-// User manual installed next to virtualcrew.exe (part of the payload)
-inline constexpr const wchar_t* kManualFileName = L"VirtualCrew-Manual.pdf";
+// User manuals installed next to virtualcrew.exe (part of the payload): VirtualCrew-Manual.pdf (English) and
+// VirtualCrew-Manual_<XX>.pdf (one per other language, e.g. _ES).
+// Name of the Start menu shortcut to a manual ("Virtual Crew User Manual.lnk", "Virtual Crew - Manual de usuario.lnk",
+// "Virtual Crew User Manual (<XX>).lnk"); empty when fileName is not a manual file name.
+std::wstring manualShortcutName(const std::wstring& fileName);
+// The manuals found in dir (VirtualCrew-Manual*.pdf), sorted by file name; the English one first.
+std::vector<std::filesystem::path> installedManuals(const std::filesystem::path& dir);
 
 struct InstallOptions {
     std::filesystem::path installDir;
     std::filesystem::path communityDir; // empty: do not install the Community packages
     std::filesystem::path exeXmlPath;   // empty or !writeExeXml: do not touch exe.xml
     bool writeExeXml = true;
-    std::filesystem::path shortcutPath; // empty: no shortcut
+    std::filesystem::path shortcutPath; // empty: no shortcut (and none to the user manuals, which go in the same folder)
     bool writeRegistry = true;
     std::wstring version;
     std::filesystem::path selfExe;      // copied as <installDir>\uninstall.exe (empty: not copied)
@@ -44,9 +49,5 @@ using ProgressFn = std::function<void(int percent, const std::wstring& step)>;
 
 OperationResult runInstall(const void* payload, size_t payloadSize, const InstallOptions& options, const ProgressFn& progress = {});
 OperationResult runUninstall(const UninstallOptions& options, const ProgressFn& progress = {});
-
-// Creates `link` to the user manual of the installation in installDir and records it in install.ini, so that the
-// uninstaller removes it. Called after runInstall (finish page of the wizard).
-OperationResult addManualShortcut(const std::filesystem::path& installDir, const std::filesystem::path& link);
 
 } // namespace vcsetup

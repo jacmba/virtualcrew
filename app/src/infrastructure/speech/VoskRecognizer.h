@@ -42,6 +42,7 @@ public:
     [[nodiscard]] std::vector<std::string> inputDevices() const override;
     void setLanguage(const std::string& language) override { language_ = language; }
     void setGrammar(const std::vector<std::string>& phrases) override;
+    void setGrammars(const app::GrammarByLanguage& grammars) override;
     void setDictation(bool dictation) override;
     void start(const std::string& inputDevice) override;
     void stop() override;
@@ -49,8 +50,10 @@ public:
     void setSuspended(bool suspended) override;
     [[nodiscard]] std::vector<app::SpeechResult> takeResults() override;
 
-    /** The model folder for a language ("en" if that one is missing), empty if none is installed */
+    /** The model folder for a language, empty if it is not installed */
     [[nodiscard]] QString modelPath(const std::string& language) const;
+    /** The languages of the models the voice language needs (the voice language first), see recognitionLanguages() */
+    [[nodiscard]] std::vector<std::string> neededLanguages() const;
     /** The engine DLL was loaded */
     [[nodiscard]] bool engineLoaded() const { return api_ != nullptr; }
 

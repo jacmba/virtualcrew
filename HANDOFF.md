@@ -9,7 +9,7 @@ himself. Do not commit or push unless asked. Communicate with the user in Spanis
 - Testbench (needs Qt in PATH): `$env:Path = "C:\Qt\6.8.1\msvc2022_64\bin;$env:Path"`
   - Interactive (simulated aircraft + web panel): `.\build\debug\app\virtualcrew-testbench.exe`
   - Whole flight in simulated time: `.\build\debug\app\virtualcrew-testbench.exe --timeline timeline.md`
-    Options: `--night`, `--ssr ivao`, `--last-flight`, `--no-cabin`
+    Options: `--night`, `--ssr ivao`, `--last-flight`, `--no-cabin`, `--aircraft a32x` (simulated Fenix A320 instead of the 737)
   - A running testbench locks the exe and breaks the link step. `build/debug/app/virtualcrew-testbench.old.exe`
     is a leftover of that and can be deleted.
 - Installer: `scripts/package.ps1` -> `dist\VirtualCrewSetup-0.4.0.exe` (last built before the dispatcher work:
@@ -20,7 +20,7 @@ himself. Do not commit or push unless asked. Communicate with the user in Spanis
     `--only`, `--effects`, `--sample`). Key in the USER environment variable `ELEVENLABS_API_KEY` (restricted key:
     TTS and sound effects only). Free plan, about 10,000 characters a month; this month is almost used up.
   - Effects editing without API calls: `voices/effect_edit.py` (reads the `edit` object of each effect in
-    `voices/en/phrases.json`, raw files in git-ignored `voices/build/raw/effects/`).
+    `voices/common/effects.json`, raw files in git-ignored `voices/build/raw/common/effects/`).
   - PA loudspeaker effect: `voices/pa_effect.py` (applied automatically by the generator to `channel: pa` lines).
   - Check: `python voices/check_catalogue.py`
 

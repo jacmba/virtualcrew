@@ -37,7 +37,17 @@ Voices (WAV files in voices\<language>\)
   - male:   en_US-joe-medium      - training data: CC0
   - female: en_US-kristin-medium  - training data: public domain
 
-Cabin crew audio (voices\<language>\attendant-female, attendant-male, and voices\effects)
+Spanish voices (WAV files in voices\es\)
+  Generated with Piper (see above) and the following Spanish (Spain) voice models, all roles of the Spanish pack
+  (https://huggingface.co/rhasspy/piper-voices):
+  - es_ES-davefx-medium: voice "male" (captain / first officer). Training data: CC0 (public domain dedication).
+  - es_ES-sharvard-medium: voices "female" (speaker 1), "attendant-female" (speaker 1, pitch raised 2 semitones),
+    "attendant-male" (speaker 0) and "dispatcher" (speaker 0). Training data: the Harvard Sentences recorded in Spanish
+    for the Sharvard corpus, licensed CC BY 3.0 (https://creativecommons.org/licenses/by/3.0/), which requires
+    attribution: Sharvard corpus, Edinburgh DataShare (https://datashare.ed.ac.uk/handle/10283/574). The audio generated with this model is distributed under the same attribution requirement.
+  The cabin PA lines of the Spanish voices are post-processed with the loudspeaker effect (voices/pa_effect.py).
+
+Cabin crew audio (voices\<language>\attendant-female, attendant-male, and voices\common\effects)
   The flight attendant voices and the cabin sound effects were generated with ElevenLabs (https://elevenlabs.io)
   text to speech and sound effects. Voices used, from the ElevenLabs voice library: "Alice" (female) and
   "Daniel" (male). They were created with a free ElevenLabs plan, which requires attribution and does not allow
@@ -58,6 +68,10 @@ Vosk speech recognition (libvosk.dll, libstdc++-6.dll, libgcc_s_seh-1.dll, libwi
 
 Vosk model vosk-model-small-en-us-0.15 (models\en) - Alpha Cephei Inc.
   Small English acoustic and language model for Vosk. Apache License 2.0. Downloaded by scripts/fetch_vosk.ps1 and
+  packaged by scripts/package.ps1; it is not part of the source repository.
+
+Vosk model vosk-model-small-es-0.42 (models\es) - Alpha Cephei Inc.
+  Small Spanish acoustic and language model for Vosk. Apache License 2.0. Downloaded by scripts/fetch_vosk.ps1 and
   packaged by scripts/package.ps1; it is not part of the source repository.
 
 Kalam (toolbar\...\VirtualCrewLoadSheet\fonts\kalam-regular.ttf) - Indian Type Foundry

@@ -6,6 +6,9 @@
 #include <QFileInfo>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QFile>
+#include <QFileDialog>
+#include <QMessageBox>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -15,11 +18,15 @@
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSlider>
+#include <QStandardItemModel>
 #include <QUrl>
 #include <QVBoxLayout>
 #include <algorithm>
 
+#include "application/probe/AircraftProbe.h"
+#include "application/probe/ProbeCandidates.h"
 #include "presentation/BindingCaptureButton.h"
+#include "presentation/ProbeWriteDialog.h"
 
 namespace vc::ui {
 
@@ -172,6 +179,14 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
                                "opens in the simulator for the captain to sign"));
     dispatcher_->setChecked(settings_.dispatcher);
     dispatchLayout->addWidget(dispatcher_);
+    auto* dispatchForm = new QFormLayout();
+    simbriefUsername_ = new QLineEdit(QString::fromStdString(settings_.simbriefUsername), dispatch);
+    simbriefUsername_->setPlaceholderText(tr("empty: no SimBrief"));
+    simbriefUsername_->setToolTip(tr("Your SimBrief username. The dispatcher takes the trip fuel, the landing weight, the "
+                                     "registration, the airline and the flight number from your latest SimBrief flight "
+                                     "plan. Only this name is sent to simbrief.com. Empty: those fields stay blank."));
+    dispatchForm->addRow(tr("SimBrief username"), simbriefUsername_);
+    dispatchLayout->addLayout(dispatchForm);
     layout->addWidget(dispatch);
 
     auto* application = new QGroupBox(tr("Application"), content);
@@ -248,6 +263,75 @@ void SettingsDialog::setDumpInputEventsHandler(std::function<void()> handler) {
     box->insertWidget(box->count() - 1, button);
 }
 
+void SettingsDialog::setProbe(app::AircraftProbe* probe, const QString& defaultFile) {
+    if (probe == nullptr) {
+        return;
+    }
+    auto* row = new QHBoxLayout();
+    auto* toggle = new QPushButton(this);
+    auto* write = new QPushButton(tr("Write test…"), this);
+    auto* status = new QLabel(this);
+    status->setProperty("role", "muted");
+    status->setWordWrap(true);
+    write->setToolTip(tr("Writes a variable through SimConnect to see whether it moves the aircraft (needs the probe ON)"));
+
+    const auto refresh = [probe, toggle, write, status, this] {
+        toggle->setText(probe->active() ? tr("Probe aircraft variables: ON (click to stop)")
+                                        : tr("Probe aircraft variables… (OFF)"));
+        write->setEnabled(probe->active());
+        status->setText(probe->active() ? tr("Probing %1 variables. Log: %2")
+                                              .arg(probe->variableCount())
+                                              .arg(QString::fromStdString(probe->logPath()))
+                                        : QString());
+        status->setVisible(probe->active());
+    };
+    toggle->setToolTip(tr("Diagnostic for any aircraft: logs the value and every change of a list of variables (PROBE lines "
+                          "in the log and in a probe-<date>.log file)"));
+    connect(toggle, &QPushButton::clicked, this, [=, this] {
+        if (probe->active()) {
+            probe->stop();
+            refresh();
+            return;
+        }
+        const QString file = QFileDialog::getOpenFileName(this, tr("Candidate variables"), defaultFile,
+                                                          tr("Candidate lists (*.txt);;All files (*)"));
+        if (file.isEmpty()) {
+            return;
+        }
+        QFile input(file);
+        if (!input.open(QIODevice::ReadOnly)) {
+            QMessageBox::warning(this, tr("Probe aircraft variables"), tr("Cannot read %1").arg(file));
+            return;
+        }
+        const auto candidates = app::parseProbeCandidates(input.readAll().toStdString());
+        if (!candidates.errors.empty()) {
+            QString errors;
+            for (std::size_t i = 0; i < candidates.errors.size() && i < 8; ++i) {
+                errors += "\n" + QString::fromStdString(candidates.errors[i]);
+            }
+            QMessageBox::warning(this, tr("Probe aircraft variables"),
+                                 tr("%1 line(s) of the list were ignored:%2").arg(candidates.errors.size()).arg(errors));
+        }
+        if (!probe->start(candidates.variables, QFileInfo(file).fileName().toStdString())) {
+            QMessageBox::warning(this, tr("Probe aircraft variables"), tr("The list has no variables."));
+        }
+        refresh();
+    });
+    connect(write, &QPushButton::clicked, this, [probe, this] {
+        ProbeWriteDialog dialog(*probe, this);
+        dialog.exec();
+    });
+    refresh();
+
+    row->addWidget(toggle);
+    row->addWidget(write);
+    row->addStretch(1);
+    // Before the trailing stretch of the content
+    auto* box = static_cast<QBoxLayout*>(contentLayout_);
+    box->insertLayout(box->count() - 1, row);
+    box->insertWidget(box->count() - 1, status);
+}
+
 QComboBox* SettingsDialog::makeVoiceCombo(const std::string& current) {
     auto* combo = new QComboBox(this);
     fillVoiceCombo(combo, QString::fromStdString(current));
@@ -283,6 +367,25 @@ void SettingsDialog::buildVoiceGroup(QLayout* parent) {
     operationMode_->setToolTip(tr("Button: the primary button gives your orders. Voice recognition: you say them, and the "
                                   "primary button switches the microphone on and off"));
     form->addRow(tr("Operation mode"), operationMode_);
+    // a voice language without a speech model (see app::voiceRecognitionAvailable) works with the button only
+    auto* noRecognition = new QLabel(tr("There is no speech recognition model for this voice language: use the button."), group);
+    noRecognition->setProperty("role", "muted");
+    noRecognition->setWordWrap(true);
+    form->addRow(noRecognition);
+    const auto updateModeAvailability = [this, noRecognition] {
+        const bool available = app::voiceRecognitionAvailable(language_->currentData().toString().toStdString());
+        if (auto* model = qobject_cast<QStandardItemModel*>(operationMode_->model())) {
+            if (auto* item = model->item(operationMode_->findData(static_cast<int>(app::OperationMode::VoiceRecognition)))) {
+                item->setEnabled(available);
+            }
+        }
+        if (!available) {
+            operationMode_->setCurrentIndex(operationMode_->findData(static_cast<int>(app::OperationMode::Button)));
+        }
+        noRecognition->setVisible(!available);
+    };
+    updateModeAvailability();
+    connect(language_, &QComboBox::currentIndexChanged, this, updateModeAvailability);
 
     audioInput_ = new QComboBox(group);
     audioInput_->addItem(tr("System default"), QString());
@@ -437,6 +540,7 @@ app::Settings SettingsDialog::collect() const {
     settings.volume = volume_->value() / 100.0;
     settings.cabinCrew = cabinCrew_->isChecked();
     settings.dispatcher = dispatcher_->isChecked();
+    settings.simbriefUsername = simbriefUsername_->text().trimmed().toStdString();
     settings.attendantVoice = attendantVoice_->currentData().toString().toStdString();
     settings.cabinVolume = cabinVolume_->value() / 100.0;
     settings.startMinimized = startMinimized_->isChecked();

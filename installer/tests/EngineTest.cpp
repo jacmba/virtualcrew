@@ -258,3 +258,120 @@ TEST(Engine, FailsCleanlyOnBadInput)
     const OperationResult ur = runUninstall(u);
     EXPECT_FALSE(ur.ok);
 }
+
+TEST(Engine, ManualShortcutNames)
+{
+    EXPECT_EQ(manualShortcutName(L"VirtualCrew-Manual.pdf"), L"Virtual Crew User Manual.lnk");
+    EXPECT_EQ(manualShortcutName(L"VirtualCrew-Manual_EN.pdf"), L"Virtual Crew User Manual.lnk");
+    EXPECT_EQ(manualShortcutName(L"VirtualCrew-Manual_ES.pdf"), L"Virtual Crew - Manual de usuario.lnk");
+    EXPECT_EQ(manualShortcutName(L"virtualcrew-manual_es.PDF"), L"Virtual Crew - Manual de usuario.lnk");
+    EXPECT_EQ(manualShortcutName(L"VirtualCrew-Manual_fr.pdf"), L"Virtual Crew User Manual (FR).lnk");
+    EXPECT_EQ(manualShortcutName(L"VirtualCrew-Manual_DE.pdf"), L"Virtual Crew User Manual (DE).lnk");
+    EXPECT_TRUE(manualShortcutName(L"VirtualCrew-Manual-old.pdf").empty());
+    EXPECT_TRUE(manualShortcutName(L"VirtualCrew-Manual_.pdf").empty());
+    EXPECT_TRUE(manualShortcutName(L"VirtualCrew-Manual.txt").empty());
+    EXPECT_TRUE(manualShortcutName(L"readme.pdf").empty());
+}
+
+TEST(Engine, CollectsInstalledManuals)
+{
+    TempDir t;
+    for (const wchar_t* name : {L"VirtualCrew-Manual_ES.pdf", L"VirtualCrew-Manual.pdf", L"VirtualCrew-Manual_FR.pdf", L"notes.pdf",
+                                L"VirtualCrew-Manual.txt", L"virtualcrew.exe"}) {
+        std::ofstream(t.path / name) << "x";
+    }
+    fs::create_directories(t.path / L"VirtualCrew-Manual_XX.pdf"); // a folder is not a manual
+    const auto manuals = installedManuals(t.path);
+    ASSERT_EQ(manuals.size(), 3u);
+    EXPECT_EQ(manuals[0].filename(), L"VirtualCrew-Manual.pdf");
+    EXPECT_EQ(manuals[1].filename(), L"VirtualCrew-Manual_ES.pdf");
+    EXPECT_EQ(manuals[2].filename(), L"VirtualCrew-Manual_FR.pdf");
+    EXPECT_TRUE(installedManuals(t.path / L"missing").empty());
+}
+
+TEST(Engine, ManualShortcutsFollowTheApplicationShortcut)
+{
+    Fixture f;
+    ZipBuilder z;
+    z.add("VirtualCrew/virtualcrew.exe", "EXE");
+    z.add("VirtualCrew/VirtualCrew-Manual.pdf", "EN");
+    z.add("VirtualCrew/VirtualCrew-Manual_ES.pdf", "ES");
+    z.finish();
+    const fs::path menu = f.t.path / L"menu";
+    fs::create_directories(menu);
+    const fs::path en = menu / L"Virtual Crew User Manual.lnk";
+    const fs::path es = menu / L"Virtual Crew - Manual de usuario.lnk";
+
+    // no application shortcut: no manual shortcuts
+    InstallOptions o = f.options();
+    o.communityDir.clear();
+    o.exeXmlPath.clear();
+    ASSERT_TRUE(runInstall(z.buf, z.size, o).ok);
+    EXPECT_FALSE(fs::exists(en));
+    EXPECT_FALSE(fs::exists(es));
+
+    // application shortcut: one per manual, recorded in install.ini
+    o.shortcutPath = menu / L"Virtual Crew.lnk";
+    ASSERT_TRUE(runInstall(z.buf, z.size, o).ok);
+    EXPECT_TRUE(fs::exists(o.shortcutPath));
+    EXPECT_TRUE(fs::exists(en));
+    EXPECT_TRUE(fs::exists(es));
+    auto manifest = parseManifest(read(f.app / L"install.ini"));
+    ASSERT_TRUE(manifest);
+    EXPECT_EQ(manifest->manualShortcutPaths.size(), 2u);
+
+    // upgrade without the application shortcut: all the manual shortcuts go
+    o.shortcutPath.clear();
+    ASSERT_TRUE(runInstall(z.buf, z.size, o).ok);
+    EXPECT_FALSE(fs::exists(menu / L"Virtual Crew.lnk"));
+    EXPECT_FALSE(fs::exists(en));
+    EXPECT_FALSE(fs::exists(es));
+    manifest = parseManifest(read(f.app / L"install.ini"));
+    ASSERT_TRUE(manifest);
+    EXPECT_TRUE(manifest->manualShortcutPaths.empty());
+
+    // upgrade from a 0.5/0.6 install.ini with the single key: the old shortcut is removed, the new set created
+    const fs::path oldLink = menu / L"Old Manual.lnk";
+    std::ofstream(oldLink) << "x";
+    manifest->manualShortcutPaths.clear();
+    std::string ini = serializeManifest(*manifest);
+    ini += "manualShortcut=" + wideToUtf8(oldLink.wstring()) + "\r\n";
+    ASSERT_TRUE(writeFileBytes(f.app / L"install.ini", ini));
+    o.shortcutPath = menu / L"Virtual Crew.lnk";
+    ASSERT_TRUE(runInstall(z.buf, z.size, o).ok);
+    EXPECT_FALSE(fs::exists(oldLink));
+    EXPECT_TRUE(fs::exists(en));
+    EXPECT_TRUE(fs::exists(es));
+
+    // uninstall removes every one of them
+    UninstallOptions u;
+    u.installDir = f.app;
+    u.skipRegistry = true;
+    ASSERT_TRUE(runUninstall(u).ok);
+    EXPECT_FALSE(fs::exists(en));
+    EXPECT_FALSE(fs::exists(es));
+    EXPECT_FALSE(fs::exists(menu / L"Virtual Crew.lnk"));
+}
+
+TEST(Engine, UninstallKeepsManualShortcutsWhenShortcutsAreSkipped)
+{
+    Fixture f;
+    ZipBuilder z;
+    z.add("VirtualCrew/virtualcrew.exe", "EXE");
+    z.add("VirtualCrew/VirtualCrew-Manual_ES.pdf", "ES");
+    z.finish();
+    InstallOptions o = f.options();
+    o.communityDir.clear();
+    o.exeXmlPath.clear();
+    o.shortcutPath = f.t.path / L"Virtual Crew.lnk";
+    ASSERT_TRUE(runInstall(z.buf, z.size, o).ok);
+    const fs::path es = f.t.path / L"Virtual Crew - Manual de usuario.lnk";
+    ASSERT_TRUE(fs::exists(es));
+    UninstallOptions u;
+    u.installDir = f.app;
+    u.skipRegistry = true;
+    u.skipShortcut = true;
+    ASSERT_TRUE(runUninstall(u).ok);
+    EXPECT_TRUE(fs::exists(es));
+    EXPECT_TRUE(fs::exists(o.shortcutPath));
+}

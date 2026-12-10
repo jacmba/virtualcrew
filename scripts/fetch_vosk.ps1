@@ -1,9 +1,10 @@
-# Downloads the speech recognition engine and its English model (both Apache-2.0), verifies their SHA-256 and unpacks
+# Downloads the speech recognition engine and its English and Spanish models (all Apache-2.0), verifies their SHA-256 and unpacks
 # them into folders that git ignores. Nothing is committed: every developer and the packaging script run this once.
 #
 #   third_party/vosk/bin/      libvosk.dll and the DLLs it depends on (MinGW runtime)
 #   third_party/vosk/include/  vosk_api.h (reference: the adapter declares the few functions it uses itself)
 #   models/vosk/en/            vosk-model-small-en-us-0.15 (am, conf, graph, ivector)
+#   models/vosk/es/            vosk-model-small-es-0.42 (Spanish voice pack: see docs/ARCHITECTURE.md)
 #
 # Usage:
 #   scripts/fetch_vosk.ps1 [-Force]
@@ -23,16 +24,21 @@ $voskSha256 = "f1dcc9cca460630f81ea8f71794f69c80bed6556d2a4e6237b5785e1d2dff34b"
 $modelName = "vosk-model-small-en-us-0.15"
 $modelUrl = "https://alphacephei.com/vosk/models/$modelName.zip"
 $modelSha256 = "30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
+$modelEsName = "vosk-model-small-es-0.42"
+$modelEsUrl = "https://alphacephei.com/vosk/models/$modelEsName.zip"
+$modelEsSha256 = "09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f"
 
 $voskDir = Join-Path $root "third_party\vosk"
 $modelDir = Join-Path $root "models\vosk\en"
+$modelEsDir = Join-Path $root "models\vosk\es"
 
 function Test-Installed {
-    (Test-Path (Join-Path $voskDir "bin\libvosk.dll")) -and (Test-Path (Join-Path $modelDir "am\final.mdl"))
+    (Test-Path (Join-Path $voskDir "bin\libvosk.dll")) -and (Test-Path (Join-Path $modelDir "am\final.mdl")) -and
+    (Test-Path (Join-Path $modelEsDir "am\final.mdl"))
 }
 
 if ((Test-Installed) -and -not $Force) {
-    Write-Host "Vosk $voskVersion and $modelName are already in place (use -Force to download them again)."
+    Write-Host "Vosk $voskVersion, $modelName and $modelEsName are already in place (use -Force to download them again)."
     exit 0
 }
 
@@ -63,6 +69,11 @@ try {
     $modelOut = Join-Path $work "model"
     Expand-Archive -Path $modelZip -DestinationPath $modelOut
 
+    $modelEsZip = Join-Path $work "model-es.zip"
+    Get-Verified $modelEsUrl $modelEsSha256 $modelEsZip
+    $modelEsOut = Join-Path $work "model-es"
+    Expand-Archive -Path $modelEsZip -DestinationPath $modelEsOut
+
     # third_party/vosk: the DLLs next to each other (the engine needs the MinGW runtime in its own folder)
     foreach ($sub in "bin", "include") {
         $target = Join-Path $voskDir $sub
@@ -79,10 +90,17 @@ try {
     Copy-Item -Path (Join-Path $modelOut "$modelName\*") -Destination $modelDir -Recurse
     Set-Content -Path (Join-Path $modelDir "VERSION.txt") -Value "$modelName ($modelUrl)`nSHA-256 $modelSha256"
 
+    # models/vosk/es
+    if (Test-Path $modelEsDir) { Remove-Item -Recurse -Force $modelEsDir }
+    New-Item -ItemType Directory -Path $modelEsDir -Force | Out-Null
+    Copy-Item -Path (Join-Path $modelEsOut "$modelEsName\*") -Destination $modelEsDir -Recurse
+    Set-Content -Path (Join-Path $modelEsDir "VERSION.txt") -Value "$modelEsName ($modelEsUrl)`nSHA-256 $modelEsSha256"
+
     if (-not (Test-Installed)) { throw "The files were not found where expected after unpacking." }
     Write-Host ""
     Write-Host "Vosk $voskVersion  -> $voskDir"
     Write-Host "$modelName -> $modelDir"
+    Write-Host "$modelEsName -> $modelEsDir"
 } finally {
     Remove-Item -Recurse -Force $work -ErrorAction SilentlyContinue
 }

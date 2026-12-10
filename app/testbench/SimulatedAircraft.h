@@ -2,12 +2,14 @@
 
 #include <functional>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
 #include <QObject>
 #include <QString>
 
+#include "application/ports/ProbePort.h"
 #include "application/ports/SimulatorPort.h"
 #include "domain/VariableReader.h"
 
@@ -24,7 +26,7 @@ struct AircraftPreset {
  * Simulator replacement: an aircraft whose variables are set by hand or by a FlightScenario. The cockpit actions of the
  * crew are logged and, when simple, applied (gear, flaps, variables, input events) so that the orders are visible.
  */
-class SimulatedAircraft final : public QObject, public app::SimulatorPort {
+class SimulatedAircraft final : public QObject, public app::SimulatorPort, public app::ProbePort {
     Q_OBJECT
 public:
     static constexpr std::size_t MAX_LOGGED = 1000;
@@ -34,7 +36,12 @@ public:
 
     explicit SimulatedAircraft(QObject* parent = nullptr);
 
-    /** The selectable aircraft: Boeing 737 MAX 8 (B38M), Airbus A320neo (unsupported), none (menus) */
+    /** Index of the presets */
+    static constexpr int PRESET_B38M = 0;
+    static constexpr int PRESET_NONE = 2;
+    static constexpr int PRESET_FENIX_A320 = 3;
+
+    /** The selectable aircraft: Boeing 737 MAX 8 (B38M), Airbus A320neo (unsupported), none (menus), Fenix A320 */
     [[nodiscard]] static const std::vector<AircraftPreset>& presets();
 
     // Control from the panel / scenario
@@ -76,6 +83,11 @@ public:
     }
     std::vector<app::SimulatorRequest> takeRequests() override;
 
+    // app::ProbePort: the probed local variables the aircraft does not know read 0, the simulation variables stay NaN
+    void probeSubscribe(const std::vector<app::VariableSpec>& variables) override;
+    [[nodiscard]] const domain::VariableReader& probeValues() const override { return probeView_; }
+    std::vector<std::string> takeProbeProblems() override { return {}; }
+
 signals:
     void connectionChanged();
     void aircraftChanged();
@@ -86,14 +98,28 @@ signals:
     void actionExecuted(const QString& text);
 
 private:
+    /** The variables of the aircraft plus 0 for the probed local variables nobody has written */
+    class ProbeView final : public domain::VariableReader {
+    public:
+        explicit ProbeView(const domain::VariableSnapshot& snapshot) : snapshot_(snapshot) {}
+        [[nodiscard]] double read(std::string_view name) const override;
+        std::set<std::string, std::less<>> locals;
+
+    private:
+        const domain::VariableSnapshot& snapshot_;
+    };
+
     void apply(const domain::CockpitAction& action);
     void applyKeyEvent(const domain::CockpitAction& action);
+    /** What the Fenix cockpit does on its own when a switch is written: the gear follows its lever, the pushbutton lamps */
+    void applyFenixVariable(const domain::CockpitAction& action);
     void setFlaps(int index);
 
     app::ConnectionState connection_ = app::ConnectionState::Connected;
     int presetIndex_ = 0;
     bool running_ = true;
     domain::VariableSnapshot snapshot_;
+    ProbeView probeView_{snapshot_};
     std::vector<app::VariableSpec> subscribed_;
     app::ButtonBinding primary_;
     app::ButtonBinding secondary_;

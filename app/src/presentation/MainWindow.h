@@ -12,6 +12,10 @@
 #include "application/CrewSession.h"
 #include "application/ports/ControllerCapture.h"
 
+namespace vc::app {
+class AircraftProbe;
+}
+
 class QLabel;
 class QProgressBar;
 class QListWidget;
@@ -35,6 +39,11 @@ public:
 
     /** Diagnostic hook shown as a button in the settings (e.g. dump the input events); not shown if not set */
     void setDumpInputEventsHandler(std::function<void()> handler) { dumpInputEvents_ = std::move(handler); }
+    /** Diagnostic probe of the aircraft variables shown in the settings (see SettingsDialog::setProbe); not shown if null */
+    void setProbe(app::AircraftProbe* probe, QString defaultFile) {
+        probe_ = probe;
+        probeFile_ = std::move(defaultFile);
+    }
 
     // app::StatusObserver
     void statusChanged(const app::CrewStatusView& status) override;
@@ -65,6 +74,8 @@ private:
     std::vector<app::VoiceLanguage> voiceLanguages_;
     app::ControllerCapture* controllers_ = nullptr;
     std::function<void()> dumpInputEvents_;
+    app::AircraftProbe* probe_ = nullptr;
+    QString probeFile_;
     bool quitting_ = false;
 
     // Header

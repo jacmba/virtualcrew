@@ -5,7 +5,10 @@
 
 namespace vc::infra {
 
-OfflineReport feedOffline(VoskDecoder& decoder, const PcmAudio& audio, int leadSilenceMs, int tailSilenceMs, int chunkMs) {
+namespace {
+
+template <typename Decoder>
+OfflineReport feed(Decoder& decoder, const PcmAudio& audio, int leadSilenceMs, int tailSilenceMs, int chunkMs) {
     const PcmAudio pcm = resampled(audio, VoskDecoder::SAMPLE_RATE);
     std::vector<std::int16_t> samples(static_cast<std::size_t>(VoskDecoder::SAMPLE_RATE) * leadSilenceMs / 1000, 0);
     samples.insert(samples.end(), pcm.samples.begin(), pcm.samples.end());
@@ -27,6 +30,16 @@ OfflineReport feedOffline(VoskDecoder& decoder, const PcmAudio& audio, int leadS
     }
     report.decodeSeconds = std::chrono::duration<double>(std::chrono::steady_clock::now() - begin).count();
     return report;
+}
+
+}  // namespace
+
+OfflineReport feedOffline(VoskDecoder& decoder, const PcmAudio& audio, int leadSilenceMs, int tailSilenceMs, int chunkMs) {
+    return feed(decoder, audio, leadSilenceMs, tailSilenceMs, chunkMs);
+}
+
+OfflineReport feedOffline(MultiDecoder& decoder, const PcmAudio& audio, int leadSilenceMs, int tailSilenceMs, int chunkMs) {
+    return feed(decoder, audio, leadSilenceMs, tailSilenceMs, chunkMs);
 }
 
 }  // namespace vc::infra

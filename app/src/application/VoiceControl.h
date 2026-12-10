@@ -5,10 +5,12 @@
 #include <vector>
 
 #include "application/Settings.h"
+#include "application/VoiceLanguage.h"
 #include "application/VoiceStatus.h"
 #include "application/ports/DiagnosticLog.h"
 #include "application/ports/HoldObserverPort.h"
 #include "application/ports/SpeechRecognizerPort.h"
+#include "application/voice/SpeechWords.h"
 
 namespace vc::app {
 
@@ -66,7 +68,11 @@ public:
     /** The ports may be null (no recognizer built in, e.g. the unit tests of the session) */
     void attach(SpeechRecognizerPort* recognizer, HoldObserverPort* softMute, DiagnosticLog* log = nullptr);
 
-    /** Applies the operation mode, the input device, the language and the soft mute button of the settings */
+    /**
+     * Applies the operation mode, the input device, the language and the soft mute button of the settings. Voice
+     * recognition mode with a voice language the recognition does not know works as Button mode
+     * (voiceRecognitionAvailable()), logged once.
+     */
     void configure(const Settings& settings);
 
     /** The primary button in Voice recognition mode: mutes or unmutes the microphone */
@@ -78,12 +84,19 @@ public:
      * thirty" for "flaps three zero"): they are in the grammar but not shown, so that the hint stays readable.
      */
     void setPrimaryPhrases(const std::vector<std::string>& say, const std::vector<std::string>& alsoAccepted = {});
+    /**
+     * The same with the language of the model that listens for each phrase (empty: the voice language): the Spanish
+     * voice says its checklists in English. A phrase that is not `recognized` is only shown. What is heard is judged
+     * against the phrases of the language of the model that heard it.
+     */
+    void setPrimaryPhrases(const std::vector<RecognizedPhrase>& say, const std::vector<RecognizedPhrase>& alsoAccepted);
 
     /**
      * The phrases that ask for a briefing (any case, punctuation is dropped): in the grammar next to the primary
-     * ones, reported as VoiceHeard::Outcome::BriefingStart. Empty when no briefing can be started.
+     * ones, reported as VoiceHeard::Outcome::BriefingStart with the text of the phrase. Empty when no briefing can be
+     * started.
      */
-    void setBriefingPhrases(const std::vector<std::string>& phrases);
+    void setBriefingPhrases(const std::vector<RecognizedPhrase>& phrases);
 
     /**
      * Free dictation (the briefing said by the captain) instead of the grammar. What is heard is then reported as
@@ -115,6 +128,24 @@ private:
     void rebuildGrammar();
     void info(const std::string& message) const;
 
+    /** A phrase the captain can say: its text, the way the model of its language is asked for it, and that language */
+    struct Entry {
+        std::string text;
+        std::string spelled;
+        std::string language;
+        bool operator==(const Entry&) const = default;
+    };
+    /** The language of the voice: the models of the phrases without language, and the dictation */
+    [[nodiscard]] std::string defaultLanguage() const { return language_.empty() ? "en" : language_; }
+    [[nodiscard]] Entry makeEntry(const RecognizedPhrase& phrase) const;
+    /**
+     * The phrase the model of `language` heard: the primary ones first, then the briefing ones and the global ones. An
+     * exact one, or for the languages whose engine drops words (allowsPartialMatch) the only phrase of which the
+     * words are a part, in order, at least two words and half of them.
+     */
+    [[nodiscard]] const Entry* find(const std::string& heard, const std::string& language,
+                                    VoiceHeard::Outcome* outcome) const;
+
     SpeechRecognizerPort* recognizer_ = nullptr;
     HoldObserverPort* softMute_ = nullptr;
     DiagnosticLog* log_ = nullptr;
@@ -122,12 +153,15 @@ private:
     VoiceStatus status_;
     std::string device_;
     std::string language_;
+    /** The "only in English" notice of configure() has been logged */
+    bool warnedLanguage_ = false;
     ButtonBinding softMuteBinding_;
     /** What is shown (say) and, after it, the forms that are only accepted */
-    std::vector<std::string> primary_;
+    std::vector<Entry> primary_;
     std::vector<std::string> shown_;
-    std::vector<std::string> briefing_;
-    std::vector<std::string> grammar_;
+    std::vector<Entry> briefing_;
+    std::vector<Entry> global_;
+    GrammarByLanguage grammar_;
     bool dictation_ = false;
     bool crewSpeaking_ = false;
 };

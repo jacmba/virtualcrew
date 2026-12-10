@@ -6,8 +6,8 @@ The lines of voices/<lang>/phrases.json with "engine": "elevenlabs" (the flight 
 dispatcher, "speaker": "dispatcher") are spoken by the ElevenLabs voices declared in "voices" (entries with "engine":
 "elevenlabs" and "elevenlabsVoiceId") of their speaker: one folder per voice, voices/<lang>/attendant-female/,
 voices/<lang>/attendant-male/ and voices/<lang>/dispatcher/, files vcrew_<voice>_<snake>.wav (16 bit mono, 22.05 kHz
-like the Piper recordings). The "effects" section of the catalogue (id -> prompt, durationSeconds) is generated with the
-ElevenLabs sound effects API into voices/effects/vcrew_effect_<snake>.wav, shared by all the languages.
+like the Piper recordings). The effects catalogue voices/common/effects.json (id -> prompt, durationSeconds, edit) is generated with the
+ElevenLabs sound effects API into voices/common/effects/vcrew_effect_<snake>.wav, shared by all the languages.
 
 The lines with "channel": "pa" are the announcements to the cabin: the raw recording is kept in the git-ignored
 voices/build/raw/<lang>/<voice>/ folder and pa_effect.py writes the processed one (loudspeaker effect) to the final
@@ -43,7 +43,9 @@ from pathlib import Path
 VOICES_DIR = Path(__file__).resolve().parent
 RAW_DIR = VOICES_DIR / 'build' / 'raw'
 SAMPLE_DIR = VOICES_DIR / 'build' / 'sample'
-EFFECTS_DIR = VOICES_DIR / 'effects'
+COMMON_DIR = VOICES_DIR / 'common'
+EFFECTS_CATALOGUE = COMMON_DIR / 'effects.json'
+EFFECTS_DIR = COMMON_DIR / 'effects'
 
 API_BASE = 'https://api.elevenlabs.io'
 # raw 16 bit little-endian mono PCM, the sample rate of the Piper recordings
@@ -162,7 +164,7 @@ def plan(args, catalogue: dict, lang: str) -> list[dict]:
         voices = {v: c for v, c in voices.items() if v == f'attendant-{args.variant}'}
     lines = {i: l for i, l in catalogue['lines'].items() if l.get('engine') == 'elevenlabs'}
     only = [p.strip() for p in args.only.split(',') if p.strip()] if args.only else None
-    effects = catalogue.get('effects', {})
+    effects = json.loads(EFFECTS_CATALOGUE.read_text(encoding='utf-8')).get('effects', {})
     if only:
         unknown = [p for p in only if p not in lines and p not in effects]
         if unknown:

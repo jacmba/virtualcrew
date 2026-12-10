@@ -13,15 +13,17 @@
 #include <QStringList>
 
 #include "InputEventRegistry.h"
+#include "application/ports/ProbePort.h"
 #include "application/ports/SimulatorPort.h"
 
 namespace vc::infra {
 
 /**
  * SimulatorPort on top of SimConnect (MSFS 2024 SDK). Everything runs on the thread which calls poll(): there is no
- * window handle and no thread, the messages are pulled with SimConnect_GetNextDispatch.
+ * window handle and no thread, the messages are pulled with SimConnect_GetNextDispatch. Also implements the probe port
+ * (diagnostic reading of arbitrary variables, independent of the variables of the crew).
  */
-class SimConnectSimulator final : public app::SimulatorPort {
+class SimConnectSimulator final : public app::SimulatorPort, public app::ProbePort {
 public:
     SimConnectSimulator();
     ~SimConnectSimulator() override;
@@ -38,6 +40,11 @@ public:
     void execute(const domain::CockpitActions& actions) override;
     void bindButtons(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override;
     std::vector<app::SimulatorRequest> takeRequests() override;
+
+    // --- app::ProbePort ---
+    void probeSubscribe(const std::vector<app::VariableSpec>& variables) override;
+    [[nodiscard]] const domain::VariableReader& probeValues() const override { return probeValues_; }
+    std::vector<std::string> takeProbeProblems() override;
 
     // --- Diagnostics ---
     /** Writes the input events of the loaded aircraft (name, hash, type, value) sorted by name; false if none known. header: extra comment lines at the top */
@@ -80,6 +87,11 @@ private:
 
     // Requests to the simulator
     void applyVariableSubscription();
+    /** (Re)creates the data definitions of the probe: the "L:" variables in chunks, each "A:" variable on its own so a rejected one breaks nothing else */
+    void applyProbe();
+    void clearProbe();
+    void onProbeData(const void* message);
+    void onProbeException(unsigned long sendId, unsigned long exception);
     void applyInputEventSubscriptions();
     /** Asks for the current value of an input event; the answer goes through pendingGets_ */
     void requestInputEvent(std::uint64_t hash, ReadSource source);
@@ -120,6 +132,18 @@ private:
     std::vector<std::string> inputNames_; // "B:" specs, without the prefix
     unsigned varsDefineId_ = 0;            // alternates between two ids so stale messages are recognised
     domain::VariableSnapshot values_;
+
+    // Probe (diagnostic)
+    struct ProbeChunk {
+        unsigned id = 0;  // data definition id and request id
+        std::vector<std::string> names;
+        std::vector<unsigned long> sendIds;  // packets which may raise an exception for this chunk
+    };
+    std::vector<app::VariableSpec> probeSpecs_;
+    std::vector<ProbeChunk> probeChunks_;
+    domain::VariableSnapshot probeValues_;
+    std::vector<std::string> probeProblems_;
+    unsigned nextProbeId_ = 0;
 
     // Input events
     InputEventRegistry inputEvents_;

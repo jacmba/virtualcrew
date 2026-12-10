@@ -6,8 +6,10 @@
 #include "B38mControls.h"
 #include "B38mSop.h"
 #include "B38mVariables.h"
+#include "application/crew/CrewVariables.h"
 #include "briefing/B38mBriefing.h"
 #include "briefing/B38mSpokenBriefing.h"
+#include "briefing/B38mSpokenBriefingEs.h"
 
 namespace vc::b38m {
 
@@ -146,7 +148,6 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::ApuGenerator2, "number"),
         spec(var::FuelCenterQuantity, "gallons"),
         spec(var::SeatBelts, "bool"),
-        spec(var::FuelQuantity, "kilograms"),
         spec(var::Qnh, "millibars"),
         spec(var::QnhFirstOfficer, "millibars"),
         spec(var::YokeY, "position"),
@@ -163,23 +164,9 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
     for (const auto door : var::DoorOpen) {
         list.push_back(spec(door, "percent over 100"));
     }
-    // load sheet
-    list.push_back(spec(var::TotalWeight, "kilograms"));
-    list.push_back(spec(var::EmptyWeight, "kilograms"));
-    list.push_back(spec(var::MaxGrossWeight, "kilograms"));
-    list.push_back(spec(var::CgPercent, "percent"));
-    list.push_back(spec(var::PayloadStationCount, "number"));
-    list.push_back(spec(var::ZuluYear, "number"));
-    list.push_back(spec(var::ZuluMonth, "number"));
-    list.push_back(spec(var::ZuluDay, "number"));
-    list.push_back(spec(var::ZuluTime, "seconds"));
-    for (int i = 0; i < var::PAYLOAD_STATIONS; ++i) {
-        list.push_back(spec(var::PayloadStationWeight[static_cast<std::size_t>(i)], "kilograms"));
-        list.push_back(spec(var::PayloadStationName[static_cast<std::size_t>(i)], app::TEXT_UNIT));
-    }
-    list.push_back(spec(var::AtcId, app::TEXT_UNIT));
-    list.push_back(spec(var::AtcAirline, app::TEXT_UNIT));
-    list.push_back(spec(var::AtcFlightNumber, app::TEXT_UNIT));
+    // load sheet (shared by every aircraft)
+    const auto loadSheet = app::crew::loadSheetVariables();
+    list.insert(list.end(), loadSheet.begin(), loadSheet.end());
     return list;
 }
 
@@ -265,7 +252,11 @@ std::vector<app::BriefingField> B38mModule::briefingFields(domain::BriefingKind 
     return b38m::briefingFields(kind, aircraft);
 }
 
-domain::BriefingValues B38mModule::parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript) const {
+domain::BriefingValues B38mModule::parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript,
+                                                       std::string_view language) const {
+    if (language == "es") {
+        return b38m::parseSpokenBriefingEs(kind, transcript);
+    }
     return b38m::parseSpokenBriefing(kind, transcript);
 }
 

@@ -6,7 +6,8 @@
 #include <vector>
 
 #include "aircraft/b38m/B38mVariables.h"
-#include "aircraft/b38m/monitors/DispatcherMonitor.h"
+#include "aircraft/b38m/B38mLoadSheet.h"
+#include "application/crew/DispatcherMonitor.h"
 #include "domain/LoadSheet.h"
 #include "domain/SessionVariables.h"
 #include "fakes/Fakes.h"
@@ -54,7 +55,7 @@ protected:
         return list;
     }
 
-    b38m::DispatcherMonitor monitor;
+    app::crew::DispatcherMonitor monitor{b38m::loadSheetProfile()};
     StubCrew crew;
     domain::VariableSnapshot aircraft;
 };
@@ -64,10 +65,10 @@ using Said = std::vector<std::string>;
 }  // namespace
 
 TEST_F(DispatcherMonitorTest, ComesFifteenMinutesIntoThePreflightWithTheDoorKnockAndTheSheetOnce) {
-    EXPECT_EQ(b38m::DISPATCHER_AT_MS, 15 * 60 * 1000);
-    crew.elapsed = b38m::DISPATCHER_AT_MS - 1;
+    EXPECT_EQ(app::crew::DISPATCHER_AT_MS, 15 * 60 * 1000);
+    crew.elapsed = app::crew::DISPATCHER_AT_MS - 1;
     EXPECT_TRUE(update(1000).empty());
-    crew.elapsed = b38m::DISPATCHER_AT_MS;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS;
     const auto output = update(2000);
     EXPECT_EQ(said(output), (Said{"FX:doorKnock", "DI:dispatcherLoadSheet", "PF:thankYou"}));
     ASSERT_TRUE(output.loadSheet.has_value());
@@ -79,7 +80,7 @@ TEST_F(DispatcherMonitorTest, ComesFifteenMinutesIntoThePreflightWithTheDoorKnoc
 }
 
 TEST_F(DispatcherMonitorTest, TheDispatcherIsNotATalkingCabinCrew) {
-    crew.elapsed = b38m::DISPATCHER_AT_MS;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS;
     for (const auto& utterance : update(0).speech) {
         EXPECT_EQ(utterance.channel, domain::Channel::Cockpit) << utterance.phrase;
         if (utterance.phrase == "doorKnock") {
@@ -94,7 +95,7 @@ TEST_F(DispatcherMonitorTest, TheDispatcherIsNotATalkingCabinCrew) {
 }
 
 TEST_F(DispatcherMonitorTest, OnlyInThePreflight) {
-    crew.elapsed = b38m::DISPATCHER_AT_MS + 1000;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS + 1000;
     for (const auto phase : {FlightPhase::Idle, FlightPhase::BeforeStart, FlightPhase::Taxi, FlightPhase::Cruise}) {
         crew.phaseValue = phase;
         EXPECT_TRUE(update(1000).empty());
@@ -104,7 +105,7 @@ TEST_F(DispatcherMonitorTest, OnlyInThePreflight) {
 }
 
 TEST_F(DispatcherMonitorTest, SettingOffSilencesHimAndTurningItOnLaterBringsHim) {
-    crew.elapsed = b38m::DISPATCHER_AT_MS + 5000;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS + 5000;
     aircraft.set(domain::session::DispatcherEnabled, 0);
     EXPECT_TRUE(update(1000).empty());
     EXPECT_TRUE(update(2000).empty());
@@ -113,7 +114,7 @@ TEST_F(DispatcherMonitorTest, SettingOffSilencesHimAndTurningItOnLaterBringsHim)
 }
 
 TEST_F(DispatcherMonitorTest, ANewFlightBringsANewSheet) {
-    crew.elapsed = b38m::DISPATCHER_AT_MS;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS;
     EXPECT_FALSE(update(1000).empty());
     EXPECT_TRUE(update(2000).empty());
     monitor.reset();
@@ -121,7 +122,7 @@ TEST_F(DispatcherMonitorTest, ANewFlightBringsANewSheet) {
 }
 
 TEST_F(DispatcherMonitorTest, TheSheetIsTheSnapshotOfTheMomentHeArrives) {
-    crew.elapsed = b38m::DISPATCHER_AT_MS;
+    crew.elapsed = app::crew::DISPATCHER_AT_MS;
     aircraft.set(var::TotalWeight, 70000);
     const auto output = update(1000);
     aircraft.set(var::TotalWeight, 71500);  // refuelled afterwards: the sheet he brought does not change

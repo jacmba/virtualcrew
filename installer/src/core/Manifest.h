@@ -17,7 +17,7 @@ struct InstallManifest {
     std::wstring communityDir;      // empty: no Community folder installed
     std::vector<std::wstring> communityFolders; // folders of communityDir installed (names)
     std::wstring shortcutPath;      // empty: no shortcut
-    std::wstring manualShortcutPath;// empty: no shortcut to the user manual
+    std::vector<std::wstring> manualShortcutPaths; // shortcuts to the user manuals (one per language), repeated key
     bool registry = false;          // HKCU uninstall entry written
     std::vector<std::wstring> files; // installed files, relative to installDir (without install.ini and uninstall.exe)
 };

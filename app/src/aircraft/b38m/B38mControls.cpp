@@ -54,15 +54,6 @@ CockpitAction gearAction(bool up) {
     return CockpitAction::keyEvent(up ? "GEAR_UP" : "GEAR_DOWN");
 }
 
-CockpitActions closeDoors() {
-    // [0] door index + 1, 0 = all of them; [1] skip the animation (0 = play it)
-    return {CockpitAction::keyEvent("CLOSE_AIRCRAFT_DOORS", 0.0, 0.0)};
-}
-
-CockpitActions removeJetway() {
-    return {CockpitAction::keyEvent("TOGGLE_JETWAY")};
-}
-
 Gestures gearUp() {
     return oneGesture({gearAction(true)});
 }

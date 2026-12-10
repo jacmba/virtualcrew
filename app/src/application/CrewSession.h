@@ -10,6 +10,7 @@
 #include "application/SpeechQueue.h"
 #include "application/VoiceControl.h"
 #include "application/ports/ButtonInputPort.h"
+#include "application/ports/FlightPlanPort.h"
 #include "application/ports/Clock.h"
 #include "application/ports/SettingsRepository.h"
 #include "application/ports/SimulatorPort.h"
@@ -45,6 +46,8 @@ public:
     /** The microphone stays deaf this long after the speakers fall silent (echo of the room, end of the phrase) */
     static constexpr domain::TimeMs ECHO_TAIL_MS = 300;
     static constexpr std::size_t MAX_CAPTAIN_NAME = 40;
+    /** The load sheet waits this long for a flight plan being fetched, then it is brought without it */
+    static constexpr domain::TimeMs FLIGHT_PLAN_WAIT_MS = 2500;
     /** A spoken briefing is dropped after this long without a word of the captain */
     static constexpr domain::TimeMs BRIEFING_TIMEOUT_MS = 180000;
 
@@ -53,6 +56,12 @@ public:
 
     /** Advances the session, to be called about 10 times per second */
     void tick();
+
+    /**
+     * Connects the source of the flight plan (optional, e.g. SimBrief): fetched when a flight starts, if the setting
+     * "SimBrief username" is not empty. It completes the load sheet (trip fuel, landing weight, registration...).
+     */
+    void attachFlightPlan(FlightPlanPort* port) { flightPlanPort_ = port; }
 
     void setWindowRequestObserver(WindowRequestObserver* observer) { windowObserver_ = observer; }
 
@@ -126,8 +135,10 @@ private:
         std::string transcript;
     };
     [[nodiscard]] bool spokenBriefingPossible() const;
-    /** The phrases that start a briefing now, empty if none can */
-    [[nodiscard]] std::vector<std::string> briefingStartPhrases() const;
+    /** The phrases that start a briefing now, empty if none can (and which briefing each one asks for) */
+    [[nodiscard]] std::vector<RecognizedPhrase> briefingStartPhrases();
+    /** The language the voice recognition works in: the voice language, English if it has no word tables */
+    [[nodiscard]] std::string speechLanguage() const;
     void startSpokenBriefing(domain::BriefingKind kind, domain::TimeMs now);
     void hearBriefing(const std::string& text, domain::TimeMs now);
     /** "Any questions": the crew answers, the briefing waits for "briefing complete" */
@@ -143,9 +154,9 @@ private:
     /** What the captain can say now to do what the primary button does, as text */
     struct VoicePhrases {
         /** The phrases of the crew and "checked": shown as the hint, the main phrase first */
-        std::vector<std::string> say;
+        std::vector<RecognizedPhrase> say;
         /** Other forms with the same effect (number forms, short forms of the item): only in the grammar */
-        std::vector<std::string> alsoAccepted;
+        std::vector<RecognizedPhrase> alsoAccepted;
     };
     [[nodiscard]] VoicePhrases voicePrimaryPhrases(domain::TimeMs now) const;
     void stepPhase(int direction);
@@ -156,6 +167,11 @@ private:
     void requestLoadSheetWindow(domain::TimeMs now);
     void clearLoadSheet();
     void updateLoadSheet(domain::TimeMs now);
+    /** Asks the flight plan source for the latest plan of the SimBrief user, if there is one and a source */
+    void startFlightPlanFetch(domain::TimeMs now);
+    void updateFlightPlan(domain::TimeMs now);
+    /** Completes the load sheet waiting to be delivered with the flight plan, if it is usable */
+    void completeIncomingSheet(domain::TimeMs now);
 
     SimulatorPort& simulator_;
     ButtonInputPort* buttons_;
@@ -168,6 +184,8 @@ private:
     SpeechQueue speech_;
     VoiceControl voice_;
     std::optional<SpokenBriefing> spokenBriefing_;
+    /** The text of each phrase that asks for a briefing and the briefing it asks for */
+    std::vector<std::pair<std::string, domain::BriefingKind>> briefingStartKinds_;
     DiagnosticLog* diagnostics_ = nullptr;
     AircraftReader reader_;
 
@@ -193,6 +211,25 @@ private:
     /** The load sheet the dispatcher brings: kept until he starts to speak, then delivered */
     std::optional<domain::LoadSheet> incomingLoadSheet_;
     std::optional<LoadSheetRecord> loadSheet_;
+
+    /** Answer of a fetch of the flight plan, shared with the callback of the port (which may come after the session) */
+    struct FlightPlanFetch {
+        bool done = false;
+        FlightPlanResult result;
+    };
+    FlightPlanPort* flightPlanPort_ = nullptr;
+    std::shared_ptr<FlightPlanFetch> flightPlanFetch_;
+    /** The plan of this flight and when it arrived (wall clock) */
+    std::optional<domain::FlightPlan> flightPlan_;
+    long long flightPlanReceivedUnix_ = 0;
+    /** The fetch was repeated when the dispatcher was about to come (once per flight) */
+    bool flightPlanRetried_ = false;
+    /** The speech of the dispatcher, held while the sheet waits for the flight plan */
+    struct SheetWait {
+        domain::TimeMs deadlineMs = 0;
+        std::vector<domain::Utterance> speech;
+    };
+    std::optional<SheetWait> sheetWait_;
     /** When the dispatcher thanks the captain for his signature */
     std::optional<domain::TimeMs> thanksAt_;
     int loadSheetRequest_ = 0;

@@ -113,7 +113,8 @@ TEST(Manifest, RoundTrip)
     m.communityDir = L"D:\\MSFS\\2024\\Community";
     m.communityFolders = {L"virtualcrew-toolbar", L"virtualcrew-efb"};
     m.shortcutPath = L"C:\\Menu\\Virtual Crew.lnk";
-    m.manualShortcutPath = L"C:\\Menu\\Virtual Crew User Manual.lnk";
+    m.manualShortcutPaths = {L"C:\\Menu\\Virtual Crew User Manual.lnk", L"C:\\Menu\\Virtual Crew - Manual de usuario.lnk",
+                             L"C:\\Menu\\Virtual Crew User Manual (FR).lnk"};
     m.registry = true;
     m.files = {L"virtualcrew.exe", L"voices\\en\\male\\a.wav"};
     const auto parsed = parseManifest(serializeManifest(m));
@@ -127,9 +128,23 @@ TEST(Manifest, RoundTrip)
     EXPECT_EQ(parsed->communityDir, m.communityDir);
     EXPECT_EQ(parsed->communityFolders, m.communityFolders);
     EXPECT_EQ(parsed->shortcutPath, m.shortcutPath);
-    EXPECT_EQ(parsed->manualShortcutPath, m.manualShortcutPath);
+    EXPECT_EQ(parsed->manualShortcutPaths, m.manualShortcutPaths);
     EXPECT_TRUE(parsed->registry);
     EXPECT_EQ(parsed->files, m.files);
+}
+
+TEST(Manifest, ReadsTheSingleManualShortcutOfOlderVersions)
+{
+    const auto parsed = parseManifest(
+        "[VirtualCrew]\r\ninstallDir=C:\\VC\r\nshortcut=C:\\Menu\\Virtual Crew.lnk\r\n"
+        "manualShortcut=C:\\Menu\\Virtual Crew User Manual.lnk\r\nregistry=1\r\n");
+    ASSERT_TRUE(parsed);
+    ASSERT_EQ(parsed->manualShortcutPaths.size(), 1u);
+    EXPECT_EQ(parsed->manualShortcutPaths[0], L"C:\\Menu\\Virtual Crew User Manual.lnk");
+    // an empty value (no shortcut) is not a shortcut
+    const auto none = parseManifest("[VirtualCrew]\r\ninstallDir=C:\\VC\r\nmanualShortcut=\r\n");
+    ASSERT_TRUE(none);
+    EXPECT_TRUE(none->manualShortcutPaths.empty());
 }
 
 TEST(Manifest, RejectsGarbage)

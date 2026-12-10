@@ -107,6 +107,10 @@ public:
         const auto it = texts.find(phrase);
         return it != texts.end() ? std::optional(it->second) : std::nullopt;
     }
+    [[nodiscard]] std::string recognitionLanguage(const domain::PhraseId& phrase) const override {
+        const auto it = recognize.find(phrase);
+        return it != recognize.end() ? it->second : language;
+    }
 
     std::string language;
     std::vector<std::string> played;
@@ -115,6 +119,8 @@ public:
     std::map<std::string, int> durations;
     /** Written text of the phrases the test defines (the log, the voice recognition) */
     std::map<std::string, std::string> texts;
+    /** Speech recognition language of the phrases that are not in the language of the catalogue */
+    std::map<std::string, std::string> recognize;
     int stops = 0;
     double volume = 1.0;
     double cabinVolume = 0.6;

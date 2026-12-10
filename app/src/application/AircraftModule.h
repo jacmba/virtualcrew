@@ -77,13 +77,16 @@ public:
     [[nodiscard]] virtual bool understandsSpokenBriefing() const { return false; }
     /**
      * The values of the briefing form that a briefing said by the captain contains (key of the field -> value as the
-     * form writes it); `transcript` is what the recognizer heard in free dictation. Everything it does not recognize
-     * is ignored.
+     * form writes it); `transcript` is what the recognizer heard in free dictation, in the `language` of the voice
+     * ("en", "es"; a language the module does not know is understood as English). Everything it does not recognize is
+     * ignored.
      */
     [[nodiscard]] virtual domain::BriefingValues parseSpokenBriefing(domain::BriefingKind kind,
-                                                                     std::string_view transcript) const {
+                                                                     std::string_view transcript,
+                                                                     std::string_view language) const {
         (void)kind;
         (void)transcript;
+        (void)language;
         return {};
     }
 };

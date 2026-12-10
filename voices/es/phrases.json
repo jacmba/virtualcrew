@@ -1,0 +1,1318 @@
+{
+  "comment": "Spanish (Spain) catalogue of the virtual crew. The identifiers are the ones of the English catalogue (voices/en/phrases.json); 'text' is the real text of the phrase (shown in the interface, used by the speech recognition) and 'speak' is what the Piper voice reads when it differs (the checklists, the ICAO alphabet and a few terms are English, said with a Spanish accent: 'text' is the English original and 'speak' the English respelled with Spanish spelling). The recordings are voices/es/<voice>/vcrew_<voice>_<snake_case id>.wav, generated with generate_voices.py --lang es (all voices are Piper). The flight attendant and the dispatcher have 'speaker' and 'channel' as in English: 'pa' lines get the loudspeaker effect of pa_effect.py. 'bilingualPa': every cabin PA is followed by the English recording of the same line and voice. The attendant-female voice shares the sharvard speaker 1 with the female pilot, so it is pitched up 2 semitones ('pitchSemitones'). The language independent sound effects are in voices/common/effects.json. 'recognize': \"en\" marks the lines the speech recognition listens for with the English model (the checklist titles, challenges and responses: English said with a Spanish accent); the other lines are recognized with the model of the catalogue language. Review table: translation-review.md.",
+  "language": {
+    "code": "es",
+    "name": "Español"
+  },
+  "bilingualPa": true,
+  "voices": {
+    "male": {
+      "model": "es/es_ES/davefx/medium/es_ES-davefx-medium"
+    },
+    "female": {
+      "model": "es/es_ES/sharvard/medium/es_ES-sharvard-medium",
+      "speaker": 1
+    },
+    "attendant-female": {
+      "model": "es/es_ES/sharvard/medium/es_ES-sharvard-medium",
+      "speaker": 1,
+      "pitchSemitones": 2.0
+    },
+    "attendant-male": {
+      "model": "es/es_ES/sharvard/medium/es_ES-sharvard-medium",
+      "speaker": 0
+    },
+    "dispatcher": {
+      "model": "es/es_ES/sharvard/medium/es_ES-sharvard-medium",
+      "speaker": 0
+    }
+  },
+  "lines": {
+    "takeoff": {
+      "text": "Despegue."
+    },
+    "thrustSet": {
+      "text": "Empuje ajustado."
+    },
+    "fmaManFlexSrsRunway": {
+      "text": "Man flex, S R S, runway, autothrust blue.",
+      "speak": "Man fleks, es ar es, ráunuei, ótozrast blu.",
+      "recognize": "en"
+    },
+    "fmaManTogaSrsRunway": {
+      "text": "Man toga, S R S, runway, autothrust blue.",
+      "speak": "Man tóuga, es ar es, ráunuei, ótozrast blu.",
+      "recognize": "en"
+    },
+    "eightyKnots": {
+      "text": "Ochenta nudos."
+    },
+    "check": {
+      "text": "Comprobado."
+    },
+    "v1Rotate": {
+      "text": "Uve uno, rotación."
+    },
+    "v1": {
+      "text": "Uve uno."
+    },
+    "rotate": {
+      "text": "Rotación."
+    },
+    "positiveRate": {
+      "text": "Ascenso positivo."
+    },
+    "gearUp": {
+      "text": "Tren arriba."
+    },
+    "flapsOne": {
+      "text": "Flaps uno."
+    },
+    "flapsFive": {
+      "text": "Flaps cinco."
+    },
+    "flapsFifteen": {
+      "text": "Flaps quince."
+    },
+    "flapsThirty": {
+      "text": "Flaps treinta."
+    },
+    "flapsForty": {
+      "text": "Flaps cuarenta."
+    },
+    "flapsUp": {
+      "text": "Flaps arriba."
+    },
+    "gearDownFlapsFifteen": {
+      "text": "Tren abajo, flaps quince."
+    },
+    "goAroundFlapsFifteen": {
+      "text": "Motor y al aire, flaps quince."
+    },
+    "reject": {
+      "text": "¡Abortar!"
+    },
+    "checkSpeed": {
+      "text": "Comprueba velocidad."
+    },
+    "starterCutout": {
+      "text": "Starter cutout.",
+      "speak": "Estárter cátaut.",
+      "recognize": "en"
+    },
+    "oneThousandToGo": {
+      "text": "Mil para nivelar."
+    },
+    "localizerAlive": {
+      "text": "Localizador vivo."
+    },
+    "glideslopeAlive": {
+      "text": "Senda viva."
+    },
+    "oneThousand": {
+      "text": "Mil pies."
+    },
+    "speedbrakesUp": {
+      "text": "Aerofrenos arriba."
+    },
+    "speedbrakesNotUp": {
+      "text": "Aerofrenos no arriba."
+    },
+    "reversersNormal": {
+      "text": "Reversas normales."
+    },
+    "sixtyKnots": {
+      "text": "Sesenta nudos."
+    },
+    "flightControlCheck": {
+      "text": "Flight control check.",
+      "speak": "Flait contról chek.",
+      "recognize": "en"
+    },
+    "fullForward": {
+      "text": "Todo alante."
+    },
+    "fullAft": {
+      "text": "Todo atrás."
+    },
+    "fullLeft": {
+      "text": "Todo a la izquierda."
+    },
+    "fullRight": {
+      "text": "Todo a la derecha."
+    },
+    "neutral": {
+      "text": "Neutral."
+    },
+    "beforeStartChecklist": {
+      "text": "Before start checklist.",
+      "speak": "Bifór estárt chéklist.",
+      "recognize": "en"
+    },
+    "beforeStartChecklistComplete": {
+      "text": "Before start checklist complete.",
+      "speak": "Bifór estárt chéklist complít.",
+      "recognize": "en"
+    },
+    "beforeTaxiChecklist": {
+      "text": "Before taxi checklist.",
+      "speak": "Bifór táxi chéklist.",
+      "recognize": "en"
+    },
+    "beforeTaxiChecklistComplete": {
+      "text": "Before taxi checklist complete.",
+      "speak": "Bifór táxi chéklist complít.",
+      "recognize": "en"
+    },
+    "beforeTakeoffChecklist": {
+      "text": "Before takeoff checklist.",
+      "speak": "Bifór téikof chéklist.",
+      "recognize": "en"
+    },
+    "beforeTakeoffChecklistComplete": {
+      "text": "Before takeoff checklist complete.",
+      "speak": "Bifór téikof chéklist complít.",
+      "recognize": "en"
+    },
+    "afterTakeoffChecklist": {
+      "text": "After takeoff checklist.",
+      "speak": "Áfter téikof chéklist.",
+      "recognize": "en"
+    },
+    "afterTakeoffChecklistComplete": {
+      "text": "After takeoff checklist complete.",
+      "speak": "Áfter téikof chéklist complít.",
+      "recognize": "en"
+    },
+    "descentChecklist": {
+      "text": "Descent checklist.",
+      "speak": "Disént chéklist.",
+      "recognize": "en"
+    },
+    "descentChecklistComplete": {
+      "text": "Descent checklist complete.",
+      "speak": "Disént chéklist complít.",
+      "recognize": "en"
+    },
+    "approachChecklist": {
+      "text": "Approach checklist.",
+      "speak": "Apróuch chéklist.",
+      "recognize": "en"
+    },
+    "approachChecklistComplete": {
+      "text": "Approach checklist complete.",
+      "speak": "Apróuch chéklist complít.",
+      "recognize": "en"
+    },
+    "landingChecklist": {
+      "text": "Landing checklist.",
+      "speak": "Lánding chéklist.",
+      "recognize": "en"
+    },
+    "landingChecklistComplete": {
+      "text": "Landing checklist complete.",
+      "speak": "Lánding chéklist complít.",
+      "recognize": "en"
+    },
+    "shutdownChecklist": {
+      "text": "Shutdown checklist.",
+      "speak": "Chátdaun chéklist.",
+      "recognize": "en"
+    },
+    "shutdownChecklistComplete": {
+      "text": "Shutdown checklist complete.",
+      "speak": "Chátdaun chéklist complít.",
+      "recognize": "en"
+    },
+    "parkingChecklist": {
+      "text": "Parking checklist.",
+      "speak": "Párkin chéklist.",
+      "recognize": "en"
+    },
+    "parkingChecklistComplete": {
+      "text": "Parking checklist complete.",
+      "speak": "Párkin chéklist complít.",
+      "recognize": "en"
+    },
+    "secureChecklist": {
+      "text": "Secure checklist.",
+      "speak": "Sikiúr chéklist.",
+      "recognize": "en"
+    },
+    "secureChecklistComplete": {
+      "text": "Secure checklist complete.",
+      "speak": "Sikiúr chéklist complít.",
+      "recognize": "en"
+    },
+    "clFlightDeckDoor": {
+      "text": "Flight deck door?",
+      "speak": "¿Flait dek dor?",
+      "recognize": "en"
+    },
+    "clFuel": {
+      "text": "Fuel?",
+      "speak": "¿Fiúel?",
+      "recognize": "en"
+    },
+    "clPressurizationModeSelector": {
+      "text": "Pressurization mode selector?",
+      "speak": "¿Presuraiséison moud seléctor?",
+      "recognize": "en"
+    },
+    "clFlightInstruments": {
+      "text": "Flight instruments?",
+      "speak": "¿Flait ínstruments?",
+      "recognize": "en"
+    },
+    "clParkingBrake": {
+      "text": "Parking brake?",
+      "speak": "¿Párking breik?",
+      "recognize": "en"
+    },
+    "clFuelControlSwitches": {
+      "text": "Fuel control switches?",
+      "speak": "¿Fiúel contról suíches?",
+      "recognize": "en"
+    },
+    "clGenerators": {
+      "text": "Generators?",
+      "speak": "¿Yeneréitors?",
+      "recognize": "en"
+    },
+    "clProbeHeat": {
+      "text": "Probe heat?",
+      "speak": "¿Proub jit?",
+      "recognize": "en"
+    },
+    "clAntiIce": {
+      "text": "Anti-ice?",
+      "speak": "¿Ánti ais?",
+      "recognize": "en"
+    },
+    "clIsolationValve": {
+      "text": "Isolation valve?",
+      "speak": "¿Aisoléison valf?",
+      "recognize": "en"
+    },
+    "clEngineStartSwitches": {
+      "text": "Engine start switches?",
+      "speak": "¿Ényin estárt suíches?",
+      "recognize": "en"
+    },
+    "clRecall": {
+      "text": "Recall?",
+      "speak": "¿Ricól?",
+      "recognize": "en"
+    },
+    "clAutobrake": {
+      "text": "Autobrake?",
+      "speak": "¿Ótobreik?",
+      "recognize": "en"
+    },
+    "clEngineStartLevers": {
+      "text": "Engine start levers?",
+      "speak": "¿Ényin estárt lívers?",
+      "recognize": "en"
+    },
+    "clFlightControls": {
+      "text": "Flight controls?",
+      "speak": "¿Flait contróls?",
+      "recognize": "en"
+    },
+    "clGroundEquipment": {
+      "text": "Ground equipment?",
+      "speak": "¿Graund ecuípment?",
+      "recognize": "en"
+    },
+    "clFlaps": {
+      "text": "Flaps?",
+      "speak": "¿Flaps?",
+      "recognize": "en"
+    },
+    "clStabilizerTrim": {
+      "text": "Stabilizer trim?",
+      "speak": "¿Estéibilaiser trim?",
+      "recognize": "en"
+    },
+    "clEngineBleeds": {
+      "text": "Engine bleeds?",
+      "speak": "¿Ényin blids?",
+      "recognize": "en"
+    },
+    "clPacks": {
+      "text": "Packs?",
+      "speak": "¿Paks?",
+      "recognize": "en"
+    },
+    "clLandingGear": {
+      "text": "Landing gear?",
+      "speak": "¿Lánding guíar?",
+      "recognize": "en"
+    },
+    "clPressurization": {
+      "text": "Pressurization?",
+      "speak": "¿Presuraiséison?",
+      "recognize": "en"
+    },
+    "clLandingData": {
+      "text": "Landing data?",
+      "speak": "¿Lánding déita?",
+      "recognize": "en"
+    },
+    "clApproachBriefing": {
+      "text": "Approach briefing?",
+      "speak": "¿Apróuch brífing?",
+      "recognize": "en"
+    },
+    "clAltimeters": {
+      "text": "Altimeters?",
+      "speak": "¿Altímiters?",
+      "recognize": "en"
+    },
+    "clSpeedbrake": {
+      "text": "Speedbrake?",
+      "speak": "¿Espídbreik?",
+      "recognize": "en"
+    },
+    "clFuelPumps": {
+      "text": "Fuel pumps?",
+      "speak": "¿Fiúel pamps?",
+      "recognize": "en"
+    },
+    "clHydraulicPanel": {
+      "text": "Hydraulic panel?",
+      "speak": "¿Jaidrólik pánel?",
+      "recognize": "en"
+    },
+    "clWeatherRadar": {
+      "text": "Weather radar?",
+      "speak": "¿Uéder réidar?",
+      "recognize": "en"
+    },
+    "clIrs": {
+      "text": "I R S switches?",
+      "speak": "¿Ai ar es suíches?",
+      "recognize": "en"
+    },
+    "clEmergencyExitLights": {
+      "text": "Emergency exit lights?",
+      "speak": "¿Emeryensi éksit laits?",
+      "recognize": "en"
+    },
+    "clWindowHeat": {
+      "text": "Window heat?",
+      "speak": "¿Uíndou jit?",
+      "recognize": "en"
+    },
+    "respClosedAndLocked": {
+      "text": "Closed and locked.",
+      "speak": "Clóust an lokt.",
+      "recognize": "en"
+    },
+    "respAuto": {
+      "text": "Auto.",
+      "speak": "Óto.",
+      "recognize": "en"
+    },
+    "respSet": {
+      "text": "Set.",
+      "speak": "Set.",
+      "recognize": "en"
+    },
+    "respCutoff": {
+      "text": "Cutoff.",
+      "speak": "Cátof.",
+      "recognize": "en"
+    },
+    "respOn": {
+      "text": "On.",
+      "speak": "On.",
+      "recognize": "en"
+    },
+    "respOff": {
+      "text": "Off.",
+      "speak": "Of.",
+      "recognize": "en"
+    },
+    "respContinuous": {
+      "text": "Continuous.",
+      "speak": "Contíniuos.",
+      "recognize": "en"
+    },
+    "respChecked": {
+      "text": "Checked.",
+      "speak": "Chekt.",
+      "recognize": "en"
+    },
+    "respRto": {
+      "text": "R T O.",
+      "speak": "Ar ti óu.",
+      "recognize": "en"
+    },
+    "respIdleDetent": {
+      "text": "Idle detent.",
+      "speak": "Áidel ditént.",
+      "recognize": "en"
+    },
+    "respClear": {
+      "text": "Clear.",
+      "speak": "Clíar.",
+      "recognize": "en"
+    },
+    "respUpAndOff": {
+      "text": "Up and off.",
+      "speak": "Ap an of.",
+      "recognize": "en"
+    },
+    "respUpNoLights": {
+      "text": "Up, no lights.",
+      "speak": "Ap, nou laits.",
+      "recognize": "en"
+    },
+    "respCompleted": {
+      "text": "Completed.",
+      "speak": "Complíted.",
+      "recognize": "en"
+    },
+    "respArmed": {
+      "text": "Armed.",
+      "speak": "Armd.",
+      "recognize": "en"
+    },
+    "respDown": {
+      "text": "Down.",
+      "speak": "Daun.",
+      "recognize": "en"
+    },
+    "respUp": {
+      "text": "Up.",
+      "speak": "Ap.",
+      "recognize": "en"
+    },
+    "respReleased": {
+      "text": "Released.",
+      "speak": "Rilíst.",
+      "recognize": "en"
+    },
+    "respMax": {
+      "text": "Max.",
+      "speak": "Max.",
+      "recognize": "en"
+    },
+    "kilograms": {
+      "text": "kilos,",
+      "speak": "kilos,"
+    },
+    "pumpsOn": {
+      "text": "pumps on.",
+      "speak": "pamps on.",
+      "recognize": "en"
+    },
+    "heading": {
+      "text": "Heading",
+      "speak": "Jéding",
+      "recognize": "en"
+    },
+    "altimeter": {
+      "text": "altimeter",
+      "speak": "altímiter",
+      "recognize": "en"
+    },
+    "flaps": {
+      "text": "Flaps",
+      "speak": "Flaps",
+      "recognize": "en"
+    },
+    "greenLight": {
+      "text": "green light.",
+      "speak": "grin lait.",
+      "recognize": "en"
+    },
+    "vref": {
+      "text": "Vee ref",
+      "speak": "Vi ref",
+      "recognize": "en"
+    },
+    "minimums": {
+      "text": "mínimos"
+    },
+    "brReadyDeparture": {
+      "text": "¿Listo para el briefing de salida?",
+      "speak": "¿Listo para el brífin de salida?"
+    },
+    "brReadyApproach": {
+      "text": "¿Listo para el briefing de aproximación?",
+      "speak": "¿Listo para el brífin de aproximación?"
+    },
+    "goAhead": {
+      "text": "Adelante."
+    },
+    "brRunway": {
+      "text": "Pista"
+    },
+    "brSid": {
+      "text": "Salida"
+    },
+    "brInitialAltitude": {
+      "text": "Ascenso inicial"
+    },
+    "brFlaps": {
+      "text": "Flaps de despegue"
+    },
+    "brVOne": {
+      "text": "Uve uno"
+    },
+    "brVR": {
+      "text": "Uve erre"
+    },
+    "brVTwo": {
+      "text": "Uve dos"
+    },
+    "brTakeoffThrust": {
+      "text": "Empuje de despegue"
+    },
+    "brAutobrake": {
+      "text": "Autobrake",
+      "speak": "Ótobreik"
+    },
+    "brEngineFailure": {
+      "text": "Procedimiento en caso de fallo de motor"
+    },
+    "brThreats": {
+      "text": "Amenazas"
+    },
+    "brAsDiscussed": {
+      "text": "según lo comentado."
+    },
+    "brApproach": {
+      "text": "Aproximación"
+    },
+    "apIls": {
+      "text": "ILS",
+      "speak": "I ele ese"
+    },
+    "apRnav": {
+      "text": "RNAV",
+      "speak": "Erre nav"
+    },
+    "apVor": {
+      "text": "VOR",
+      "speak": "Vor"
+    },
+    "apLoc": {
+      "text": "Localizador"
+    },
+    "apNdb": {
+      "text": "NDB",
+      "speak": "Ene de be"
+    },
+    "apVisual": {
+      "text": "Visual"
+    },
+    "brMinimums": {
+      "text": "Mínimos"
+    },
+    "brLandingFlaps": {
+      "text": "Flaps de aterrizaje"
+    },
+    "brVref": {
+      "text": "Uve ref"
+    },
+    "brGoAroundAltitude": {
+      "text": "Altitud de motor y al aire"
+    },
+    "brAnyQuestions": {
+      "text": "¿Alguna pregunta?"
+    },
+    "brConf": {
+      "text": "Configuración"
+    },
+    "brFlex": {
+      "text": "Flex"
+    },
+    "brToga": {
+      "text": "Toga"
+    },
+    "brPacks": {
+      "text": "Packs"
+    },
+    "brVapp": {
+      "text": "Uve app"
+    },
+    "brTransitionAltitude": {
+      "text": "Altitud de transición"
+    },
+    "noQuestions": {
+      "text": "Ninguna pregunta."
+    },
+    "paSeatsForTakeoff": {
+      "text": "Tripulación de cabina, entrando en pista para despegue."
+    },
+    "paSeatsForLanding": {
+      "text": "Tripulación de cabina, preparados para el aterrizaje."
+    },
+    "walkaroundGoingOut": {
+      "text": "Salgo a hacer la inspección exterior."
+    },
+    "walkaroundBack": {
+      "text": "Ya estoy por aquí. Inspección completa y sin novedades."
+    },
+    "pleaseCheck": {
+      "text": "Please check.",
+      "speak": "Plis chek.",
+      "recognize": "en"
+    },
+    "numZero": {
+      "text": "Cero"
+    },
+    "numOne": {
+      "text": "Uno"
+    },
+    "numTwo": {
+      "text": "Dos"
+    },
+    "numThree": {
+      "text": "Tres"
+    },
+    "numFour": {
+      "text": "Cuatro"
+    },
+    "numFive": {
+      "text": "Cinco"
+    },
+    "numSix": {
+      "text": "Seis"
+    },
+    "numSeven": {
+      "text": "Siete"
+    },
+    "numEight": {
+      "text": "Ocho"
+    },
+    "numNine": {
+      "text": "Nueve"
+    },
+    "numHundreds1": {
+      "text": "Cien"
+    },
+    "numHundreds2": {
+      "text": "Doscientos"
+    },
+    "numHundreds3": {
+      "text": "Trescientos"
+    },
+    "numHundreds4": {
+      "text": "Cuatrocientos"
+    },
+    "numHundreds5": {
+      "text": "Quinientos"
+    },
+    "numHundreds6": {
+      "text": "Seiscientos"
+    },
+    "numHundreds7": {
+      "text": "Setecientos"
+    },
+    "numHundreds8": {
+      "text": "Ochocientos"
+    },
+    "numHundreds9": {
+      "text": "Novecientos"
+    },
+    "numThousand": {
+      "text": "mil"
+    },
+    "numFlightLevel": {
+      "text": "Nivel de vuelo"
+    },
+    "numFeet": {
+      "text": "pies"
+    },
+    "numDecimal": {
+      "text": "coma"
+    },
+    "rwyLeft": {
+      "text": "izquierda"
+    },
+    "rwyRight": {
+      "text": "derecha"
+    },
+    "rwyCenter": {
+      "text": "centro"
+    },
+    "alphaA": {
+      "text": "Alfa",
+      "speak": "Alfa"
+    },
+    "alphaB": {
+      "text": "Bravo",
+      "speak": "Bravo"
+    },
+    "alphaC": {
+      "text": "Charlie",
+      "speak": "Charli"
+    },
+    "alphaD": {
+      "text": "Delta",
+      "speak": "Delta"
+    },
+    "alphaE": {
+      "text": "Echo",
+      "speak": "Eco"
+    },
+    "alphaF": {
+      "text": "Foxtrot",
+      "speak": "Fóxtrot"
+    },
+    "alphaG": {
+      "text": "Golf",
+      "speak": "Golf"
+    },
+    "alphaH": {
+      "text": "Hotel",
+      "speak": "Jotél"
+    },
+    "alphaI": {
+      "text": "India",
+      "speak": "India"
+    },
+    "alphaJ": {
+      "text": "Juliett",
+      "speak": "Yúliet"
+    },
+    "alphaK": {
+      "text": "Kilo",
+      "speak": "Kilo"
+    },
+    "alphaL": {
+      "text": "Lima",
+      "speak": "Lima"
+    },
+    "alphaM": {
+      "text": "Mike",
+      "speak": "Maik"
+    },
+    "alphaN": {
+      "text": "November",
+      "speak": "Nouvémber"
+    },
+    "alphaO": {
+      "text": "Oscar",
+      "speak": "Óscar"
+    },
+    "alphaP": {
+      "text": "Papa",
+      "speak": "Papa"
+    },
+    "alphaQ": {
+      "text": "Quebec",
+      "speak": "Kebék"
+    },
+    "alphaR": {
+      "text": "Romeo",
+      "speak": "Rómeo"
+    },
+    "alphaS": {
+      "text": "Sierra",
+      "speak": "Siera"
+    },
+    "alphaT": {
+      "text": "Tango",
+      "speak": "Tango"
+    },
+    "alphaU": {
+      "text": "Uniform",
+      "speak": "Iúniform"
+    },
+    "alphaV": {
+      "text": "Victor",
+      "speak": "Víctor"
+    },
+    "alphaW": {
+      "text": "Whiskey",
+      "speak": "Uíski"
+    },
+    "alphaX": {
+      "text": "X-ray",
+      "speak": "Éksrei"
+    },
+    "alphaY": {
+      "text": "Yankee",
+      "speak": "Iánki"
+    },
+    "alphaZ": {
+      "text": "Zulu",
+      "speak": "Zulú"
+    },
+    "taxiLightsOff": {
+      "text": "Luces de rodaje fuera."
+    },
+    "packsOn": {
+      "text": "Packs a on.",
+      "speak": "Paks a on."
+    },
+    "startEngineOne": {
+      "text": "Arrancamos el motor uno."
+    },
+    "startEngineTwo": {
+      "text": "Arrancamos el motor dos."
+    },
+    "clearLeft": {
+      "text": "Libre por la izquierda."
+    },
+    "clearRight": {
+      "text": "Libre por la derecha."
+    },
+    "letsGetStarted": {
+      "text": "Pues vamos al lío."
+    },
+    "okay": {
+      "text": "¡Vale!"
+    },
+    "brDepartureCompleted": {
+      "text": "Briefing de salida completado.",
+      "speak": "Brífin de salida completado."
+    },
+    "brApproachCompleted": {
+      "text": "Briefing de aproximación completado.",
+      "speak": "Brífin de aproximación completado."
+    },
+    "boardingApproved": {
+      "text": "Sí, adelante con el embarque."
+    },
+    "thankYou": {
+      "text": "Gracias."
+    },
+    "foThanks": {
+      "text": "Gracias."
+    },
+    "cabinSecure": {
+      "text": "Cabina asegurada."
+    },
+    "foLandingTwoMinutes": {
+      "text": "Tripulación de cabina, aterrizaje en dos minutos."
+    },
+    "thanksSeeYou": {
+      "text": "Gracias, hasta luego."
+    },
+    "dispatcherLoadSheet": {
+      "text": "Muy buenas, comandante, por aquí traigo la hoja de carga. ¿Me echa una firmita?",
+      "speaker": "dispatcher",
+      "channel": "cockpit"
+    },
+    "dispatcherThanks": {
+      "text": "Gracias, comandante. Que tenga buen vuelo.",
+      "speaker": "dispatcher",
+      "channel": "cockpit"
+    },
+    "attendantCabinReady": {
+      "text": "Comandante, la cabina está lista. ¿Podemos empezar el embarque?",
+      "speaker": "attendant",
+      "channel": "interphone"
+    },
+    "attendantBoardingWelcome": {
+      "text": "Señoras y señores, bienvenidos a bordo. Por favor, consulten su tarjeta de embarque para localizar su número de asiento y ocúpenlo lo antes posible, dejando el pasillo libre para los pasajeros que vienen detrás. El equipaje de mano pequeño puede colocarse en los compartimentos superiores o bajo el asiento delantero. Si están sentados junto a una salida de emergencia, un miembro de la tripulación hablará con ustedes en breve. Si necesitan ayuda, no duden en pedírnosla. Gracias por su colaboración y les deseamos un feliz vuelo.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantDoorsArm": {
+      "text": "Tripulación de cabina, puertas y rampas.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantDoorsArmed": {
+      "text": "Rampas armadas, crosscheck OK.",
+      "speak": "Rampas armadas, croschek, okéi.",
+      "speaker": "attendant",
+      "channel": "interphone"
+    },
+    "attendantSafetyDemo": {
+      "text": "Señoras y señores, les rogamos su atención. A continuación les mostraremos las medidas de seguridad de este avión. Les rogamos que presten atención aunque viajen con frecuencia, ya que las medidas de seguridad y la posición de las salidas varían de un avión a otro. En primer lugar, el cinturón de seguridad. Abróchenlo bajo y ajustado sobre las caderas. Para abrocharlo, introduzcan la pieza metálica en la hebilla. Para soltarlo, levanten la tapa de la hebilla. Deben llevar el cinturón abrochado siempre que la señal de cinturones esté encendida, y les recomendamos que lo mantengan abrochado mientras estén sentados, aunque la señal esté apagada. Para el despegue y el aterrizaje, el respaldo de su asiento debe estar en posición vertical, la mesa plegada y bloqueada y las cortinillas de las ventanillas subidas. Coloquen su equipaje de mano en los compartimentos superiores o bajo el asiento delantero, y mantengan los pasillos y las salidas despejados en todo momento. Este avión dispone de ocho salidas de emergencia: dos puertas en la parte delantera de la cabina, dos en la parte trasera y cuatro salidas sobre las alas, dos a cada lado. Tómense un momento para localizar la salida más cercana, teniendo en cuenta que puede estar detrás de ustedes. Cuenten las filas que hay entre su asiento y esa salida, para poder encontrarla a oscuras o con humo. En caso de emergencia, unas luces en el suelo les guiarán hasta las salidas. Síganlas y sigan las instrucciones de la tripulación. Si están sentados junto a una salida sobre el ala, lean las instrucciones de la tarjeta de seguridad. Si no pueden o no desean ayudar en caso de emergencia, comuníquenselo ahora a un miembro de la tripulación. Si la presión de la cabina disminuye, caerán automáticamente máscaras de oxígeno del panel situado sobre su asiento. Tiren de la máscara hacia ustedes, colóquenla firmemente sobre la nariz y la boca y respiren con normalidad. Ajústense la cinta elástica alrededor de la cabeza. Aunque la bolsa no se infle, el oxígeno está fluyendo. Colóquense su máscara antes de ayudar a otras personas, incluidos los niños. Su chaleco salvavidas se encuentra bajo su asiento. En el improbable caso de un aterrizaje en el agua, sáquenlo, pásenlo por la cabeza y ajústense las cintas alrededor de la cintura. Tiren de las cintas para ajustarlo. No inflen el chaleco dentro del avión. Ínflenlo solo cuando estén fuera, tirando con fuerza de las dos lengüetas rojas. Si se les indica que adopten la posición de seguridad para un aterrizaje de emergencia, inclínense hacia delante todo lo posible, apoyen la cabeza contra el asiento delantero o sobre las rodillas, cúbranse la cabeza con las manos y mantengan los pies apoyados en el suelo. Si tenemos que evacuar el avión, dejen todas sus pertenencias, incluido el equipaje de mano, y diríjanse rápidamente a la salida más cercana. Este es un vuelo de no fumadores. No está permitido fumar en ninguna parte del avión, incluidos los aseos, y esto incluye los cigarrillos electrónicos. Los aseos disponen de detectores de humo, y manipularlos está prohibido por la ley. Por favor, pongan sus teléfonos móviles y demás dispositivos electrónicos portátiles en modo avión. Los ordenadores portátiles y otros dispositivos grandes deben guardarse durante el despegue y el aterrizaje. Encontrarán toda esta información en la tarjeta de seguridad del bolsillo del asiento delantero. Por favor, léanla antes del despegue. Si tienen alguna pregunta, consulten a un miembro de la tripulación. Gracias por su atención y les deseamos un feliz vuelo.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantDimLights": {
+      "text": "Señoras y señores, vamos a atenuar las luces de la cabina para el despegue. Por favor, asegúrense de que llevan el cinturón abrochado. Gracias.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantCabinSecure": {
+      "text": "Chicos, cabina asegurada.",
+      "speaker": "attendant",
+      "channel": "interphone"
+    },
+    "attendantSeatbeltAdvice": {
+      "text": "Señoras y señores, el comandante ha apagado la señal de cinturones. Ya pueden moverse por la cabina, aunque les recomendamos que mantengan el cinturón abrochado mientras estén sentados, por si encontramos turbulencias inesperadas. Tengan cuidado al abrir los compartimentos superiores, ya que el equipaje puede haberse desplazado durante el vuelo. Gracias.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantServiceStart": {
+      "text": "Señoras y señores, en breve comenzaremos nuestro servicio a bordo. La tripulación pasará por la cabina para ofrecerles algo de beber y de comer. Gracias por su paciencia.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantDescent": {
+      "text": "Señoras y señores, hemos iniciado el descenso. Por favor, vuelvan a sus asientos y abróchense el cinturón. Asegúrense de que el respaldo de su asiento está en posición vertical, la mesa plegada y bloqueada y la cortinilla de la ventanilla subida. Los dispositivos electrónicos portátiles deben estar en modo avión y los de mayor tamaño, guardados. Les informamos de que los aseos ya están cerrados. Tripulación de cabina, preparen la cabina para el aterrizaje. Gracias.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "attendantArrivalWelcome": {
+      "text": "Señoras y señores, bienvenidos a su destino. Por su seguridad, permanezcan sentados con el cinturón abrochado hasta que el avión se haya detenido por completo y se haya apagado la señal de cinturones. Tengan cuidado al abrir los compartimentos superiores, ya que el equipaje puede haberse desplazado durante el vuelo, y no olviden llevarse todas sus pertenencias. Si tienen un vuelo de conexión, encontrarán la información en las pantallas de la terminal y en los mostradores de tránsito. En nombre de toda la tripulación, gracias por volar con nosotros. Esperamos volver a verles pronto.",
+      "speaker": "attendant",
+      "channel": "pa"
+    },
+    "positiveClimb": {
+      "text": "Ascenso positivo."
+    },
+    "oneHundredKnots": {
+      "text": "Cien nudos."
+    },
+    "flapsTwo": {
+      "text": "Flaps dos."
+    },
+    "flapsThree": {
+      "text": "Flaps tres."
+    },
+    "flapsFull": {
+      "text": "Full flaps.",
+      "speak": "Ful flaps.",
+      "recognize": "en"
+    },
+    "flapsZero": {
+      "text": "Flaps cero."
+    },
+    "gearDown": {
+      "text": "Tren abajo."
+    },
+    "goAroundFlaps": {
+      "text": "Motor y al aire, flaps."
+    },
+    "stop": {
+      "text": "¡Stop!",
+      "speak": "¡Estop!"
+    },
+    "spoilers": {
+      "text": "Spoilers.",
+      "speak": "Espóilers."
+    },
+    "noSpoilers": {
+      "text": "Sin spoilers.",
+      "speak": "Sin espóilers."
+    },
+    "reverseGreen": {
+      "text": "Reverse green.",
+      "speak": "Riverse grin.",
+      "recognize": "en"
+    },
+    "noReverse": {
+      "text": "No reverse.",
+      "speak": "Nou riverse.",
+      "recognize": "en"
+    },
+    "decel": {
+      "text": "Decel.",
+      "speak": "Dísel.",
+      "recognize": "en"
+    },
+    "noDecel": {
+      "text": "No decel.",
+      "speak": "Nou dísel.",
+      "recognize": "en"
+    },
+    "seventyKnots": {
+      "text": "Setenta nudos."
+    },
+    "pitchPitch": {
+      "text": "Pitch, pitch.",
+      "speak": "Pich, pich.",
+      "recognize": "en"
+    },
+    "bankBank": {
+      "text": "Bank, bank.",
+      "speak": "Banc, banc.",
+      "recognize": "en"
+    },
+    "tenThousandChecks": {
+      "text": "Diez mil pies, comprobaciones."
+    },
+    "tenThousandFeet": {
+      "text": "Diez mil pies."
+    },
+    "fullUp": {
+      "text": "Todo arriba."
+    },
+    "fullDown": {
+      "text": "Todo abajo."
+    },
+    "beforeStartDownToLine": {
+      "text": "Before start checklist, down to the line.",
+      "speak": "Bifór estárt chéklist, daun tu de láin.",
+      "recognize": "en"
+    },
+    "beforeStartBelowLine": {
+      "text": "Before start checklist, below the line.",
+      "speak": "Bifór estárt chéklist, bilóu de láin.",
+      "recognize": "en"
+    },
+    "beforeStartDownToLineComplete": {
+      "text": "Before start, down to the line, complete.",
+      "speak": "Bifór estárt, daun tu de láin, complít.",
+      "recognize": "en"
+    },
+    "beforeTakeoffDownToLine": {
+      "text": "Before takeoff checklist, down to the line.",
+      "speak": "Bifór téikof chéklist, daun tu de láin.",
+      "recognize": "en"
+    },
+    "beforeTakeoffBelowLine": {
+      "text": "Before takeoff checklist, below the line.",
+      "speak": "Bifór téikof chéklist, bilóu de láin.",
+      "recognize": "en"
+    },
+    "beforeTakeoffDownToLineComplete": {
+      "text": "Before takeoff, down to the line, complete.",
+      "speak": "Bifór téikof, daun tu de láin, complít.",
+      "recognize": "en"
+    },
+    "clCockpitPrep": {
+      "text": "Cockpit preparation?",
+      "speak": "¿Cócpit preparéishon?",
+      "recognize": "en"
+    },
+    "clSigns": {
+      "text": "Signs?",
+      "speak": "¿Sáins?",
+      "recognize": "en"
+    },
+    "clAdirs": {
+      "text": "ADIRS?",
+      "speak": "¿Éidirs?",
+      "recognize": "en"
+    },
+    "clFuelQuantity": {
+      "text": "Fuel quantity?",
+      "speak": "¿Fiúel cuántiti?",
+      "recognize": "en"
+    },
+    "clTakeoffData": {
+      "text": "Takeoff data?",
+      "speak": "¿Téikof déita?",
+      "recognize": "en"
+    },
+    "clBaroRef": {
+      "text": "Baro reference?",
+      "speak": "¿Báro réferens?",
+      "recognize": "en"
+    },
+    "clWindowsDoors": {
+      "text": "Windows and doors?",
+      "speak": "¿Uíndous and dórs?",
+      "recognize": "en"
+    },
+    "clBeacon": {
+      "text": "Beacon?",
+      "speak": "¿Bícon?",
+      "recognize": "en"
+    },
+    "clThrustLevers": {
+      "text": "Thrust levers?",
+      "speak": "¿Zrast lévers?",
+      "recognize": "en"
+    },
+    "clBriefing": {
+      "text": "Briefing?",
+      "speak": "¿Brífing?",
+      "recognize": "en"
+    },
+    "clFlapSetting": {
+      "text": "Flap setting?",
+      "speak": "¿Flap séting?",
+      "recognize": "en"
+    },
+    "clTakeoffSpeeds": {
+      "text": "Takeoff speeds and thrust?",
+      "speak": "¿Téikof espíids and zrast?",
+      "recognize": "en"
+    },
+    "clAtc": {
+      "text": "ATC?",
+      "speak": "¿Éi ti sí?",
+      "recognize": "en"
+    },
+    "clEcamMemo": {
+      "text": "ECAM memo?",
+      "speak": "¿Ícam mémo?",
+      "recognize": "en"
+    },
+    "clCabinCrew": {
+      "text": "Cabin crew?",
+      "speak": "¿Cábin crú?",
+      "recognize": "en"
+    },
+    "clTakeoffRunway": {
+      "text": "Takeoff runway?",
+      "speak": "¿Téikof ránuei?",
+      "recognize": "en"
+    },
+    "clSpoilers": {
+      "text": "Spoilers?",
+      "speak": "¿Espóilers?",
+      "recognize": "en"
+    },
+    "clToConfig": {
+      "text": "T.O. config?",
+      "speak": "¿Ti ou cónfig?",
+      "recognize": "en"
+    },
+    "clTcas": {
+      "text": "TCAS?",
+      "speak": "¿Tícas?",
+      "recognize": "en"
+    },
+    "clEngineMode": {
+      "text": "Engine mode selector?",
+      "speak": "¿Énchin mód selector?",
+      "recognize": "en"
+    },
+    "clEcamStatus": {
+      "text": "ECAM status?",
+      "speak": "¿Ícam estátus?",
+      "recognize": "en"
+    },
+    "clSeatBelts": {
+      "text": "Seat belts?",
+      "speak": "¿Sít bélts?",
+      "recognize": "en"
+    },
+    "clMinimum": {
+      "text": "Minimum?",
+      "speak": "¿Mínimum?",
+      "recognize": "en"
+    },
+    "clAthr": {
+      "text": "Autothrust?",
+      "speak": "¿Ótozrast?",
+      "recognize": "en"
+    },
+    "clApuBleed": {
+      "text": "APU bleed?",
+      "speak": "¿Éi piú blíd?",
+      "recognize": "en"
+    },
+    "clEngines": {
+      "text": "Engines?",
+      "speak": "¿Énchins?",
+      "recognize": "en"
+    },
+    "clExtLights": {
+      "text": "Exterior lights?",
+      "speak": "¿Ekstíriar láits?",
+      "recognize": "en"
+    },
+    "clParkBrakeChocks": {
+      "text": "Parking brake and chocks?",
+      "speak": "¿Párking breik and chocs?",
+      "recognize": "en"
+    },
+    "clOxygen": {
+      "text": "Oxygen?",
+      "speak": "¿Óksiyen?",
+      "recognize": "en"
+    },
+    "clApuBattery": {
+      "text": "APU and batteries?",
+      "speak": "¿Éi piú and báteris?",
+      "recognize": "en"
+    },
+    "respNav": {
+      "text": "Nav.",
+      "speak": "Nav.",
+      "recognize": "en"
+    },
+    "respIdle": {
+      "text": "Idle.",
+      "speak": "Áidl.",
+      "recognize": "en"
+    },
+    "respAsRequired": {
+      "text": "As required.",
+      "speak": "As ricuáird.",
+      "recognize": "en"
+    },
+    "respClosed": {
+      "text": "Closed.",
+      "speak": "Clóusd.",
+      "recognize": "en"
+    },
+    "respConfirmed": {
+      "text": "Confirmed.",
+      "speak": "Confírmd.",
+      "recognize": "en"
+    },
+    "respTakeoffNoBlue": {
+      "text": "Takeoff no blue.",
+      "speak": "Téikof nou blu.",
+      "recognize": "en"
+    },
+    "respAdvised": {
+      "text": "Advised.",
+      "speak": "Adváisd.",
+      "recognize": "en"
+    },
+    "respNormal": {
+      "text": "Normal.",
+      "speak": "Nórmal.",
+      "recognize": "en"
+    },
+    "respTaRa": {
+      "text": "TA RA.",
+      "speak": "Ti éi ar éi.",
+      "recognize": "en"
+    },
+    "respRetracted": {
+      "text": "Retracted.",
+      "speak": "Retráctid.",
+      "recognize": "en"
+    },
+    "respLandingNoBlue": {
+      "text": "Landing no blue.",
+      "speak": "Lánding nou blu.",
+      "recognize": "en"
+    },
+    "respLow": {
+      "text": "Low.",
+      "speak": "Lou.",
+      "recognize": "en"
+    },
+    "respMedium": {
+      "text": "Medium.",
+      "speak": "Mídium.",
+      "recognize": "en"
+    },
+    "respSpeed": {
+      "text": "Speed.",
+      "speak": "Espíid.",
+      "recognize": "en"
+    },
+    "confOnePlusF": {
+      "text": "Config one plus F.",
+      "speak": "Cónfig uan plas ef.",
+      "recognize": "en"
+    },
+    "confTwo": {
+      "text": "Config two.",
+      "speak": "Cónfig tu.",
+      "recognize": "en"
+    },
+    "confThree": {
+      "text": "Config three.",
+      "speak": "Cónfig zri.",
+      "recognize": "en"
+    },
+    "confFull": {
+      "text": "Config full.",
+      "speak": "Cónfig ful.",
+      "recognize": "en"
+    }
+  }
+}

@@ -176,3 +176,141 @@ TEST_F(VoiceControlTest, ChangingTheDeviceRestartsTheMicrophone) {
     EXPECT_EQ(recognizer.device, "Microphone");
     EXPECT_TRUE(recognizer.running());
 }
+
+TEST_F(VoiceControlTest, VoiceRecognitionWorksInEnglishAndSpanishOtherLanguagesWorkAsButtonMode) {
+    EXPECT_TRUE(app::voiceRecognitionAvailable("en"));
+    EXPECT_TRUE(app::voiceRecognitionAvailable("es"));
+    EXPECT_FALSE(app::voiceRecognitionAvailable("fr"));
+
+    settings.voiceLanguage = "es";
+    control.configure(settings);
+    EXPECT_TRUE(control.status().enabled);
+    EXPECT_EQ(recognizer.language, "es");
+
+    settings.voiceLanguage = "fr";
+    control.configure(settings);
+    EXPECT_FALSE(control.status().enabled);
+    control.toggleHardMute();
+    EXPECT_FALSE(recognizer.running());
+    EXPECT_TRUE(log.contains("not available for the voice language 'fr'"));
+
+    const auto notices = log.lines.size();
+    control.configure(settings);  // logged once, not at every change of the settings
+    EXPECT_EQ(log.lines.size(), notices);
+
+    settings.voiceLanguage = "en";  // back to English: voice recognition again
+    control.configure(settings);
+    EXPECT_TRUE(control.status().enabled);
+}
+
+namespace {
+
+/** The Spanish voice: the checklists are English with a Spanish accent, everything else Spanish */
+class VoiceControlSpanishTest : public ::testing::Test {
+protected:
+    VoiceControlSpanishTest() {
+        settings.operationMode = app::OperationMode::VoiceRecognition;
+        settings.voiceLanguage = "es";
+        control.attach(&recognizer, &softMute, &log);
+        control.configure(settings);
+        control.toggleHardMute();
+    }
+
+    app::Settings settings;
+    test::FakeSpeechRecognizer recognizer;
+    test::FakeHoldObserver softMute;
+    test::FakeDiagnosticLog log;
+    app::VoiceControl control;
+};
+
+}  // namespace
+
+TEST_F(VoiceControlSpanishTest, EachPhraseIsInTheGrammarOfTheModelOfItsLanguage) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Up and off.", "en"), app::RecognizedPhrase("checked", "en")},
+                              {app::RecognizedPhrase("Tren arriba.")});
+    EXPECT_EQ(recognizer.grammars.at("en"),
+              (std::vector<std::string>{"up and off", "checked", "say again", "stand by"}));
+    EXPECT_EQ(recognizer.grammars.at("es"),
+              (std::vector<std::string>{"tren arriba", "repite", "repite por favor", "espera", "un momento"}));
+    EXPECT_EQ(recognizer.language, "es");
+    EXPECT_EQ(control.status().say, (std::vector<std::string>{"up and off", "checked"}));
+}
+
+TEST_F(VoiceControlSpanishTest, AModelWithoutPhrasesIsNotAskedForAnything) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Tren arriba.")}, {});
+    EXPECT_EQ(recognizer.grammars.count("en"), 0u);  // no English phrase, so no English global words either
+    EXPECT_EQ(recognizer.grammars.at("es").front(), "tren arriba");
+}
+
+TEST_F(VoiceControlSpanishTest, AResultCountsForTheLanguageOfTheModelThatHeardIt) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Up and off.", "en")}, {});
+    recognizer.hear("up and off", 0.9, "en");
+    recognizer.hear("up and off", 0.9, "es");  // the Spanish model does not know this phrase of its own
+    recognizer.hear("repite", 0.9, "es");
+    recognizer.hear("say again", 0.9, "en");
+    const auto heard = control.poll();
+    ASSERT_EQ(heard.size(), 4u);
+    EXPECT_EQ(heard[0].outcome, Outcome::Primary);
+    EXPECT_EQ(heard[1].outcome, Outcome::Unknown);
+    EXPECT_EQ(heard[2].outcome, Outcome::NoAction);
+    EXPECT_EQ(heard[3].outcome, Outcome::NoAction);
+}
+
+TEST_F(VoiceControlSpanishTest, AWordTheModelDoesNotKnowIsAskedForAsTheWordItKnows) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Flaps cinco.")}, {});
+    // the Spanish model has no "flaps": it would drop the word and the phrase would be "cinco"
+    EXPECT_EQ(recognizer.grammars.at("es").front(), "flap cinco");
+    EXPECT_EQ(control.status().say, (std::vector<std::string>{"flaps cinco"}));
+    recognizer.hear("flap cinco", 0.9, "es");
+    const auto heard = control.poll();
+    ASSERT_EQ(heard.size(), 1u);
+    EXPECT_EQ(heard[0].outcome, Outcome::Primary);
+    EXPECT_EQ(heard[0].text, "flaps cinco");  // the phrase as the code knows it
+}
+
+TEST_F(VoiceControlSpanishTest, TheSpanishModelOftenDropsWordsSoPartOfTheOnlyPhraseThatFitsIsAccepted) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Arrancamos el motor dos.")}, {});
+    control.setBriefingPhrases({app::RecognizedPhrase("preparado para el briefing de salida"),
+                                app::RecognizedPhrase("preparado para el briefing de aproximación")});
+    recognizer.hear("arrancamos motor dos", 0.9, "es");           // "el" lost
+    recognizer.hear("preparado de salida", 0.9, "es");            // half of the words, only one phrase fits
+    recognizer.hear("preparado para el briefing", 0.9, "es");     // both briefings fit: not understood
+    recognizer.hear("motor", 0.9, "es");                          // one word is not enough
+    recognizer.hear("arrancamos motor tres", 0.9, "es");          // not part of any phrase
+    const auto heard = control.poll();
+    ASSERT_EQ(heard.size(), 5u);
+    EXPECT_EQ(heard[0].outcome, Outcome::Primary);
+    EXPECT_EQ(heard[0].text, "arrancamos el motor dos");
+    EXPECT_EQ(heard[1].outcome, Outcome::BriefingStart);
+    EXPECT_EQ(heard[1].text, "preparado para el briefing de salida");
+    EXPECT_EQ(heard[2].outcome, Outcome::Unknown);
+    EXPECT_EQ(heard[3].outcome, Outcome::Unknown);
+    EXPECT_EQ(heard[4].outcome, Outcome::Unknown);
+}
+
+TEST_F(VoiceControlSpanishTest, EnglishIsJudgedExactlyAsBefore) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Closed and locked.", "en")}, {});
+    recognizer.hear("closed locked", 0.9, "en");  // the English model is not forgiven words
+    const auto heard = control.poll();
+    ASSERT_EQ(heard.size(), 1u);
+    EXPECT_EQ(heard[0].outcome, Outcome::Unknown);
+}
+
+TEST_F(VoiceControlSpanishTest, APhraseNoModelCanHearIsShownButNotInTheGrammar) {
+    app::RecognizedPhrase mixed("heading dos siete cero altimeter uno cero uno tres", "es", false);
+    control.setPrimaryPhrases({mixed, app::RecognizedPhrase("checked", "en")}, {});
+    EXPECT_EQ(control.status().say,
+              (std::vector<std::string>{"heading dos siete cero altimeter uno cero uno tres", "checked"}));
+    EXPECT_EQ(recognizer.grammars.at("en").front(), "checked");
+    for (const auto& phrase : recognizer.grammars.at("es")) {
+        EXPECT_EQ(phrase.find("heading"), std::string::npos);
+    }
+}
+
+TEST(SpeechText, KeepsTheAccentsOfSpanishAndDropsItsPunctuation) {
+    EXPECT_EQ(app::normalizeSpeech("\xC2\xBFPreparado para el briefing de aproximaci\xC3\xB3n?"),
+              "preparado para el briefing de aproximaci\xC3\xB3n");
+    EXPECT_EQ(app::normalizeSpeech("\xC2\xA1\x41\x62ortar!"), "abortar");
+    EXPECT_EQ(app::normalizeSpeech("Pues vamos al L\xC3\x8D\x4F."), "pues vamos al l\xC3\xAD\x6F");
+    EXPECT_EQ(app::normalizeSpeech("\xC3\x91\x61nd\xC3\xBA"), "\xC3\xB1\x61nd\xC3\xBA");
+}

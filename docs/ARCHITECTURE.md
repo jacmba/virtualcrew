@@ -30,6 +30,7 @@ virtualcrew/
 │  │  ├─ domain/          # vc_domain: pure C++20, no Qt, no SimConnect
 │  │  ├─ application/     # vc_application: use cases, ports, aircraft registry (pure C++20)
 │  │  ├─ aircraft/b38m/   # vc_b38m: the 737 MAX module (pure C++20)
+│  │  ├─ aircraft/a32x/   # vc_a32x: the Fenix A320 family module (first slice, see below)
 │  │  ├─ infrastructure/  # one library per adapter: <adapter>/ → vc_infra_<adapter> (simconnect, audio, persistence, web)
 │  │  ├─ presentation/    # vc_presentation: Qt Widgets UI, tray icon
 │  │  └─ main.cpp         # virtualcrew.exe composition root
@@ -126,6 +127,16 @@ phase now" when refused), `POST /api/phase/previous|next` and the two red button
 flow or a check, give the next order of the active procedure). The policy is aircraft specific, the execution is
 generic. The secondary button stops the checklist or check, rejects the takeoff before V1, or skips the pending order.
 
+## Aircraft module A32X (`vc::a32x`, Fenix A320 family V3)
+
+Detected by the title ("FenixA319/A320/A321 ..." : contains "Fenix" and the variant; the ATC strings alone are shared with
+other A320s and are not enough). The Fenix is driven through L-vars written with plain SimConnect: position switches
+with their target value, momentary push buttons as press counters (`CockpitAction::Kind::StepVariable`: the simulator
+adapter writes the current value of the subscribed variable + 1). Unverified variables are marked in `A32xVariables.h`.
+First slice: phases, flows of the pilot monitoring, provisional checklists (`checklists/A32xChecklists.cpp`), shared
+cabin crew (`A32xCabinFacts`) and load sheet profile (typical limits). Pending: takeoff/landing/go-around callouts,
+flight control check, briefings, engine start monitor, variant-specific load sheet limits.
+
 ## Aircraft module B38M (`vc::b38m`)
 
 | File | Content |
@@ -138,7 +149,7 @@ generic. The secondary button stops the checklist or check, rejects the takeoff 
 | `flows/` | Flows of the pilot monitoring and the preflight schedule (30 min) |
 | `procedures/` | Takeoff, approach and go-around (callouts and orders) |
 | `checks/` | Flight control check |
-| `monitors/` | Starter cutout, one thousand to go, localizer/glideslope alive, one thousand, rollout callouts; `CabinMonitor`: the flight attendant (see "Cabin crew") |
+| `monitors/` | Starter cutout, one thousand to go, localizer/glideslope alive, one thousand, rollout callouts; the shared `CabinMonitor` and `DispatcherMonitor` are not here: see "Cabin crew" |
 | `briefing/` | Briefing fields and spoken briefings |
 
 The phrases are listed in `voices/<lang>/phrases.json` (single source of the texts of a language) and composed with `domain/Phrases`
@@ -164,6 +175,8 @@ The phrases are listed in `voices/<lang>/phrases.json` (single source of the tex
 | `ButtonInputPort` – `bind(primary, secondary)` and `takeRequests()` for the buttons of kind Keyboard and Joystick | Win32 global hotkeys + WinMM joystick polling | same |
 | `ControllerCapture` – `start/stop/takePressed()`: the controller button pressed by the user (settings UI) | WinMM | same |
 | `Clock` | steady clock | steady clock, accelerable |
+| `FlightPlanPort` – `fetchLatest(username, done)`: asynchronous fetch of the latest SimBrief OFP into a plain `domain::FlightPlan` (kg, no Qt); `done` is called once on the session thread, also on failure. Used by `CrewSession` (attached with `attachFlightPlan`, only if the setting "SimBrief username" is set): fetched when the flight starts, once more when the dispatcher is about to come without a plan, and the dispatcher's speech waits at most `FLIGHT_PLAN_WAIT_MS` (2.5 s) for a pending fetch. `application/crew/FlightPlanCheck` rejects a plan older than 24 h or of another aircraft family, `applyFlightPlan` (LoadSheetBuilder) fills trip fuel, landing weight, registration, airline and flight number (the plan first, the simulator as fallback) and recomputes the underload | `infrastructure/simbrief` (`SimBriefClient`: `QNetworkAccessManager`, GET `xml.fetcher.php?username=..&json=1`, 10 s timeout, only the username is sent; `SimBriefParser`: JSON → `FlightPlan`, pounds → kg) | none (not attached) |
+| `ProbePort` / `ProbeLog` – diagnostic "Probe aircraft variables": reads any `L:`/`A:` variable of whatever aircraft is loaded (independent of `SimulatorPort::subscribe`), and the dedicated `probe-<date>.log`. `AircraftProbe` (application/probe) logs initial values and changes with the `PROBE` prefix and runs the write test through `SimulatorPort::execute`. Candidate lists: `tools/probe/*.txt` (shipped in `probe\`) | `SimConnectSimulator` (chunked data definitions, one per `A:` variable), `QtProbeLog` | `SimulatedAircraft` (unknown `L:` read 0) |
 
 **Testbench timeline mode** (`app/testbench/TimelineMode.*`): `virtualcrew-testbench --timeline <file.md> [--night]
 [--ssr vatsim|ivao] [--last-flight]` flies a whole flight with the real 737 MAX crew on `SimulatedAircraft` +
@@ -172,7 +185,13 @@ in about two seconds), a `VoicePort` decorator that returns the real durations a
 playing them, a temporary settings file. A scripted captain behaves like a human (answers the checklists 1.5 to 2.5 s
 after the challenge, presses PRIMARY when the status offers a request or an order, never twice the same order within
 10 s, does the briefings, the flight control check, the beacon, the engine start orders and "Clear on the left", the parking).
-The engines start when the crew sets their start switch to GND (`FlightScenario::setEngineStartFollowsSwitches`). The
+The engines start when the crew sets their start switch to GND (`FlightScenario::setEngineStartFollowsSwitches`).
+`--aircraft b38m|a32x` chooses the simulated aircraft, in the timeline and in the interactive testbench (its panel aircraft
+combo reloads it): with `a32x` the simulator is a cold and dark Fenix A320 (`FenixAircraft::initializeParkedFenix`, preset
+"Fenix A320 (A32X)" of `SimulatedAircraft`, which also gives the L-var behaviour: gear lever to gear position, autobrake lamps) and
+`FlightScenario` runs with `Airframe::A320` (engine start by ENG MODE + masters, thrust lever detents 2/3/4/5, speedbrake lever,
+reversers, ground spoilers). The scripted captain then flies the Airbus way (flows, split checklists, flight control check with the
+sidestick, FMA call, user-operated engine start). The B38M timeline stays byte-identical. The
 scenario steps are driven by the captain (`FlightScenario::setHold`, `parkWithEnginesRunning`, `shutDownEngines`).
 The output is a Markdown timeline: one table per phase (as the crew sees it) with `T+mm:ss.s | delta (s) | who | kind |
 detail` rows (cockpit actions as executed by `SimulatedAircraft`, speech with its text and duration, flow and checklist
@@ -199,7 +218,7 @@ the normal queue.
 ### Cabin crew
 
 One flight attendant (the settings pick the voice: `attendant-female` or `attendant-male`), produced with ElevenLabs
-(`voices/README.md`). `b38m::CabinMonitor` (a `CalloutMonitor`) emits the events of the flight, each once: boarding
+(`voices/README.md`). `app::crew::CabinMonitor` (`application/crew/`, a `CalloutMonitor`, the same on every aircraft) emits the events of the flight, each once: boarding
 request and announcement from the elapsed time of the preflight (`CrewState::preflightElapsedMs`), doors armed with the
 pedestal flow done, safety demonstration at the first engine start (and the dimmed lights at night), cabin secure when
 taxiing and the demonstration is over, seat belt advice, service, descent, "landing in two minutes" with the gear down,
@@ -207,13 +226,32 @@ welcome after landing. The monitor knows nothing about settings or audio: the se
 reader, `VC:SETTING:CABIN_CREW` (the setting "Cabin crew", off: no event, and the replies of the pilots are not said
 either) and `VC:SPEECH:CABIN_BUSY` (the cabin channel is playing; `domain/SessionVariables.h`). A missing recording is
 not an error: `QtVoicePlayer` logs it once, plays nothing and reports a duration estimated from the text (150 words per
-minute; the `effects` section of the catalogue gives the duration of an effect), so the timing is the same.
+minute; `voices/common/effects.json` gives the duration of an effect), so the timing is the same.
+
+### Shared crew and what an aircraft implements
+
+The flight attendant, the dispatcher and the load sheet live in `application/crew/` and know no aircraft: timings,
+dialogue and load sheet logic are shared. An aircraft module only supplies the facts that trigger them:
+
+- `app::crew::CabinFacts` (`CabinFacts.h`): `CabinSnapshot read(const SopContext&)` returns per tick
+  `cockpitPreparationDone` (737: pedestal flow done), `anyDoorOpen`, `night`, `altitude`, `verticalSpeed`,
+  `groundSpeed` (NaN when unknown), `gearDown`, `flapsUp`. The module passes it to `CabinMonitor(shared_ptr<const CabinFacts>)`
+  in `Sop::createMonitors()` (737: `b38m::B38mCabinFacts`).
+- `app::crew::LoadSheetProfile` (`LoadSheetBuilder.h`): type printed, MZFW/MLW/MTOW, plausible MTOW, passenger weight
+  and an optional trim table; passed to `DispatcherMonitor(profile)` (737: `b38m::loadSheetProfile()`).
+- `app::crew::loadSheetVariables()` (`CrewVariables.h`): the standard `A:` variables of the load sheet; the module
+  appends them to its `variables()`.
+- The cockpit actions (close doors `CLOSE_AIRCRAFT_DOORS`, jetway `TOGGLE_JETWAY`) are standard key events in
+  `CabinControls.h`. The session settings (`CabinCrewEnabled`, `CabinBusy`, `DispatcherEnabled`) are shared variables.
+
+Tests of the shared part use a fake `CabinFacts` and a profile (`tests/application/crew/`); the 737 tests check that
+its facts give the same behaviour.
 
 ### Dispatcher and load sheet
 
-`b38m::DispatcherMonitor` fires once in Preflight at 15 min of `preflightElapsedMs` (setting `VC:SETTING:DISPATCHER`,
+`app::crew::DispatcherMonitor` fires once in Preflight at 15 min of `preflightElapsedMs` (setting `VC:SETTING:DISPATCHER`,
 independent of the cabin crew): a door knock, `Speaker::Dispatcher` line and `CrewOutput::loadSheet`, a snapshot built by
-`b38m::LoadSheetBuilder` from the reader (SimConnect values only; unknown stays empty and is printed `----`; the
+`app::crew::buildLoadSheet` from the reader (SimConnect values only; unknown stays empty and is printed `----`; the
 reader gained `text()` for string variables). The session keeps it as a `LoadSheetRecord` (signature, captain name),
 exposes it at `GET /api/loadsheet`, accepts `POST /api/loadsheet/sign` and `/open`, and writes the counter
 `L:VCREW_LOADSHEET_REQ`; the EFB app and the panel watch it and open the toolbar panel `PANEL_VIRTUAL_CREW_LOADSHEET`
@@ -231,8 +269,10 @@ state.
   events of the loaded aircraft (to build the controls of a module).
 * **Audio**: Qt Multimedia `QSoundEffect`/`QMediaPlayer` with the WAVs of `voices/<lang>/<voice>/vcrew_<voice>_<phrase>.wav`,
   duration read from the WAV header; two channels (cockpit, cabin at "Cabin volume"); the sound effects are language
-  independent (`voices/effects/vcrew_effect_<id>.wav`, voice `effects`). The language (setting "Voice language", default `en`, fallback `en`) is a folder
+  independent (`voices/common/effects/vcrew_effect_<id>.wav`, voice `effects`; catalogue `voices/common/effects.json`). The language (setting "Voice language", default `en`, fallback `en`) is a folder
   of `voices/` with a `phrases.json`; `VoicePort::setLanguage` switches it without restart.
+  With `"bilingualPa": true` in the catalogue (non-English), `QtVoicePlayer` plays each cabin PA in the language and then the English recording of the
+  same line and voice; `durationMs` is the total, so the speech queue does not overlap anything. Voice recognition works in English and Spanish (`voiceRecognitionAvailable`; see Speech below).
 * **Inputs** (`infrastructure/input`, `vc_infra_input`): `WindowsButtonInput` implements `ButtonInputPort`. Keyboard:
   global hotkeys (`RegisterHotKey` on the GUI thread, `WM_HOTKEY` caught by a `QAbstractNativeEventFilter`; the value is
   a portable `QKeySequence`, e.g. "Ctrl+Shift+F1"). Joystick: WinMM `joyGetPosEx` polled every 30 ms, value
@@ -246,6 +286,13 @@ state.
   phrases + `[unk]`), 16 kHz mono, per-word confidence. `RecognizerWorker` captures with `QAudioSource` on its own thread,
   converts to 16 kHz (`Resampler`, windowed sinc) and decodes; soft mute drops the audio and resets the decoder, hard mute closes
   the microphone. `OfflineFeed` and `readWav` feed files to the same decoder (tests and `--listen-file`).
+  `MultiDecoder` holds one `VoskDecoder` per language (`models/vosk/en`, `models/vosk/es`) fed the same audio: the grammars
+  come per language (`SpeechRecognizerPort::setGrammars`), a language without phrases has no recognizer running, and the result
+  is the one of the model that matched a phrase of its grammar (the higher confidence if several). A result waits up to 0.4 s of
+  audio for the other models unless it is an exact match with confidence 0.9 or more, and a model is silently reset after each
+  result. The Spanish voice pack says its checklists in English with a Spanish accent (`"recognize": "en"` in the catalogue,
+  `VoicePort::recognitionLanguage`), so both models listen together; `application/voice/SpeechWords` holds the words of each
+  language (global words, briefing phrases, number words, spellings of out-of-vocabulary words).
 * **Hold observer** (`WindowsHoldObserver`, `HoldObserverPort`): passive observation of a key (`GetAsyncKeyState`, 20 ms) or a
   joystick button; nothing is registered or swallowed, so the push-to-talk of another program keeps working.
 * **Diagnostic log** (`DiagnosticLog` port, `QtDiagnosticLog`): the recognitions go to the file log.

@@ -1,0 +1,372 @@
+#include "A32xControls.h"
+
+#include <cmath>
+
+#include "A32xVariables.h"
+#include "domain/Crew.h"
+
+namespace vc::a32x {
+
+using domain::CockpitAction;
+using domain::Gestures;
+using domain::oneGesture;
+using domain::VariableReader;
+
+namespace {
+
+/** Thrust lever input from which the thrust is FLX/MCT or TOGA */
+constexpr double FLEX_THRUST_INPUT = 3.5;
+/** Thrust lever input from which the thrust is TOGA (the FLX/MCT detent is 4, TOGA 5) */
+constexpr double TOGA_THRUST_INPUT = 4.5;
+/** N2 of a running engine, in percent */
+constexpr double RUNNING_N2 = 50.0;
+/** N2 of a stable engine (idle is about 60 percent, the start valve closes at 50 to 56), in percent */
+constexpr double STABLE_N2 = 56.0;
+/** Thrust lever input of the IDLE detent (1 REV, 2 IDLE, 3 CL, 4 FLX/MCT, 5 TOGA) */
+constexpr double IDLE_INPUT = 2.0;
+constexpr double LEVER_TOLERANCE = 0.1;
+constexpr double REVERSER_DEPLOYED = 50.0;
+constexpr double SPOILERS_DEPLOYED = 50.0;
+constexpr double SPEEDBRAKE_DEPLOYED = 1.5;
+/** Delay between the master and the START pushbutton of the APU, in milliseconds */
+constexpr int APU_START_AFTER_MASTER_MS = 1500;
+/** Gear position of a gear down and locked */
+constexpr double GEAR_DOWN_POSITION = 0.99;
+
+Gestures separately(std::initializer_list<Gestures> list) {
+    Gestures result;
+    for (const auto& gestures : list) {
+        result.insert(result.end(), gestures.begin(), gestures.end());
+    }
+    return result;
+}
+
+}  // namespace
+
+namespace controls {
+
+Gestures set(std::string_view variable, int position) {
+    return oneGesture({CockpitAction::setVariable(std::string(variable), position)});
+}
+
+Gestures press(std::string_view variable) {
+    return oneGesture({CockpitAction::stepVariable(std::string(variable), 1.0)});
+}
+
+Gestures gearUp() {
+    return set(var::GearLever, 0);
+}
+
+Gestures gearDown() {
+    return set(var::GearLever, 1);
+}
+
+Gestures flaps(int position) {
+    return set(var::Flaps, position);
+}
+
+Gestures speedbrakeArm(bool armed) {
+    return set(var::Speedbrake, armed ? 0 : 1);
+}
+
+Gestures speedbrakeRetract() {
+    return set(var::Speedbrake, 1);
+}
+
+Gestures beacon(bool on) {
+    return set(var::Beacon, on ? position::On : position::Off);
+}
+
+Gestures strobe(int value) {
+    return set(var::Strobe, value);
+}
+
+Gestures wingLights(bool on) {
+    return set(var::WingLights, on ? position::On : position::Off);
+}
+
+Gestures runwayTurnoff(bool on) {
+    return set(var::RunwayTurnoff, on ? position::On : position::Off);
+}
+
+Gestures landingLights(bool on) {
+    return separately({set(var::LandingLeft, on ? position::LandingOn : position::LandingOff),
+                       set(var::LandingRight, on ? position::LandingOn : position::LandingOff)});
+}
+
+Gestures landingLightsRetract() {
+    return separately({set(var::LandingLeft, position::LandingRetract), set(var::LandingRight, position::LandingRetract)});
+}
+
+Gestures noseLight(int value) {
+    return set(var::NoseLight, value);
+}
+
+Gestures signs(bool on) {
+    return set(var::Signs, on ? position::On : position::Off);
+}
+
+Gestures irsNav() {
+    return separately({set(var::Irs1, position::IrsNav), set(var::Irs2, position::IrsNav),
+                       set(var::Irs3, position::IrsNav)});
+}
+
+Gestures irsOff() {
+    return separately({set(var::Irs1, position::Off), set(var::Irs2, position::Off), set(var::Irs3, position::Off)});
+}
+
+Gestures batteries(bool on) {
+    return separately({set(var::Battery1, on ? position::On : position::Off),
+                       set(var::Battery2, on ? position::On : position::Off)});
+}
+
+Gestures engineModeNormal() {
+    return set(var::EngineMode, position::EngineModeNormal);
+}
+
+Gestures apuStart() {
+    auto start = press(var::ApuStart);
+    start.front().pauseBeforeMs = APU_START_AFTER_MASTER_MS;
+    return separately({set(var::ApuMaster, position::On), start});
+}
+
+Gestures apuMaster(bool on) {
+    return set(var::ApuMaster, on ? position::On : position::Off);
+}
+
+Gestures apuBleed(bool on) {
+    return set(var::ApuBleed, on ? position::On : position::Off);
+}
+
+Gestures tcasMode(int mode) {
+    return set(var::TcasMode, mode);
+}
+
+Gestures predictiveWindshear(bool on) {
+    return set(var::PredictiveWindshear, on ? position::On : position::Off);
+}
+
+Gestures fuelPumps(bool on) {
+    Gestures gestures;
+    for (const auto pump : var::FuelPumps) {
+        const auto one = set(pump, on ? position::On : position::Off);  // unverified
+        gestures.insert(gestures.end(), one.begin(), one.end());
+    }
+    return gestures;
+}
+
+Gestures packs(bool on) {
+    return separately({set(var::Pack1, on ? position::On : position::Off),
+                       set(var::Pack2, on ? position::On : position::Off)});  // unverified
+}
+
+Gestures autobrake(int level) {
+    return press(var::Autobrake[level < 0 ? 0 : (level > 2 ? 2 : level)]);
+}
+
+Gestures takeoffConfigTest() {
+    return press(var::EcamTo);
+}
+
+}  // namespace controls
+
+namespace state {
+
+double value(const VariableReader& aircraft, std::string_view name) {
+    const double read = aircraft.read(name);
+    return std::isnan(read) ? 0.0 : read;
+}
+
+bool fenixReady(const VariableReader& aircraft) {
+    const double type = aircraft.read(var::AircraftType);
+    return !std::isnan(type) && type >= 1.0 && type <= 4.0;
+}
+
+bool onGround(const VariableReader& aircraft) {
+    return aircraft.isOn(var::OnGround);
+}
+
+bool airborne(const VariableReader& aircraft) {
+    return !aircraft.isOn(var::OnGround);
+}
+
+double ias(const VariableReader& aircraft) {
+    return value(aircraft, var::IndicatedAirspeed);
+}
+
+double groundSpeed(const VariableReader& aircraft) {
+    return value(aircraft, var::GroundSpeed);
+}
+
+int flapsPosition(const VariableReader& aircraft) {
+    return static_cast<int>(std::lround(value(aircraft, var::Flaps)));
+}
+
+bool gearDown(const VariableReader& aircraft) {
+    return value(aircraft, var::GearPosition) >= GEAR_DOWN_POSITION;
+}
+
+bool parkingBrakeSet(const VariableReader& aircraft) {
+    return aircraft.isOn(var::ParkingBrake);
+}
+
+bool engineRunning(const VariableReader& aircraft, int engine) {
+    const auto combustion = engine == 1 ? var::Engine1Combustion : var::Engine2Combustion;
+    const auto n2 = engine == 1 ? var::Engine1N2 : var::Engine2N2;
+    const double n2Value = aircraft.read(n2);
+    return aircraft.isOn(combustion) && (std::isnan(n2Value) || n2Value >= RUNNING_N2);
+}
+
+bool bothEnginesRunning(const VariableReader& aircraft) {
+    return engineRunning(aircraft, 1) && engineRunning(aircraft, 2);
+}
+
+bool enginesShutDown(const VariableReader& aircraft) {
+    return !aircraft.isOn(var::Engine1Combustion) && !aircraft.isOn(var::Engine2Combustion);
+}
+
+bool starting(const VariableReader& aircraft) {
+    return (aircraft.isOn(var::EngineMaster1) && !engineRunning(aircraft, 1)) ||
+           (aircraft.isOn(var::EngineMaster2) && !engineRunning(aircraft, 2));
+}
+
+bool takeoffThrust(const VariableReader& aircraft) {
+    return value(aircraft, var::ThrottleLeft) >= FLEX_THRUST_INPUT &&
+           value(aircraft, var::ThrottleRight) >= FLEX_THRUST_INPUT;
+}
+
+bool takeoffThrustToga(const VariableReader& aircraft) {
+    return value(aircraft, var::ThrottleLeft) >= TOGA_THRUST_INPUT &&
+           value(aircraft, var::ThrottleRight) >= TOGA_THRUST_INPUT;
+}
+
+bool thrustLeversReverse(const VariableReader& aircraft) {
+    return value(aircraft, var::ThrottleLeft) < IDLE_INPUT - LEVER_TOLERANCE &&
+           value(aircraft, var::ThrottleRight) < IDLE_INPUT - LEVER_TOLERANCE;
+}
+
+bool thrustLeversIdle(const VariableReader& aircraft) {
+    return value(aircraft, var::ThrottleLeft) <= IDLE_INPUT + LEVER_TOLERANCE &&
+           value(aircraft, var::ThrottleRight) <= IDLE_INPUT + LEVER_TOLERANCE;
+}
+
+bool reversersDeployed(const VariableReader& aircraft) {
+    return value(aircraft, var::Reverser1) >= REVERSER_DEPLOYED && value(aircraft, var::Reverser2) >= REVERSER_DEPLOYED;
+}
+
+bool spoilersDeployed(const VariableReader& aircraft) {
+    return value(aircraft, var::SpoilersLeft) >= SPOILERS_DEPLOYED ||
+           value(aircraft, var::Speedbrake) > SPEEDBRAKE_DEPLOYED;
+}
+
+bool groundSpoilersArmed(const VariableReader& aircraft) {
+    const double handle = aircraft.read(var::Speedbrake);
+    return !std::isnan(handle) && handle < 0.5;
+}
+
+bool enginesStable(const VariableReader& aircraft) {
+    return aircraft.isOn(var::Engine1Combustion) && aircraft.isOn(var::Engine2Combustion) &&
+           value(aircraft, var::Engine1N2) >= STABLE_N2 && value(aircraft, var::Engine2N2) >= STABLE_N2;
+}
+
+bool switchedOn(const VariableReader& aircraft, std::string_view name) {
+    const double read = aircraft.read(name);
+    return !std::isnan(read) && read > 0.5;
+}
+
+bool signsOn(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::Signs);
+}
+
+bool irsNav(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::Irs1) && switchedOn(aircraft, var::Irs2) && switchedOn(aircraft, var::Irs3);
+}
+
+bool engineModeNormal(const VariableReader& aircraft) {
+    return std::lround(value(aircraft, var::EngineMode)) == position::EngineModeNormal;
+}
+
+int tcasMode(const VariableReader& aircraft) {
+    const double read = aircraft.read(var::TcasMode);
+    return std::isnan(read) ? -1 : static_cast<int>(std::lround(read));
+}
+
+int autobrakeLevel(const VariableReader& aircraft) {
+    for (int level = 3; level >= 1; --level) {
+        if (switchedOn(aircraft, var::AutobrakeLamp[level - 1])) {
+            return level;
+        }
+    }
+    return 0;
+}
+
+namespace {
+
+/** A takeoff speed: briefed first, then the aircraft's variable */
+std::optional<double> takeoffSpeed(const VariableReader& aircraft, const char* briefedField, std::string_view variable) {
+    const double briefedValue =
+        aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefedField));
+    if (!std::isnan(briefedValue) && briefedValue > 0.0) {
+        return briefedValue;
+    }
+    const double read = aircraft.read(variable);
+    return std::isnan(read) || read <= 0.0 ? std::nullopt : std::optional(read);
+}
+
+}  // namespace
+
+std::optional<double> v1(const VariableReader& aircraft) {
+    return takeoffSpeed(aircraft, briefed::V1, var::PerfV1);
+}
+
+std::optional<double> vr(const VariableReader& aircraft) {
+    return takeoffSpeed(aircraft, briefed::Vr, var::PerfVr);
+}
+
+std::optional<double> v2(const VariableReader& aircraft) {
+    return takeoffSpeed(aircraft, briefed::V2, var::PerfV2);
+}
+
+std::optional<int> briefedTakeoffConf(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::TakeoffConf));
+    const int conf = std::isnan(read) ? 0 : static_cast<int>(std::lround(read));
+    return conf >= flaps::One && conf <= flaps::Three ? std::optional(conf) : std::nullopt;
+}
+
+int briefedLandingConf(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::LandingConf));
+    const int conf = std::isnan(read) ? 0 : static_cast<int>(std::lround(read));
+    return conf == flaps::Three ? flaps::Three : flaps::Full;
+}
+
+int briefedAutobrake(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::Autobrake));
+    const int level = std::isnan(read) ? 0 : static_cast<int>(std::lround(read));
+    return level >= 1 && level <= 3 ? level : 0;
+}
+
+bool briefedPacksOff(const VariableReader& aircraft) {
+    return aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::PacksOff)) > 0.5;
+}
+
+bool lastFlight(const VariableReader& aircraft) {
+    return aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::LastFlight)) > 0.5;
+}
+
+bool ssrPolicyIvao(const VariableReader& aircraft) {
+    return aircraft.read(var::SsrPolicy) == 1.0;
+}
+
+bool masterLampLit(const VariableReader& aircraft) {
+    for (const auto lamp : {var::MasterWarningCapt, var::MasterCautionCapt, var::MasterWarningFo,
+                            var::MasterCautionFo}) {
+        if (aircraft.isSet(lamp)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+}  // namespace state
+
+}  // namespace vc::a32x

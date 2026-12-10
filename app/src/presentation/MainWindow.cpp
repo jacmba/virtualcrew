@@ -529,6 +529,7 @@ void MainWindow::closeEvent(QCloseEvent* event) {
 void MainWindow::openSettings() {
     SettingsDialog dialog(commands_, queries_, voiceLanguages_, controllers_, this);
     dialog.setDumpInputEventsHandler(dumpInputEvents_);
+    dialog.setProbe(probe_, probeFile_);
     dialog.exec();
 }
 

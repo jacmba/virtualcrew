@@ -19,19 +19,23 @@ void RecognizerWorker::fail(const QString& message) {
     shared_->error = message.toStdString();
 }
 
-void RecognizerWorker::start(const QAudioDevice& device, const QString& modelPath) {
+void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QString>& models,
+                             const QString& voiceLanguage) {
     stop();
-    if (!decoder_ || modelPath != modelPath_) {
-        decoder_ = std::make_unique<VoskDecoder>(api_);
-        QString error;
-        if (!decoder_->loadModel(modelPath, &error)) {
-            decoder_.reset();
-            fail(error);
-            return;
+    if (!decoder_ || models != models_) {
+        decoder_ = std::make_unique<MultiDecoder>(api_);
+        for (auto it = models.begin(); it != models.end(); ++it) {
+            QString error;
+            if (!decoder_->addModel(it.key().toStdString(), it.value(), &error)) {
+                decoder_.reset();
+                fail(error);
+                return;
+            }
+            qInfo().noquote() << "Speech recognition: model" << it.key() << "loaded from" << it.value();
         }
-        modelPath_ = modelPath;
-        qInfo().noquote() << "Speech recognition: model loaded from" << modelPath;
+        models_ = models;
     }
+    voiceLanguage_ = voiceLanguage;
     modeChanged();
 
     if (device.isNull()) {
@@ -89,13 +93,13 @@ void RecognizerWorker::modeChanged() {
     if (!decoder_) {
         return;
     }
-    std::vector<std::string> grammar;
+    app::GrammarByLanguage grammars;
     {
         std::lock_guard lock(shared_->mutex);
-        grammar = shared_->grammar;
+        grammars = shared_->grammars;
     }
-    decoder_->setDictation(shared_->dictation.load());  // first: in dictation the grammar is only kept
-    decoder_->setGrammar(grammar);
+    decoder_->setDictation(shared_->dictation.load(), voiceLanguage_.toStdString());  // first: the grammar is kept
+    decoder_->setGrammars(grammars);
 }
 
 void RecognizerWorker::suspendedChanged() {

@@ -110,15 +110,30 @@ try {
         Copy-Item (Join-Path $language.FullName "phrases.json") (Join-Path $app "voices\$($language.Name)")
     }
     # Sound effects shared by all the languages (door knock, chimes), possibly not recorded yet
-    $effects = Join-Path $root "voices\effects"
-    if (Test-Path (Join-Path $effects "*.wav")) {
-        New-Item -ItemType Directory -Force (Join-Path $app "voices\effects") | Out-Null
-        Copy-Item (Join-Path $effects "*.wav") (Join-Path $app "voices\effects")
+    # (voices\common\effects.json catalogue and voices\common\effects\*.wav; "common" has no phrases.json, so the loop above skips it)
+    $common = Join-Path $root "voices\common"
+    if (Test-Path (Join-Path $common "effects.json")) {
+        New-Item -ItemType Directory -Force (Join-Path $app "voices\common") | Out-Null
+        Copy-Item (Join-Path $common "effects.json") (Join-Path $app "voices\common")
+        $effects = Join-Path $common "effects"
+        if (Test-Path (Join-Path $effects "*.wav")) {
+            New-Item -ItemType Directory -Force (Join-Path $app "voices\common\effects") | Out-Null
+            Copy-Item (Join-Path $effects "*.wav") (Join-Path $app "voices\common\effects")
+        }
     }
 
-    # User manual (HTML printed to PDF by Edge/Chrome headless), next to the exe
+    # Candidate lists of the "Probe aircraft variables" diagnostic (Settings > Cockpit tests)
+    $probeSource = Join-Path $root "tools\probe"
+    if (Test-Path (Join-Path $probeSource "*.txt")) {
+        New-Item -ItemType Directory -Force (Join-Path $app "probe") | Out-Null
+        Copy-Item (Join-Path $probeSource "*.txt") (Join-Path $app "probe")
+    }
+
+    # User manuals (HTML printed to PDF by Edge/Chrome headless), next to the exe: English and Spanish (_ES)
     & python (Join-Path $root "docs\manual\build_manual.py") --version $version --output (Join-Path $app "VirtualCrew-Manual.pdf")
     if ($LASTEXITCODE -ne 0) { Write-Error "User manual (PDF) generation failed"; exit 1 }
+    & python (Join-Path $root "docs\manual\build_manual.py") --lang es --version $version --output (Join-Path $app "VirtualCrew-Manual_ES.pdf")
+    if ($LASTEXITCODE -ne 0) { Write-Error "Spanish user manual (PDF) generation failed"; exit 1 }
 
     $signtool = $null
     if ($Sign) {

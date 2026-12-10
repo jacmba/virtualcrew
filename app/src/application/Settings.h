@@ -60,6 +60,11 @@ struct Settings {
     std::string attendantVoice = "female";
     /** The dispatcher brings the load sheet before the departure (independent of the cabin crew) */
     bool dispatcher = true;
+    /**
+     * SimBrief username (or pilot id) whose latest OFP completes the load sheet (trip fuel, landing weight...); empty:
+     * the feature is off and nothing is ever sent to SimBrief
+     */
+    std::string simbriefUsername;
     /** The application starts hidden in the system tray */
     bool startMinimized = true;
     /** The application closes when the simulator exits (as the add-ons started by exe.xml) */

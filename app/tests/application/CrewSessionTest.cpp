@@ -2,7 +2,7 @@
 
 #include "aircraft/b38m/B38mModule.h"
 #include "aircraft/b38m/B38mVariables.h"
-#include "aircraft/b38m/monitors/DispatcherMonitor.h"
+#include "application/crew/DispatcherMonitor.h"
 #include "application/CrewSession.h"
 #include "fakes/Fakes.h"
 
@@ -416,7 +416,7 @@ protected:
     /** Starts the flight and runs until the dispatcher has spoken */
     void untilTheSheetIsDelivered() {
         session->startFlight();
-        run(b38m::DISPATCHER_AT_MS + 20000);
+        run(app::crew::DISPATCHER_AT_MS + 20000);
     }
 };
 
@@ -424,7 +424,7 @@ protected:
 
 TEST_F(DispatcherSessionTest, TheSheetIsDeliveredAndTheWindowOpensWhenTheDispatcherStartsToSpeak) {
     session->startFlight();
-    run(b38m::DISPATCHER_AT_MS - 10000);
+    run(app::crew::DISPATCHER_AT_MS - 10000);
     EXPECT_FALSE(session->status().loadSheetAvailable);
     EXPECT_FALSE(session->loadSheet().has_value());
     EXPECT_TRUE(loadSheetRequests(simulator).empty());

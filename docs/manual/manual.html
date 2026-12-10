@@ -16,7 +16,7 @@
     <img class="logo" src="images/virtualcrew-256.png" alt="Virtual Crew">
     <div class="eyebrow">User manual</div>
     <h1 class="title">Virtual Crew<br>for MSFS 2024</h1>
-    <div class="subtitle">Your virtual first officer for the Asobo Boeing 737 MAX 8</div>
+    <div class="subtitle">Your virtual first officer</div>
     <div class="rule"></div>
     <div class="version">Version <span>{{VERSION}}</span></div>
   </div>
@@ -27,7 +27,7 @@
       Copyright &copy; 2026 Jacinto Mba Cantero (Jacinsoft)<br>
       Free software, GNU GPL version 3 or later
     </div>
-    <div style="text-align:right">Flows, checklists, callouts and briefings<br>of the Boeing SOP, driven by two buttons</div>
+    <div style="text-align:right">Flows, checklists, callouts and briefings<br>of each aircraft's SOP, driven by two buttons</div>
   </div>
 </div>
 
@@ -47,7 +47,7 @@ You fly as the pilot flying (PF); the virtual first officer is the pilot monitor
 operating procedures (SOP): he runs the flows in the cockpit, reads the checklists, makes the callouts, takes part in
 the briefings and carries out your orders (gear, flaps, lights&hellip;). He speaks with recorded voices, and he moves the
 switches of the aircraft himself.</p>
-<p>The first aircraft supported is the <strong>Asobo Boeing 737 MAX 8</strong> that comes with MSFS 2024. You drive the
+<p>The supported aircraft are the <strong>Asobo Boeing 737 MAX 8</strong> that comes with MSFS 2024 and the <strong>Fenix A319, A320 and A321</strong> (see <a href="#fenix">Flying the Fenix A320</a>). You drive the
 whole procedure with <strong>two buttons</strong>, <span class="btn">PRIMARY</span> and <span class="btn sec">SECONDARY</span>,
 which you can bind to a keyboard shortcut, a joystick button or another device.</p>
 
@@ -97,7 +97,7 @@ to set the aircraft.</td></tr>
 <tbody>
 <tr><td>Operating system</td><td>64-bit Windows 10 or Windows 11.</td></tr>
 <tr><td>Simulator</td><td>Microsoft Flight Simulator 2024, from the Microsoft Store or from Steam.</td></tr>
-<tr><td>Aircraft</td><td>The Asobo Boeing 737 MAX 8 (included in MSFS 2024). Other aircraft are detected and reported as
+<tr><td>Aircraft</td><td>The Asobo Boeing 737 MAX 8 (included in MSFS 2024) or the Fenix A319/A320/A321 (V3). Other aircraft are detected and reported as
 &ldquo;Aircraft not supported&rdquo;; the crew stays idle.</td></tr>
 <tr><td>Audio</td><td>Speakers or a headset on the default Windows playback device.</td></tr>
 <tr><td>Controls (optional)</td><td>A keyboard, or a joystick or throttle with spare buttons, for the PRIMARY and SECONDARY buttons.</td></tr>
@@ -120,7 +120,7 @@ with the simulator.</p>
 <li>Close MSFS 2024 if it is running and run <span class="mono">VirtualCrewSetup-&lt;version&gt;.exe</span>.</li>
 <li>The wizard detects MSFS 2024 (Microsoft Store or Steam) from its <span class="mono">UserCfg.opt</span> file. If both are found,
 the Store one is preferred, and you can choose the other or browse for the folder.</li>
-<li>On the options page check where the application goes (by default <span class="mono">%LOCALAPPDATA%\Programs\VirtualCrew</span>), the Community
+<li>On the options page check where the application goes (by default <span class="mono">C:\Jacinsoft\VirtualCrew</span>), the Community
 folder, and whether to <strong>start Virtual Crew with the simulator</strong> (adds an entry to <span class="mono">exe.xml</span>) and to create a
 <strong>Start menu shortcut</strong>.</li>
 <li>Press Install. The wizard copies the application, and the two Community packages (<span class="mono">virtualcrew-toolbar</span> and
@@ -197,7 +197,7 @@ you copied <span class="mono">virtualcrew.exe</span>:</p>
 <h2 id="check-install">Checking the installation</h2>
 <ol>
 <li>Start Virtual Crew (or start the simulator, if you set up <span class="mono">exe.xml</span>). Its icon appears in the system tray.</li>
-<li>Start a flight in MSFS 2024 with the Asobo 737 MAX 8. The status at the top of the window turns green:
+<li>Start a flight in MSFS 2024 with the Asobo 737 MAX 8 or the Fenix A320. The status at the top of the window turns green:
 <em>Connected to the simulator</em>, followed by the aircraft title.</li>
 <li>In flight, open the MSFS toolbar and press the Virtual Crew icon: the panel shows the same page as the window.</li>
 </ol>
@@ -231,8 +231,9 @@ leaves the window open, <em>Cancel</em> discards the changes. Settings are saved
 <tbody>
 <tr><td>Your seat</td><td><em>Captain (left seat)</em> or <em>First officer (right seat)</em>. You are always the pilot flying; the virtual crew member
 takes the other seat. Default: captain.</td></tr>
-<tr><td>Voice language</td><td>The language of the crew voices, e.g. <em>English</em>. The list shows the languages installed in the
-<span class="mono">voices</span> folder; today only English. It applies immediately, without restarting. Default: English.</td></tr>
+<tr><td>Voice language</td><td>The language of the crew voices: <em>English</em> or <em>Espa&ntilde;ol</em> (Spanish from Spain, see
+<a href="#spanish">Flying in Spanish</a>). The list shows the languages installed in the <span class="mono">voices</span> folder. It applies immediately, without
+restarting. Default: English.</td></tr>
 <tr><td>Captain voice / First officer voice</td><td>The voice of the crew member in each seat: <em>male</em> or <em>female</em>. Default: male captain, female first officer.
 Your own lines (the orders and responses you trigger with PRIMARY) are spoken with the voice of your seat.</td></tr>
 <tr><td>Volume</td><td>0 to 100 %. Default 100 %.</td></tr>
@@ -254,6 +255,7 @@ Your own lines (the orders and responses you trigger with PRIMARY) are spoken wi
 <thead><tr><th class="w25">Setting</th><th>Description</th></tr></thead>
 <tbody>
 <tr><td>Dispatcher (load sheet)</td><td>On by default, independent of <em>Cabin crew enabled</em>. The dispatcher brings the load sheet 15 minutes into the preparation (see <em>Dispatcher and load sheet</em>). Off: no visit, no window, no button.</td></tr>
+<tr><td>SimBrief username</td><td>Empty by default (feature off). With your SimBrief username the dispatcher completes the load sheet from your latest SimBrief flight plan (see <em>Dispatcher and load sheet</em>). Only this name is sent to simbrief.com; nothing is sent while the field is empty.</td></tr>
 </tbody>
 </table>
 
@@ -289,7 +291,7 @@ binding in the simulator.</p>
 
 <figure id="fig-settings-buttons" class="fig-w100"><img src="images/screens/settings-buttons.png" alt="Buttons group of the settings"><figcaption>Figure #. The Buttons group: here both buttons use the default simulator events.</figcaption></figure>
 <h3 id="ssr">Aircraft options: SSR policy</h3>
-<p>The settings window shows one group per supported aircraft. For the 737 MAX 8 there is one option, the <strong>SSR policy</strong>, which says when the FO
+<p>The settings window shows one group per supported aircraft. For the 737 MAX 8 and the Fenix there is one option, the <strong>SSR policy</strong>, which says when the FO
 manages the transponder, depending on the online network you fly on:</p>
 <table>
 <thead><tr><th class="w20">Policy</th><th>Behaviour</th></tr></thead>
@@ -303,7 +305,7 @@ manages the transponder, depending on the online network you fly on:</p>
 <h3 id="cockpit-tests">Cockpit tests</h3>
 <p>At the end of the window there is a list of test actions with a <em>Run</em> button each (landing lights on, flaps 5, APU start, and so on). They are
 useful to check that the FO can really move a switch of your aircraft, for example when a control does not respond during a flight.
-They need the 737 MAX 8 to be loaded.</p>
+They need the 737 MAX 8 or the Fenix to be loaded.</p>
 
 <p class="small">At the bottom of the window, the version, the license and a link to the third-party notices are shown.</p>
 </section>
@@ -377,7 +379,8 @@ reach the simulator.</p>
 <!-- ============================================================ voice -->
 <section class="chapter" id="voice-recognition">
 <h1>Voice recognition (preview)</h1>
-<p>Version 0.5.0 adds a first, experimental way to drive the primary button with your voice. It works offline: the
+<p>Version 0.5.0 adds a first, experimental way to give your orders, checklist responses and briefings with your voice, in English and, since 0.6.0,
+in Spanish (see <a href="#voice-spanish">Voice recognition in Spanish</a>). It works offline: the
 speech engine <a href="https://alphacephei.com/vosk">Vosk</a> runs on your computer and no audio leaves it. It is a preview:
 use it to evaluate, not yet as the only way to fly.</p>
 
@@ -392,6 +395,75 @@ The captain's own recorded line is not played (you have just said it yourself), 
 <p>The application only listens for what you can say at that moment: the phrase of the primary action (for example
 <em>line up</em>, <em>flaps five</em> or the response to the checklist item being read) plus <em>say again</em> and <em>stand by</em>.
 Anything else it hears is ignored, and every recognition (text, confidence, accepted or rejected) is written to the log file.</p>
+
+<p>The microphone is ignored while a crew member is speaking (and for a moment after), so the crew never hears itself. Cabin PA
+announcements do not block you: you can speak over them. An order given too early, while a checklist item is still being read, is
+ignored; this is also true of the <span class="btn">PRIMARY</span> button in button mode.</p>
+
+<h2 id="voice-checklists">Checklists by voice</h2>
+<p>When the FO reads a checklist item, answer with its response as shown on the primary button. You can also always answer
+<em>checked</em>. Natural ways of saying the response are accepted too, for example:</p>
+<ul>
+<li><em>flaps thirty</em> as well as <em>flaps three zero</em>;</li>
+<li><em>down, three green</em>, <em>gear down</em> or <em>three green</em> for the landing gear;</li>
+<li>short forms of some responses, such as <em>closed</em>, <em>cut off</em> or <em>idle</em>.</li>
+</ul>
+<p>The primary button shows only the main response and <em>checked</em>; the other forms are accepted without being listed.</p>
+
+<h2 id="voice-briefings">Spoken briefings</h2>
+<p>In voice mode you can give the departure and approach briefings in your own words instead of filling in the briefing form.</p>
+<ol>
+<li>Ask <em>Are you ready for the departure briefing?</em> (or <em>&hellip;approach briefing?</em>). It works when that briefing
+is available and not done yet, and no checklist is running. The FO answers <em>Go ahead</em> and opens the LEGS page.</li>
+<li>Give the briefing. The recognizer now takes free dictation, and the crew keeps only the data it needs (table below). Anything
+else (threats, the engine failure procedure, taxi route&hellip;) is ignored.</li>
+<li>Say <em>Any questions?</em> (<em>that's all</em> and <em>end of briefing</em> also work). The FO answers <em>No questions</em>,
+and the log shows what was understood and which values were not said (those keep the default of the form, for example the V-speeds of the FMC).</li>
+<li>Say <em>Departure briefing complete</em> (or <em>Approach briefing complete</em>). The briefing is recorded, as if you had
+filled in the form; your recorded voice is not played.</li>
+</ol>
+<p>To give up: the <span class="btn sec">SECONDARY</span> button, <em>cancel briefing</em>, or three minutes without speaking.</p>
+<table>
+<thead><tr><th class="w25">Briefing</th><th class="w35">Data</th><th>Example</th></tr></thead>
+<tbody>
+<tr><td>Departure</td><td>Runway, flaps, V1, VR (<em>rotate</em>), V2, initial altitude, QNH, cruise altitude, packs, start sequence, anti-ice, destination elevation</td>
+<td><em>Runway two five right, flaps five, V1 one four two, rotate one four five, V2 one five one, climb to five thousand feet, cruise flight level three five zero</em></td></tr>
+<tr><td>Approach</td><td>Approach type (ILS, RNAV&hellip;), runway, minimums, flaps 30 or 40, autobrake, VREF, go-around altitude, last flight of the day</td>
+<td><em>ILS runway three two left, minimums two hundred, flaps thirty, autobrake two, VREF one four one, go around altitude three thousand</em></td></tr>
+</tbody>
+</table>
+<ul>
+<li>Numbers can be said digit by digit (<em>one four five</em>, <em>niner</em>, <em>oh</em>) or as a whole (<em>one forty five</em>,
+<em>a hundred and forty five</em>).</li>
+<li>Altitudes in feet (<em>five thousand</em>, <em>five thousand five hundred</em>) or as flight levels (<em>flight level seven zero</em>,
+<em>flight level three fifty</em>).</li>
+<li>If a value is said twice, the last one counts.</li>
+</ul>
+<div class="warn">
+<p>The bundled English model is small. It recognises short orders well, but in free dictation it can miss or mishear keywords
+(<em>runway</em>, <em>flaps</em>, <em>V1</em>). Check the <em>Briefing understood</em> line in the log; if values are missing,
+use the briefing form of the EFB or the main window instead.</p>
+</div>
+
+<h2 id="voice-spanish">Voice recognition in Spanish</h2>
+<p>With the Spanish voices, two speech models listen at the same time: a Spanish one for orders, callouts, briefings and conversation,
+and an English one for what is said in English (checklist responses, <em>checked</em>, <em>Flight control check</em>). Say each phrase in
+its language, as shown on the primary button; an English response said with a Spanish accent is understood.</p>
+<ul>
+<li>The global words are <em>repite</em> (or <em>repite, por favor</em>) and <em>espera</em> (or <em>un momento</em>).</li>
+<li>Responses with values take Spanish numbers: <em>uno dos mil cuatrocientos kilos, pumps on</em>, <em>flaps treinta, green light</em>.</li>
+<li>Spoken briefings: start with <em>&iquest;Listo para el briefing de salida?</em> (or <em>&hellip;de aproximaci&oacute;n?</em>), give the briefing in
+Spanish, close it with <em>&iquest;Alguna pregunta?</em> (<em>eso es todo</em> and <em>fin del briefing</em> also work) and, after the FO's answer,
+<em>Briefing de salida completado</em> (or <em>de aproximaci&oacute;n</em>). To give up: <em>cancela el briefing</em>.</li>
+<li>In the briefing, V-speeds can be said in Spanish (<em>uve uno ciento cuarenta y dos</em>) or the English way (<em>vi uan uno cuatro dos</em>);
+numbers as a whole or digit by digit; altitudes in feet (<em>cinco mil pies</em>) or flight levels (<em>nivel de vuelo trescientos cincuenta</em>).
+Runway sides are <em>izquierda</em>, <em>derecha</em> and <em>centro</em>; minimums are <em>m&iacute;nimos</em>; the go-around altitude is
+<em>motor y al aire</em>.</li>
+</ul>
+<div class="warn">
+<p>Like the English one, the Spanish model is small: short phrases work well, free dictation less so. After <em>&iquest;Alguna pregunta?</em>
+check the <em>Briefing understood</em> line in the log.</p>
+</div>
 
 <h2 id="voice-mute">Hard mute and soft mute</h2>
 <p>In voice mode the <span class="btn">PRIMARY</span> button (screen, web panel, EFB, toolbar or your joystick button) no longer
@@ -414,10 +486,10 @@ application is listening, orange and crossed out when it is muted (hard or soft)
 </ul>
 
 <h2 id="voice-install">Getting the speech engine</h2>
-<p>The engine and its English model are not part of the source repository. The installer includes them. In a development copy, run
+<p>The engine and its models are not part of the source repository. The installer includes them. In a development copy, run
 <code>powershell -ExecutionPolicy Bypass -File scripts\fetch_vosk.ps1</code> once: it downloads the official Vosk
-release and the model <em>vosk-model-small-en-us-0.15</em> (both Apache License 2.0), verifies their SHA-256 and installs them under
-<code>third_party\vosk</code> and <code>models\vosk\en</code>. Without them the application works normally and the voice mode says
+release and the models <em>vosk-model-small-en-us-0.15</em> and <em>vosk-model-small-es-0.42</em> (all Apache License 2.0), verifies their SHA-256 and installs them under
+<code>third_party\vosk</code>, <code>models\vosk\en</code> and <code>models\vosk\es</code>. Without them the application works normally and the voice mode says
 <em>speech recognition not available</em>.</p>
 <p>To try it without the simulator, run <code>virtualcrew-testbench.exe --listen</code> (live microphone, add <code>--device "name"</code> to choose one,
 <code>--list-devices</code> to see them) or <code>--listen-file file.wav</code>.</p>
@@ -477,7 +549,7 @@ cancel or skip. What each does depends on the moment:</p>
 <div class="body"><dl>
 <dt>You</dt>
 <dd><ul>
-<li>Load the flight cold and dark or at the gate with the Asobo 737 MAX 8; Virtual Crew detects the aircraft.</li>
+<li>Load the flight cold and dark or at the gate with the Asobo 737 MAX 8 or the Fenix A320; Virtual Crew detects the aircraft.</li>
 <li>Press <span class="btn sec">Start flight</span>. The FO says <em>&ldquo;OK, let&rsquo;s get it started.&rdquo;</em></li>
 <li>Do the <strong>takeoff briefing</strong> (see <a href="#briefings">Briefings</a>) at any time before the engine start.</li>
 </ul></dd>
@@ -726,11 +798,36 @@ In the main window use the <em>Takeoff briefing</em> and <em>Approach briefing</
 
 <h2 id="dispatcher">Dispatcher and load sheet</h2>
 <p>Once per flight, when 15 minutes of preparation have elapsed (about 10 minutes before the scheduled departure), the dispatcher comes to the cockpit (setting <em>Dispatcher (load sheet)</em>, on by default). You hear two knocks and the dispatcher: &ldquo;Good day, Captain. I&rsquo;ve brought your load sheet.&rdquo; You answer &ldquo;Thank you.&rdquo; A window with the load sheet opens in the simulator. The first officer keeps working: nothing waits for you. The <strong>Load sheet</strong> button appears on the page only after he has arrived.</p>
-<p>The sheet is a printed LOADSHEET FINAL with the values written by hand in blue ink: date, flight, registration, type, DOW, passengers, cargo, traffic load, ZFW, take-off fuel, TOW, maximum weights, underload, centre of gravity (MACTOW), approximate stabiliser trim and the distribution by section. All weights are in kg and come from the simulator only. What the simulator does not give (for example version, trip fuel, landing weight, MACZFW) is printed as <span class="mono">----</span>; nothing is invented. TOW is the weight on board now (taxi fuel is not deducted) and the stabiliser trim is an approximation from the CG, not a performance figure.</p>
+<p>The sheet is a printed LOADSHEET FINAL with the values written by hand in blue ink: date, flight, registration, type, DOW, passengers, cargo, traffic load, ZFW, take-off fuel, TOW, maximum weights, underload, centre of gravity (MACTOW), approximate stabiliser trim and the distribution by section. All weights are in kg and come from the simulator, except what is taken from SimBrief (below). What neither gives (for example version, MACZFW) is printed as <span class="mono">----</span>; nothing is invented. TOW is the weight on board now (taxi fuel is not deducted) and the stabiliser trim is an approximation from the CG, not a performance figure.</p>
 <p>Write your name in the field and press <em>Sign</em> (or Enter). The name is replaced by your signature and about 5 seconds later the window closes; the dispatcher says &ldquo;Thank you, Captain. Have a nice flight.&rdquo; and you answer &ldquo;Thanks, see you.&rdquo; If you never sign, nothing else changes. For the rest of the flight the <strong>Load sheet</strong> button of the web panel and of the EFB opens the sheet again (read only, with your signature if you signed; if you did not, you can still sign it there). It starts again with the next flight.</p>
+<p><strong>SimBrief.</strong> The simulator does not know your flight plan. If you enter your <em>SimBrief username</em> in the settings, the application fetches your latest SimBrief flight plan (OFP) when the flight starts and, if needed, once more just before the dispatcher comes; he waits at most a couple of seconds for it. From the plan the sheet takes the <strong>trip fuel</strong>, the <strong>landing weight</strong> (LAW = take-off weight of the simulator minus trip fuel, included in the underload and the limiting weight; if the aircraft has no known maximum landing weight, the one of the plan is used), and the <strong>registration</strong>, the <strong>airline</strong> and the <strong>flight number</strong>, which take precedence over the values of the simulator (the simulator&rsquo;s are used only when the plan has none). A plan older than 24 hours, or for a different aircraft type than the one loaded, is ignored (the reason is written in the log). Only your username is sent to simbrief.com (a plain request for the public flight plan); nothing else leaves your computer. Without a username, without a plan or without Internet, trip fuel and landing weight stay <span class="mono">----</span> and the registration, airline and flight number are those of the simulator.</p>
 <div class="note">
 <p>The window is a toolbar panel (<em>Load sheet</em>, also available from the toolbar icon). The application asks the simulator to open it through the variable <span class="mono">L:VCREW_LOADSHEET_REQ</span>, which the EFB app and the Virtual Crew panel watch. If the window does not open by itself, open it from the toolbar.</p>
 </div>
+
+<h2 id="spanish">Flying in Spanish</h2>
+<p>With <em>Voice language</em> set to <em>Espa&ntilde;ol</em> the crew speaks Spanish from Spain, the way a Spanish crew flies:</p>
+<ul>
+<li><strong>Checklists in English with a Spanish accent</strong>: titles, challenges and responses (&ldquo;Engine start switches?&rdquo; &ndash;
+&ldquo;Up and off.&rdquo;), with the numbers in Spanish (&ldquo;altimeter, uno cero uno tres&rdquo;; fuel &ldquo;uno dos mil cuatrocientos kilos, pumps on&rdquo;).
+<em>Flight control check</em> and <em>Starter cutout</em> are also said in English.</li>
+<li><strong>Everything else in Spanish</strong>: callouts (&ldquo;Uve uno, rotaci&oacute;n&rdquo;, &ldquo;Tren arriba&rdquo;, &ldquo;Flaps cinco&rdquo;), orders,
+briefings and conversation. The captain is <em>comandante</em>.</li>
+<li><strong>Cabin crew and dispatcher in Spanish</strong>. Every PA announcement is made in Spanish and then repeated in English, as on a Spanish airline.</li>
+</ul>
+<p>Some lines are adapted rather than translated. The main ones you say (or trigger with <span class="btn">PRIMARY</span>):</p>
+<table>
+<thead><tr><th class="w35">Moment</th><th>Spanish</th></tr></thead>
+<tbody>
+<tr><td>Start of the flight</td><td>Pues vamos al l&iacute;o.</td></tr>
+<tr><td>Engine start</td><td>Arrancamos el motor dos. / Arrancamos el motor uno.</td></tr>
+<tr><td>Taxi lights</td><td>Libre por la izquierda. (FO: Libre por la derecha.)</td></tr>
+<tr><td>Briefing</td><td>&iquest;Listo para el briefing de salida? / &iquest;Listo para el briefing de aproximaci&oacute;n?</td></tr>
+<tr><td>Boarding</td><td>S&iacute;, adelante con el embarque.</td></tr>
+</tbody>
+</table>
+<p>The Spanish voices are generated with Piper (male: <span class="mono">es_ES-davefx-medium</span>; female, flight attendants and dispatcher:
+<span class="mono">es_ES-sharvard-medium</span>). The flight attendant's voice is pitched up to tell her apart from a female first officer.</p>
 
 <h2 id="forcing">Forcing the phase</h2>
 <p>The crew normally follows the aircraft by itself. But if you start the application in the middle of a flight, or something unexpected happened, you can force the phase with the
@@ -887,6 +984,264 @@ A blank <em>Verified against</em> means that the response is given without check
 </section>
 
 <!-- ============================================================ 10 -->
+<section class="chapter" id="fenix">
+<h1>Flying the Fenix A320</h1>
+<p>Virtual Crew also flies the <strong>Fenix A319, A320 and A321</strong> (version V3, with the CFM or the IAE engines) with the
+<strong>Airbus standard operating procedures</strong>. You load the aircraft and the application detects it by itself: the main
+window shows the module <em>Fenix A32X</em> as soon as the Fenix has finished loading (wait until the cockpit is ready; with the
+aircraft still loading the crew stays idle). Everything of the <a href="#buttons-use">two buttons</a>, the
+<a href="#interfaces">interfaces</a>, the <a href="#voice-checklists">voice recognition</a>, the <a href="#cabin-crew">cabin crew</a> and the
+<a href="#dispatcher">dispatcher</a> works as with the 737 MAX 8. This chapter describes what is different.</p>
+
+<h2 id="fenix-roles">Roles and what changes with respect to the 737</h2>
+<ul>
+<li><strong>You are always the pilot flying (PF)</strong> and the virtual crew member is the <strong>pilot monitoring (PM)</strong>, whichever
+seat you sit in. In this chapter &ldquo;the PM&rdquo; is the virtual crew member.</li>
+<li><strong>You start the engines.</strong> On the Fenix the engine start is yours (ENG MODE selector and ENG MASTER switches). The PM
+says nothing during the start and goes on with his flow when both engines are running.</li>
+<li><strong>The flows are done by memory</strong> and the checklists are read afterwards, as in the Airbus SOP. The BEFORE START and
+BEFORE TAKEOFF checklists are split in two, <em>down to the line</em> and <em>below the line</em>; each half is one request of PRIMARY.</li>
+<li><strong>The flight control check</strong> is done with the sidestick and the pedals while taxiing, and the PM calls the deflections.</li>
+<li><strong>Callouts of the Airbus SOP</strong> (<em>Thrust set</em>, <em>One hundred knots</em>, <em>Positive climb</em>, <em>Spoilers</em>,
+<em>Reverse green</em>, <em>Decel</em>&hellip;), see below.</li>
+<li>The briefings, the cabin crew, the dispatcher and the load sheet (with SimBrief, see <a href="#dispatcher">Dispatcher and load sheet</a>)
+are the same as in the 737, with the fields and the wording of the Airbus.</li>
+</ul>
+<div class="note">
+<p>The <a href="#ssr">SSR policy</a> option exists for the Fenix too. VATSIM (default): TCAS to TA/RA in the Before start flow and to STBY in the
+Shutdown flow. IVAO: TA/RA in the line-up flow and STBY in the After landing flow.</p>
+</div>
+
+<h2 id="fenix-flight">The flight at a glance</h2>
+<table>
+<thead><tr><th class="w20">Phase</th><th class="w30">It starts when&hellip;</th><th>What the PM does / what PRIMARY offers</th></tr></thead>
+<tbody>
+<tr><td>Preflight</td><td>You press <em>Start flight</em>.</td><td>Cockpit preparation flow. Do the departure briefing.</td></tr>
+<tr><td>Before start</td><td>The 20-minute preparation is complete.</td><td>BEFORE START checklist, down to the line. Then the Before start flow (beacon) and BEFORE START checklist, below the line.</td></tr>
+<tr><td>Engine start</td><td>An ENG MASTER is ON and its engine is not running yet.</td><td>Nothing: you start the engines.</td></tr>
+<tr><td>After start</td><td>Both engines running and stable.</td><td>After start flow. Then <em>Flight control check</em>.</td></tr>
+<tr><td>Taxi</td><td>The aircraft moves (over 3 kt, brake released, engines running).</td><td>Taxi lights flow, flight control check, BEFORE TAKEOFF checklist down to the line, then <em>Line-up</em>.</td></tr>
+<tr><td>Before takeoff</td><td>You asked for the line-up.</td><td>Line-up flow, BEFORE TAKEOFF checklist below the line, then <em>Takeoff</em>.</td></tr>
+<tr><td>Takeoff</td><td>Thrust at FLX/MCT or TOGA and over 40 kt (or the <em>Takeoff</em> order).</td><td>FMA call, callouts, <em>Gear up</em>, <em>Flaps one</em>, <em>Flaps zero</em>.</td></tr>
+<tr><td>After takeoff</td><td>Airborne, gear up and flaps retracted.</td><td>AFTER TAKEOFF checklist.</td></tr>
+<tr><td>Climb</td><td>AFTER TAKEOFF checklist done.</td><td>Ten thousand feet flow and callouts.</td></tr>
+<tr><td>Cruise</td><td>Above 10000 ft, level at the altitude selected on the FCU.</td><td>Arrival briefing.</td></tr>
+<tr><td>Descent preparation</td><td>The arrival briefing is done.</td><td>APPROACH checklist.</td></tr>
+<tr><td>Descent</td><td>Descending faster than 1000 ft/min.</td><td>Ten thousand feet flow and callouts.</td></tr>
+<tr><td>Approach</td><td>Below 10000 ft, descending.</td><td>Orders <em>Flaps one / two</em>, <em>Gear down</em>, <em>Flaps three / full</em>; Gear down flow; LANDING checklist.</td></tr>
+<tr><td>Landing</td><td>Below 50 ft radio altitude or on the ground.</td><td>Landing callouts.</td></tr>
+<tr><td>Go-around</td><td>Climbing at FLX/MCT or TOGA thrust on the approach.</td><td>Go-around orders.</td></tr>
+<tr><td>After landing</td><td>On the ground, below 30 kt, ground spoilers disarmed (speedbrake lever retracted).</td><td>After landing flow.</td></tr>
+<tr><td>Parking</td><td>Parking brake set and stopped.</td><td>Shutdown flow and PARKING checklist (once the engines are off).</td></tr>
+<tr><td>Securing</td><td>Last flight of the day only, after the PARKING checklist.</td><td>Secure flow and SECURE checklist.</td></tr>
+</tbody>
+</table>
+
+<h2 id="fenix-flows">What the PM does in each flow</h2>
+<table>
+<thead><tr><th class="w20">Flow</th><th class="w25">Starts</th><th>Actions of the PM</th></tr></thead>
+<tbody>
+<tr><td>Cockpit preparation</td><td>When you press <em>Start flight</em></td><td>BAT 1 and 2 AUTO; ENG MODE NORM; APU MASTER ON and APU START (if the APU is off); APU BLEED ON; IRS 1, 2 and 3 NAV; SEAT BELTS / NO SMOKING ON; all six fuel pumps ON; ADIRS, ELEC and HYD panels (check).</td></tr>
+<tr><td>Before start</td><td>BEFORE START checklist down to the line done</td><td>BEACON ON; TCAS TA/RA (VATSIM policy).</td></tr>
+<tr><td>After start</td><td>Both engines running and stable</td><td>ENG MODE NORM; APU BLEED OFF; ENG and WING ANTI ICE (check, as required); APU MASTER OFF; GROUND SPOILERS ARM; rudder trim neutral (check); flaps to the takeoff CONF of the departure briefing; pitch trim (check); STATUS and N/W STEER DISC memo (check).</td></tr>
+<tr><td>Taxi lights</td><td>Taxi, over 3 kt</td><td>NOSE LIGHT TAXI; RWY TURN OFF ON; AUTOBRAKE MAX (if not already selected).</td></tr>
+<tr><td>Line-up</td><td>You press PRIMARY (<em>Line-up</em>)</td><td>TCAS TA/RA; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; PACKS OFF (if briefed); T.O. CONFIG test (the PM presses the button).</td></tr>
+<tr><td>Gear up lights</td><td>Airborne, gear up (takeoff or go-around)</td><td>NOSE LIGHT OFF; RWY TURN OFF OFF; PACKS ON (if briefed OFF).</td></tr>
+<tr><td>Climb through 10000 ft</td><td>Climbing through 10000 ft</td><td>LANDING LIGHTS RETRACT; SEAT BELTS (check, as required).</td></tr>
+<tr><td>Descent through 10000 ft</td><td>Descending below 10000 ft</td><td>LANDING LIGHTS ON; SEAT BELTS ON.</td></tr>
+<tr><td>Gear down</td><td>Approach, gear down</td><td>NOSE LIGHT T.O.; RWY TURN OFF ON; GROUND SPOILERS ARM; AUTOBRAKE as briefed.</td></tr>
+<tr><td>After landing</td><td>You disarm the ground spoilers (speedbrake lever retracted) off the runway</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; weather radar OFF (check); PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retract; TCAS STBY (IVAO policy); APU MASTER ON and APU START; ANTI ICE (check); brake temperature (check).</td></tr>
+<tr><td>Shutdown</td><td>Parking, engines shut down</td><td>APU BLEED ON (if the APU is running); BEACON OFF; WING LIGHTS OFF; NOSE LIGHT OFF; RWY TURN OFF OFF; SEAT BELTS OFF; FUEL PUMPS OFF; TCAS STBY (VATSIM policy).</td></tr>
+<tr><td>Secure</td><td>Securing phase</td><td>Slats and flaps (check); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; APU BLEED OFF; APU MASTER OFF; oxygen and emergency exit lights (check). The batteries stay on: you switch them off after the SECURE checklist.</td></tr>
+</tbody>
+</table>
+<p class="small">Items marked <em>check</em> are only verified. The others are done only if the switch is not already in the right position.</p>
+
+<h2 id="fenix-start">Engine start (yours)</h2>
+<p>After the BEFORE START checklist, below the line, start the engines yourself: put the ENG MODE selector to IGN/START and the ENG MASTER switch
+of the engine to ON (the second engine when the first one is stable). The phase changes to <em>Engine start</em> as soon as a master is on and
+the engine is not running yet. The PM does not give any call. When both engines are running and stable, the phase changes to
+<em>After start</em> and the PM does the After start flow, which puts the ENG MODE selector back to NORM, stops the APU and arms the
+ground spoilers.</p>
+
+<h2 id="fenix-fcc">Flight control check</h2>
+<p>When the After start flow is done the button offers <em>Flight control check</em>. It is usually done while taxiing. Press PRIMARY: you say
+&ldquo;Flight control check.&rdquo; and move the sidestick and the rudder pedals, each axis to its full deflection on both sides and back to
+neutral. The PM calls <em>Full up / Full down</em> (pitch), <em>Full left / Full right</em> (roll and rudder) and <em>Neutral</em> when each axis
+is back in the middle. When the three axes are neutral the check is done and the BEFORE TAKEOFF checklist, down to the line, is offered.
+<span class="btn sec">SECONDARY</span> ends the check early.</p>
+
+<h2 id="fenix-takeoff">Takeoff and the FMA call</h2>
+<ol>
+<li>At the holding point press PRIMARY (<em>Line-up</em>). The PM does the line-up flow and then offers the BEFORE TAKEOFF checklist, below the line.
+He waits for the flight attendant&rsquo;s &ldquo;cabin secure&rdquo; as in the 737.</li>
+<li>Press PRIMARY (<em>Takeoff</em>): you say &ldquo;Takeoff.&rdquo; Set the thrust levers to FLX/MCT or TOGA.</li>
+<li><strong>Announce the FMA.</strong> The button now offers <em>FMA call (MAN FLEX)</em> or <em>FMA call (MAN TOGA)</em>, depending on the detent of
+the thrust levers (FLX/MCT or TOGA). Press PRIMARY, or say it with the voice: <em>&ldquo;MAN FLEX, SRS, RUNWAY, autothrust blue&rdquo;</em> (or
+<em>&ldquo;MAN TOGA, SRS, RUNWAY, autothrust blue&rdquo;</em>). The call is always in English, also with the Spanish voices.</li>
+<li>Only <strong>after your call</strong> the PM says <em>&ldquo;Thrust set&rdquo;</em> (from 40 kt). If you never make the call there is no
+&ldquo;Thrust set&rdquo;: the call is skipped, and the FMA call is not offered any more once the aircraft passes 80 kt.</li>
+<li>The PM goes on with <em>One hundred knots</em>, <em>V1</em>, <em>Rotate</em> (a single <em>V1, rotate</em> when VR is within 3 kt of V1 or
+unknown) and <em>Positive climb</em>. After <em>Positive climb</em> order the gear (<em>Gear up</em>). Press SECONDARY below V1 to reject the takeoff
+(&ldquo;Stop.&rdquo;).</li>
+<li>Above 400 ft the button offers the flaps retraction orders: <em>Flaps two</em> (only after a CONF 3 takeoff), <em>Flaps one</em> and <em>Flaps zero</em>.
+With <em>Flaps zero</em> the PM also disarms the ground spoilers a second later. Then the AFTER TAKEOFF checklist is offered.</li>
+</ol>
+
+<h2 id="fenix-callouts">Callouts</h2>
+<p>These are the phrases of the crew by itself, in addition to the checklist items.</p>
+<table>
+<thead><tr><th class="w30">Phrase</th><th class="w15">Said by</th><th>When</th></tr></thead>
+<tbody>
+<tr><td>Flight control check. / Full up, full down, full left, full right, neutral.</td><td>PF, then PM</td><td>During the flight control check, at each deflection of the sidestick and the rudder.</td></tr>
+<tr><td>Takeoff.</td><td>PF (you)</td><td>When you press PRIMARY (<em>Takeoff</em>).</td></tr>
+<tr><td>Man flex, SRS, runway, autothrust blue. / Man toga, SRS, runway, autothrust blue.</td><td>PF (you)</td><td>After setting the thrust levers at FLX/MCT or TOGA (button <em>FMA call</em> or voice, in English).</td></tr>
+<tr><td>Thrust set.</td><td>PM</td><td>After your FMA call, with the thrust levers at FLX/MCT or TOGA, from 40 kt. Skipped from 80 kt.</td></tr>
+<tr><td>One hundred knots.</td><td>PM</td><td>At 100 kt.</td></tr>
+<tr><td>V1. / Rotate.</td><td>PM</td><td>At V1 and at VR (the briefed values, otherwise those of the MCDU). A single &ldquo;V1, rotate.&rdquo; when VR is within 3 kt of V1 or unknown.</td></tr>
+<tr><td>Positive climb.</td><td>PM</td><td>Climbing above 15 ft, on takeoff and after a go-around.</td></tr>
+<tr><td>Stop.</td><td>PF</td><td>When you press SECONDARY on the ground below V1 during the takeoff.</td></tr>
+<tr><td>Gear up. Flaps two / one / zero.</td><td>PF, then PM</td><td>Your orders (PRIMARY) and his confirmation.</td></tr>
+<tr><td>Ten thousand feet checks. / Ten thousand feet.</td><td>PF / PM</td><td>Climbing and descending through 10000 ft.</td></tr>
+<tr><td>Flaps one. Flaps two. Gear down. Flaps three. Full flaps.</td><td>PF, then PM</td><td>Your approach orders, in this order. They are only possible below the speed limit of each position (230, 200, 250 for the gear, 185 and 177 kt). Full flaps is not asked when CONF 3 is briefed.</td></tr>
+<tr><td>Check speed.</td><td>PM</td><td>You ordered flaps or gear above their limit speed. He does not move them until the speed is correct.</td></tr>
+<tr><td>Pitch, pitch. / Bank, bank.</td><td>PM</td><td>Below 100 ft radio altitude on the approach, pitch over 10&deg; or bank over 7&deg;.</td></tr>
+<tr><td>Spoilers. / No spoilers.</td><td>PM</td><td>After the touchdown; &ldquo;No spoilers&rdquo; if they are not out within 3 seconds.</td></tr>
+<tr><td>Reverse green. / No reverse.</td><td>PM</td><td>Both reversers deployed on the landing roll; &ldquo;No reverse&rdquo; if the levers are in the reverse range for 2.5 seconds without deployed reversers.</td></tr>
+<tr><td>Decel. / No decel.</td><td>PM</td><td>When the aircraft decelerates (autobrake or manual braking); &ldquo;No decel&rdquo; if it does not within 5 seconds of the touchdown.</td></tr>
+<tr><td>Seventy knots.</td><td>PM</td><td>On the landing roll at 70 kt.</td></tr>
+<tr><td>Go around, flaps. / Flaps three, two, one.</td><td>PF, then PM</td><td>Your go-around order (PRIMARY) and the PM moves the flaps one step up. Then <em>Positive climb</em>, <em>Gear up</em>, <em>Flaps one</em> and <em>Flaps zero</em> as after a takeoff.</td></tr>
+<tr><td>Cabin crew, seats for takeoff. / Cabin crew, landing in two minutes. / Cabin secure.</td><td>PM</td><td>As in the 737: see <a href="#cabin-crew">Cabin crew</a>.</td></tr>
+</tbody>
+</table>
+<div class="note">
+<p>The aircraft makes some callouts itself: the radio altimeter heights, <em>MINIMUM</em>, <em>RETARD</em> and the GPWS warnings. The virtual crew never repeats them.
+The PM cannot read the FMA of the Fenix: the FMA announcements remain yours.</p>
+</div>
+
+<h2 id="fenix-checklists">Checklists</h2>
+<p>The PM reads each item (the <em>challenge</em>) and the responses work as in the 737 (see <a href="#checklists">Checklists</a>): you answer the items
+of the pilot flying with PRIMARY (or with the voice), he answers the PM items and both answer the items marked <em>Both</em>. A response the aircraft
+does not confirm gives a discrepancy.</p>
+<table class="plain">
+<thead><tr><th class="w25">Checklist</th><th class="w40">Item</th><th class="w15">Answers</th><th>Verified against</th></tr></thead>
+<tbody>
+<tr><td rowspan="6">BEFORE START, down to the line<br><span class="small">Phase Before start</span></td><td>Cockpit preparation ... Completed</td><td>Both</td><td></td></tr>
+<tr><td>Signs ... On</td><td>PF</td><td>Signs ON</td></tr>
+<tr><td>ADIRS ... Nav</td><td>PF</td><td>The three IRS in NAV</td></tr>
+<tr><td>Fuel quantity ... kg</td><td>PF</td><td>You say the quantity (read from the aircraft)</td></tr>
+<tr><td>Takeoff data ... Set</td><td>PF</td><td></td></tr>
+<tr><td>Baro ref ... Set</td><td>Both</td><td>You say the QNH digits</td></tr>
+<tr><td rowspan="4">BEFORE START, below the line<br><span class="small">After the Before start flow</span></td><td>Windows and doors ... Closed</td><td>Both</td><td></td></tr>
+<tr><td>Beacon ... On</td><td>PF</td><td>Beacon ON</td></tr>
+<tr><td>Thrust levers ... Idle</td><td>PF</td><td>Thrust levers at idle</td></tr>
+<tr><td>Parking brake ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="7">BEFORE TAKEOFF, down to the line<br><span class="small">After the flight control check</span></td><td>Flight controls ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Flight instruments ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
+<tr><td>Flap setting ... Config</td><td>Both</td><td>Flaps out; you say the config set (config one plus F, two, three)</td></tr>
+<tr><td>Takeoff speeds and thrust ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>ATC ... Set</td><td>PF</td><td></td></tr>
+<tr><td>ECAM memo ... Takeoff no blue</td><td>PF</td><td></td></tr>
+<tr><td rowspan="7">BEFORE TAKEOFF, below the line<br><span class="small">After the line-up flow</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
+<tr><td>Takeoff runway ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>Spoilers ... Armed</td><td>PF</td><td>Ground spoilers armed</td></tr>
+<tr><td>T.O. config ... Normal</td><td>PF</td><td>No master warning or caution lit</td></tr>
+<tr><td>TCAS ... TA/RA</td><td>PF</td><td>TCAS at TA or TA/RA</td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Packs ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="3">AFTER TAKEOFF<br><span class="small">Flaps retracted</span></td><td>Landing gear ... Up</td><td>PM</td><td>Gear up</td></tr>
+<tr><td>Flaps ... Retracted</td><td>PM</td><td>Flaps up</td></tr>
+<tr><td>Packs ... On</td><td>PM</td><td></td></tr>
+<tr><td rowspan="6">APPROACH<br><span class="small">Arrival briefing done</span></td><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
+<tr><td>ECAM status ... Checked</td><td>PF</td><td></td></tr>
+<tr><td>Seat belts ... On</td><td>PF</td><td>Signs ON</td></tr>
+<tr><td>Baro ref ... Set</td><td>Both</td><td>You say the QNH digits</td></tr>
+<tr><td>Minimum ... Set</td><td>Both</td><td></td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="4">LANDING<br><span class="small">Gear down and landing CONF</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
+<tr><td>A/THR ... Speed</td><td>PF</td><td>&ldquo;Speed&rdquo; or &ldquo;Off&rdquo; accepted</td></tr>
+<tr><td>Autobrake ... Low / Medium / Max</td><td>PF</td><td>You say the autobrake selected (read from the aircraft)</td></tr>
+<tr><td>ECAM memo ... Landing no blue</td><td>PF</td><td></td></tr>
+<tr><td rowspan="6">PARKING<br><span class="small">Engines shut down</span></td><td>APU bleed ... On</td><td>PF</td><td></td></tr>
+<tr><td>Engines ... Off</td><td>PF</td><td>Engines shut down</td></tr>
+<tr><td>Seat belts ... Off</td><td>PF</td><td>Signs OFF</td></tr>
+<tr><td>Exterior lights ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Fuel pumps ... Off</td><td>PF</td><td></td></tr>
+<tr><td>Parking brake and chocks ... As required</td><td>PF</td><td></td></tr>
+<tr><td rowspan="6">SECURE<br><span class="small">After the Secure flow</span></td><td>ADIRS ... Off</td><td>PF</td><td>The three IRS OFF</td></tr>
+<tr><td>Oxygen ... Off</td><td>PF</td><td></td></tr>
+<tr><td>APU bleed ... Off</td><td>PF</td><td>APU BLEED OFF</td></tr>
+<tr><td>Emergency exit lights ... Off</td><td>PF</td><td></td></tr>
+<tr><td>Signs ... Off</td><td>PF</td><td>Signs OFF</td></tr>
+<tr><td>APU and batteries ... Off</td><td>PF</td><td></td></tr>
+</tbody>
+</table>
+<p class="small">PF is you, PM the virtual crew member. A blank <em>Verified against</em> means that the response is given without checking the aircraft.</p>
+
+<h2 id="fenix-briefings">Briefings</h2>
+<p>The two briefings (<em>Takeoff briefing</em> and <em>Approach briefing</em> in the main window, <em>Briefing</em> in the web panel and the EFB) are done as in
+the 737 (see <a href="#briefings">Briefings</a>), with the fields of the Airbus. The departure briefing is spoken as <em>Departure briefing</em>
+and the approach briefing as <em>Approach briefing</em>.</p>
+<h3>Departure briefing fields</h3>
+<table>
+<thead><tr><th class="w30">Field</th><th class="w25">Type</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Text (e.g. 27L)</td><td>Spoken.</td></tr>
+<tr><td>SID</td><td>Text</td><td>Spoken.</td></tr>
+<tr><td>Initial altitude</td><td>Feet or FLxxx</td><td>Spoken.</td></tr>
+<tr><td>Transition altitude (ft)</td><td>Number</td><td>Spoken.</td></tr>
+<tr><td>Takeoff CONF</td><td>1+F, 2, 3 (default 1+F)</td><td>Spoken; the PM sets the flaps lever in the After start flow, the BEFORE TAKEOFF checklist reads it and the flaps retraction orders follow it.</td></tr>
+<tr><td>FLEX temperature or TOGA</td><td>Text (e.g. 58)</td><td>Spoken (&ldquo;Flex fifty-eight&rdquo; or &ldquo;Takeoff thrust TOGA&rdquo;).</td></tr>
+<tr><td>V1, VR, V2</td><td>Numbers</td><td>Spoken; used for the callouts (the briefed values; the values of the MCDU when they are not briefed). They are filled from the MCDU when the Fenix provides them.</td></tr>
+<tr><td>Packs for takeoff</td><td>ON, OFF (default ON)</td><td>With OFF the PM switches the packs off at the line-up and back on after the gear up.</td></tr>
+<tr><td>Engine failure procedure, Threats</td><td>Text</td><td>Spoken as &ldquo;as discussed&rdquo;.</td></tr>
+</tbody>
+</table>
+<h3>Arrival briefing fields</h3>
+<table>
+<thead><tr><th class="w30">Field</th><th class="w25">Type</th><th>Use</th></tr></thead>
+<tbody>
+<tr><td>Runway</td><td>Text</td><td>Spoken.</td></tr>
+<tr><td>Approach</td><td>ILS, RNAV, VOR, LOC, NDB, VISUAL</td><td>Spoken.</td></tr>
+<tr><td>Minimums (ft)</td><td>Number</td><td>Spoken.</td></tr>
+<tr><td>Landing CONF</td><td>3, FULL (default FULL)</td><td>Spoken; which flaps order the PM expects (with CONF 3 there is no <em>Full flaps</em>) and the flaps the LANDING checklist waits for.</td></tr>
+<tr><td>Autobrake</td><td>LO, MED, MAX (default MED)</td><td>Spoken; set by the PM in the Gear down flow.</td></tr>
+<tr><td>VAPP</td><td>Number</td><td>Spoken.</td></tr>
+<tr><td>Go-around altitude</td><td>Feet or FLxxx</td><td>Spoken.</td></tr>
+<tr><td>Last flight of the day</td><td>NO or YES</td><td>With YES, the securing phase follows the parking.</td></tr>
+<tr><td>Threats</td><td>Text</td><td>Spoken as &ldquo;as discussed&rdquo;.</td></tr>
+</tbody>
+</table>
+<p>Fields that you leave empty or that cannot be understood are not spoken.</p>
+
+<h3>Spoken briefings</h3>
+<p>With the voice recognition (see <a href="#voice-briefings">Spoken briefings</a>) the briefing of the Fenix understands the CONF, the FLEX temperature
+(or TOGA), V1, VR (<em>rotate</em>), V2, the packs, the autobrake, VAPP and the rest of the fields above. Examples:</p>
+<table>
+<thead><tr><th class="w15">Briefing</th><th>Example in English</th></tr></thead>
+<tbody>
+<tr><td>Departure</td><td><em>Runway two seven left, config two, flex five eight, V1 one four zero, rotate one four five, V2 one five zero, packs off, climb to five thousand feet, transition altitude six thousand</em></td></tr>
+<tr><td>Arrival</td><td><em>ILS runway zero niner, minimums two hundred, config full, autobrake medium, VAPP one three eight, go around altitude three thousand</em></td></tr>
+</tbody>
+</table>
+<p>With the Spanish voices the same briefing is given in Spanish (see <a href="#voice-spanish">Voice recognition in Spanish</a>):</p>
+<table>
+<thead><tr><th class="w15">Briefing</th><th>Example in Spanish</th></tr></thead>
+<tbody>
+<tr><td>Departure</td><td><em>Pista dos siete izquierda, config dos, flex cincuenta y ocho, uve uno ciento cuarenta, rotaci&oacute;n ciento cuarenta y cinco, uve dos ciento cincuenta, packs off, altitud inicial cinco mil pies</em></td></tr>
+<tr><td>Arrival</td><td><em>ILS pista cero nueve, m&iacute;nimos doscientos, config full, autobrake medio, vapp ciento treinta y ocho, motor y al aire tres mil pies</em></td></tr>
+</tbody>
+</table>
+
+<h2 id="fenix-crew">Cabin crew and dispatcher</h2>
+<p>The flight attendant and the dispatcher do the same as in the 737 (see <a href="#cabin-crew">Cabin crew</a> and
+<a href="#dispatcher">Dispatcher and load sheet</a>): the boarding, the doors, the safety demonstration at the engine start, the &ldquo;cabin secure&rdquo; before the
+takeoff, the announcements at 10000 ft and after landing, and the load sheet with the data of the simulator and, if you set your SimBrief username,
+those of your flight plan. The PM tells the cabin crew when the landing is two minutes away (gear down) and when to be seated for the takeoff.</p>
+</section>
+
+<!-- ============================================================ 10 -->
 <section class="chapter" id="troubleshooting">
 <h1>Troubleshooting</h1>
 
@@ -897,7 +1252,7 @@ A blank <em>Verified against</em> means that the response is given without check
 </ul>
 
 <h2>&ldquo;Aircraft not supported&rdquo; or &ldquo;No aircraft loaded&rdquo;</h2>
-<p>Load the <strong>Asobo Boeing 737 MAX 8</strong>. Add-on 737s from other developers are not recognised. The crew stays idle with any other aircraft. Wait until the aircraft is fully loaded (not in the menu or the loading screen).</p>
+<p>Load the <strong>Asobo Boeing 737 MAX 8</strong> or the <strong>Fenix A319/A320/A321</strong>. Add-on 737s and Airbus from other developers are not recognised. The crew stays idle with any other aircraft. Wait until the aircraft is fully loaded (not in the menu or the loading screen).</p>
 
 <h2>The first officer does nothing, or a control does not move</h2>
 <ul>
@@ -907,6 +1262,16 @@ A blank <em>Verified against</em> means that the response is given without check
 <li>In the settings, in <em>Cockpit tests</em>, run an action such as <em>Landing lights ON</em>. If the switch does not move, the input events of the aircraft are not responding: restart the flight.</li>
 <li>If a checklist item cannot be verified, press <span class="btn sec">SECONDARY</span> to skip it.</li>
 </ul>
+
+<h2>Probe aircraft variables (diagnostic)</h2>
+<p>A tool for testing an aircraft Virtual Crew does not support yet (for example to help add it). It works with any loaded aircraft.</p>
+<ol>
+<li>Load the aircraft in a flight and wait until it is ready.</li>
+<li>Open the settings. In <em>Cockpit tests</em> press <span class="btn sec">Probe aircraft variables&hellip;</span>, accept the list offered (<span class="mono">probe\fenix-a32x.txt</span>, next to <span class="mono">virtualcrew.exe</span>) or pick another one. The button now reads <em>ON</em>; press it again to stop.</li>
+<li>Operate the cockpit controls one at a time. Every variable is logged once with its initial value and then at every change, as lines starting with <span class="mono">PROBE</span>, for example <span class="mono">PROBE L:S_OH_EXT_LT_BEACON 0 -&gt; 1</span>.</li>
+<li>Optional: <span class="btn sec">Write test&hellip;</span> writes a variable (set, pulse or step) and logs the value read back one second later, to see whether the control moves.</li>
+<li>Stop the probe and send the file <span class="mono">probe-&lt;date&gt;-&lt;time&gt;.log</span> from the <span class="mono">Documents\VirtualCrew</span> folder (the same folder as <span class="mono">virtualcrew.log</span>, which has the same lines).</li>
+</ol>
 
 <h2>I cannot hear the crew</h2>
 <ul>
@@ -999,8 +1364,10 @@ the registry entry.</p>
 <tr><td>EFB API of the MSFS 2024 SDK (EFB app)</td><td>MIT.</td></tr>
 <tr><td>miniz 3.0.2 (installer)</td><td>MIT.</td></tr>
 <tr><td>Voices</td><td>Generated with the Piper speech synthesiser. Male: <span class="mono">en_US-joe-medium</span> (training data CC0). Female: <span class="mono">en_US-kristin-medium</span> (training data in the public domain).</td></tr>
-<tr><td>Dispatcher voice and load sheet font</td><td>The dispatcher voice ("Brian" from the ElevenLabs voice library) is generated with ElevenLabs under the same terms as the cabin crew audio. The handwriting font of the load sheet is Kalam (SIL Open Font License 1.1).</td></tr>
-<tr><td>Cabin crew audio</td><td>Flight attendant voices ("Alice" and "Daniel" from the voice library) and cabin sound effects generated with <a href="https://elevenlabs.io">ElevenLabs</a> (text to speech and sound effects) on a free plan, which requires attribution and does not allow commercial use. These files are not covered by the GPL; they are distributed under the ElevenLabs terms of service, which anyone reusing them must follow.</td></tr>
+<tr><td>Spanish voices</td><td>Generated with Piper. Male: <span class="mono">es_ES-davefx-medium</span> (training data CC0). Female, flight attendants and dispatcher: <span class="mono">es_ES-sharvard-medium</span> (Sharvard corpus, <a href="https://datashare.ed.ac.uk/handle/10283/574">datashare.ed.ac.uk/handle/10283/574</a>, CC BY 3.0).</td></tr>
+<tr><td>Vosk speech recognition and its models</td><td>Engine (with its MinGW runtime DLLs) and the models <span class="mono">vosk-model-small-en-us-0.15</span> and <span class="mono">vosk-model-small-es-0.42</span>, by Alpha Cephei: Apache License 2.0.</td></tr>
+<tr><td>Dispatcher voice and load sheet font</td><td>The English dispatcher voice ("Brian" from the ElevenLabs voice library) is generated with ElevenLabs under the same terms as the cabin crew audio. The handwriting font of the load sheet is Kalam (SIL Open Font License 1.1).</td></tr>
+<tr><td>Cabin crew audio</td><td>English flight attendant voices ("Alice" and "Daniel" from the voice library) and cabin sound effects generated with <a href="https://elevenlabs.io">ElevenLabs</a> (text to speech and sound effects) on a free plan, which requires attribution and does not allow commercial use. These files are not covered by the GPL; they are distributed under the ElevenLabs terms of service, which anyone reusing them must follow.</td></tr>
 </tbody>
 </table>
 

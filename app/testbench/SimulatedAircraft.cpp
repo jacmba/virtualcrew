@@ -4,6 +4,8 @@
 #include <cmath>
 #include <utility>
 
+#include "aircraft/a32x/A32xVariables.h"
+
 namespace vc::testbench {
 
 namespace {
@@ -20,6 +22,7 @@ QString describe(const domain::CockpitAction& action) {
     const QString name = QString::fromStdString(action.name);
     switch (action.kind) {
         case Kind::SetVariable: return QStringLiteral("SET %1 = %2").arg(name).arg(action.value);
+        case Kind::StepVariable: return QStringLiteral("STEP %1 += %2").arg(name).arg(action.value);
         case Kind::InputEvent: return QStringLiteral("INPUT B:%1 = %2").arg(name).arg(action.value);
         case Kind::KeyEvent: break;
     }
@@ -43,6 +46,8 @@ const std::vector<AircraftPreset>& SimulatedAircraft::presets() {
         {QStringLiteral("Boeing 737 MAX 8"), app::AircraftIdentity{"B38M", "Boeing 737 MAX 8", "Boeing 737 MAX 8"}},
         {QStringLiteral("Airbus A320neo"), app::AircraftIdentity{"A20N", "Airbus A320neo", "Airbus A320neo"}},
         {QStringLiteral("None (menus)"), std::nullopt},
+        {QStringLiteral("Fenix A320 (A32X)"),
+         app::AircraftIdentity{"ATCCOM.AC_MODEL A320.0.text", "ATCCOM.ATC_NAME AIRBUS.0.text", "FenixA320 CFM SL"}},
     };
     return list;
 }
@@ -99,6 +104,23 @@ void SimulatedAircraft::subscribe(const std::vector<app::VariableSpec>& variable
     emit subscriptionChanged();
 }
 
+void SimulatedAircraft::probeSubscribe(const std::vector<app::VariableSpec>& variables) {
+    probeView_.locals.clear();
+    for (const auto& spec : variables) {
+        if (spec.name.starts_with("L:")) {
+            probeView_.locals.insert(spec.name);
+        }
+    }
+}
+
+double SimulatedAircraft::ProbeView::read(std::string_view name) const {
+    const double value = snapshot_.read(name);
+    if (std::isnan(value) && locals.contains(name)) {
+        return 0.0;
+    }
+    return value;
+}
+
 void SimulatedAircraft::execute(const domain::CockpitActions& actions) {
     if (actionObserver_ && !actions.empty()) {
         actionObserver_(actions);
@@ -125,7 +147,16 @@ std::vector<app::SimulatorRequest> SimulatedAircraft::takeRequests() {
 void SimulatedAircraft::apply(const domain::CockpitAction& action) {
     using Kind = domain::CockpitAction::Kind;
     switch (action.kind) {
-        case Kind::SetVariable: setValue(action.name, action.value); break;
+        case Kind::SetVariable:
+            setValue(action.name, action.value);
+            applyFenixVariable(action);
+            break;
+        case Kind::StepVariable: {
+            const double current = value(action.name);
+            setValue(action.name, (std::isnan(current) ? 0.0 : current) + action.value);
+            applyFenixVariable(action);
+            break;
+        }
         case Kind::InputEvent:
             // every input event keeps its value (stable switches, e.g. the weather radar TEST/NORM switch); the
             // spring-loaded ones are sent repeatedly by the crew and set back to neutral at the end of the hold
@@ -140,6 +171,27 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
             }
             break;
         case Kind::KeyEvent: applyKeyEvent(action); break;
+    }
+}
+
+void SimulatedAircraft::applyFenixVariable(const domain::CockpitAction& action) {
+    namespace var = a32x::var;
+    if (!action.name.starts_with("L:")) {
+        return;
+    }
+    if (action.name == var::GearLever) {
+        // the gear follows its lever (at once: the simulation has no gear travel time)
+        setValue(std::string(var::GearPosition), action.value > 0.5 ? 1.0 : 0.0);
+        return;
+    }
+    // autobrake pushbuttons: pressing one lights its lamp and puts the others out, pressing the lit one again disarms it
+    for (std::size_t i = 0; i < std::size(var::Autobrake); ++i) {
+        if (action.name == var::Autobrake[i]) {
+            const bool wasLit = value(std::string(var::AutobrakeLamp[i])) > 0.5;
+            for (std::size_t other = 0; other < std::size(var::AutobrakeLamp); ++other) {
+                setValue(std::string(var::AutobrakeLamp[other]), other == i && !wasLit ? 1.0 : 0.0);
+            }
+        }
     }
 }
 

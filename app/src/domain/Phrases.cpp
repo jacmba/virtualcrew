@@ -13,6 +13,11 @@ namespace {
 constexpr std::array<std::string_view, 10> DIGITS = {"numZero", "numOne", "numTwo",   "numThree", "numFour",
                                                      "numFive", "numSix", "numSeven", "numEight", "numNine"};
 
+/** One phrase per hundred ("one hundred".."nine hundred"): in Spanish they are irregular (quinientos, setecientos) */
+constexpr std::array<std::string_view, 9> HUNDREDS = {"numHundreds1", "numHundreds2", "numHundreds3",
+                                                      "numHundreds4", "numHundreds5", "numHundreds6",
+                                                      "numHundreds7", "numHundreds8", "numHundreds9"};
+
 /** Pause between the parts of a composed sentence, in milliseconds */
 constexpr int CHAINED_PAUSE_MS = 40;
 
@@ -66,13 +71,12 @@ std::vector<PhraseId> number(double value) {
         append(result, digits(std::to_string(n / 1000)));
         result.emplace_back("numThousand");
         if (const long hundreds = (n % 1000) / 100; hundreds > 0) {
-            result.push_back(digit(static_cast<int>(hundreds)));
-            result.emplace_back("numHundred");
+            result.emplace_back(HUNDREDS[static_cast<std::size_t>(hundreds - 1)]);
         }
         return result;
     }
     if (n >= 100 && n < 1000 && n % 100 == 0) {
-        return {digit(static_cast<int>(n / 100)), "numHundred"};
+        return {PhraseId(HUNDREDS[static_cast<std::size_t>(n / 100 - 1)])};
     }
     return digits(std::to_string(n));
 }

@@ -3,7 +3,9 @@
 #include <gtest/gtest.h>
 
 #include "FlightScenario.h"
+#include "FenixAircraft.h"
 #include "SimulatedAircraft.h"
+#include "aircraft/a32x/A32xVariables.h"
 
 using vc::testbench::FlightScenario;
 using vc::testbench::SimulatedAircraft;
@@ -125,4 +127,165 @@ TEST(FlightScenario, EngineStartsWhenItsStartSwitchGoesToGndAndTheSwitchDropsBac
     EXPECT_EQ(sim.value("B:ENGINE_IGNITION_2"), 1.0);
     EXPECT_EQ(sim.value("A:GENERAL ENG COMBUSTION:1"), 0.0);
     EXPECT_EQ(sim.value("A:GENERAL ENG STARTER:1"), 0.0);
+}
+
+// --- the Fenix A320 -------------------------------------------------------------------------------------------------------
+
+namespace {
+
+namespace fx = vc::a32x::var;
+
+double fenix(const SimulatedAircraft& sim, std::string_view name) {
+    return sim.value(std::string(name));
+}
+
+/** A scenario of the parked Fenix whose engines follow ENG MODE and the masters */
+struct FenixFixture {
+    SimulatedAircraft sim;
+    FlightScenario scenario{sim};
+    FenixFixture() {
+        sim.setPreset(SimulatedAircraft::PRESET_FENIX_A320);
+        scenario.setAirframe(FlightScenario::Airframe::A320);
+        vc::testbench::initializeParkedFenix(sim);
+        scenario.setEngineStartFollowsSwitches(true);
+        scenario.start(Step::Parked);
+    }
+};
+
+}  // namespace
+
+TEST(FenixScenario, NothingStartsWithoutTheModeAndTheMaster) {
+    FenixFixture f;
+    f.sim.setValue(std::string(fx::EngineMaster2), 1.0);  // mode NORM: no start
+    run(f.scenario, 20);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2Combustion), 0.0);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2N2), 0.0);
+}
+
+TEST(FenixScenario, TheEngineStartsWithEngModeAndTheMasterAndN2RisesToIdle) {
+    FenixFixture f;
+    f.sim.setValue(std::string(fx::EngineMode), 2.0);
+    f.sim.setValue(std::string(fx::EngineMaster2), 1.0);
+    run(f.scenario, FlightScenario::STARTER_SECONDS / 2);
+    EXPECT_GT(fenix(f.sim, fx::Engine2N2), 20.0);
+    EXPECT_LT(fenix(f.sim, fx::Engine2N2), FlightScenario::A320_IDLE_N2);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2Combustion), 1.0);
+    run(f.scenario, FlightScenario::STARTER_SECONDS);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2N2), FlightScenario::A320_IDLE_N2);
+    // engine 1 was not started
+    EXPECT_EQ(fenix(f.sim, fx::Engine1Combustion), 0.0);
+    EXPECT_EQ(fenix(f.sim, fx::Engine1N2), 0.0);
+    // the engine goes on running when the selector goes back to NORM
+    f.sim.setValue(std::string(fx::EngineMode), 1.0);
+    run(f.scenario, 10);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2Combustion), 1.0);
+}
+
+TEST(FenixScenario, TheMasterOffShutsTheEngineDownAndN2Decays) {
+    FenixFixture f;
+    f.sim.setValue(std::string(fx::EngineMode), 2.0);
+    f.sim.setValue(std::string(fx::EngineMaster1), 1.0);
+    run(f.scenario, FlightScenario::STARTER_SECONDS + 2);
+    ASSERT_EQ(fenix(f.sim, fx::Engine1Combustion), 1.0);
+    f.sim.setValue(std::string(fx::EngineMaster1), 0.0);
+    run(f.scenario, 1);
+    EXPECT_EQ(fenix(f.sim, fx::Engine1Combustion), 0.0);
+    EXPECT_GT(fenix(f.sim, fx::Engine1N2), 0.0);  // spooling down
+    run(f.scenario, 20);
+    EXPECT_EQ(fenix(f.sim, fx::Engine1N2), 0.0);
+}
+
+TEST(FenixScenario, ThrustLeversFollowTheDetentOfEachStep) {
+    FenixFixture f;
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 2.0);  // idle
+    f.scenario.setAutoAdvance(false);
+    f.scenario.start(Step::TakeoffRoll);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 4.0);  // FLX/MCT
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleRight), 4.0);
+    f.scenario.setTakeoffDetent(5.0);
+    f.scenario.start(Step::TakeoffRoll);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 5.0);  // TOGA
+    f.scenario.start(Step::Cruise);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 3.0);  // CL
+    f.scenario.start(Step::Approach);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 2.0);
+}
+
+TEST(FenixScenario, TheThrustIsReducedAtTheThrustReductionHeight) {
+    FenixFixture f;
+    f.scenario.start(Step::InitialClimb);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 4.0);
+    run(f.scenario, 60);
+    EXPECT_GT(fenix(f.sim, fx::RadioAltitude), FlightScenario::A320_THRUST_REDUCTION_RA);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 3.0);
+}
+
+TEST(FenixScenario, TheTouchdownDeploysTheSpoilersOnlyWhenArmedAndSelectsReverse) {
+    for (const double lever : {0.0, 1.0}) {  // armed, retracted
+        FenixFixture f;
+        f.scenario.setAutoAdvance(false);
+        f.sim.setValue(std::string(fx::Speedbrake), lever);
+        f.scenario.start(Step::Landing);
+        for (int i = 0; i < 4000 && fenix(f.sim, fx::OnGround) == 0.0; ++i) {
+            f.scenario.tick(100);
+        }
+        run(f.scenario, 1);
+        ASSERT_EQ(fenix(f.sim, fx::OnGround), 1.0);
+        EXPECT_EQ(fenix(f.sim, fx::SpoilersLeft), lever == 0.0 ? 100.0 : 0.0) << lever;
+        EXPECT_EQ(fenix(f.sim, fx::Reverser1), 100.0);
+        EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 1.0);  // reverse
+        // retracting the lever brings the spoilers in
+        f.sim.setValue(std::string(fx::Speedbrake), 1.0);
+        f.scenario.tick(100);
+        EXPECT_EQ(fenix(f.sim, fx::SpoilersLeft), 0.0);
+    }
+}
+
+TEST(FenixScenario, TheReversersAreStowedAndTheLeversIdleBelowSixtyKnots) {
+    FenixFixture f;
+    f.scenario.setAutoAdvance(false);
+    f.scenario.start(Step::Landing);
+    run(f.scenario, 200);
+    for (int i = 0; i < 400 && fenix(f.sim, fx::IndicatedAirspeed) > 55.0; ++i) {
+        f.scenario.tick(100);
+    }
+    EXPECT_EQ(fenix(f.sim, fx::Reverser1), 0.0);
+    EXPECT_EQ(fenix(f.sim, fx::ThrottleLeft), 2.0);
+}
+
+TEST(FenixScenario, TheAutomaticEngineStartRunsBothEnginesWithTheirMasters) {
+    FenixFixture f;
+    f.scenario.setEngineStartFollowsSwitches(false);
+    f.scenario.start(Step::EngineStart);
+    run(f.scenario, 40);
+    EXPECT_EQ(fenix(f.sim, fx::Engine1Combustion), 1.0);
+    EXPECT_EQ(fenix(f.sim, fx::Engine2Combustion), 1.0);
+    EXPECT_EQ(fenix(f.sim, fx::Engine1N2), FlightScenario::A320_IDLE_N2);
+    EXPECT_EQ(fenix(f.sim, fx::EngineMaster1), 1.0);
+    EXPECT_EQ(fenix(f.sim, fx::EngineMaster2), 1.0);
+}
+
+TEST(FenixScenario, TheTakeoffSpeedsAreSetFromTheTaxiOn) {
+    FenixFixture f;
+    EXPECT_EQ(fenix(f.sim, fx::PerfV1), 0.0);
+    f.scenario.start(Step::Taxi);
+    EXPECT_EQ(fenix(f.sim, fx::PerfV1), FlightScenario::V1);
+    EXPECT_EQ(fenix(f.sim, fx::PerfV2), FlightScenario::V2);
+    EXPECT_EQ(fenix(f.sim, fx::ParkingBrake), 0.0);
+}
+
+TEST(FenixScenario, FullFlightEndsParked) {
+    FenixFixture f;
+    f.scenario.setSpeedFactor(5.0);
+    f.scenario.start(Step::TakeoffRoll);
+    bool cruised = false;
+    for (int i = 0; i < 100000 && f.scenario.step() != Step::Parked; ++i) {
+        f.scenario.tick(100);
+        cruised = cruised || f.scenario.step() == Step::Cruise;
+        ASSERT_GE(fenix(f.sim, fx::IndicatedAltitude), FlightScenario::FIELD_ELEVATION);
+    }
+    EXPECT_TRUE(cruised);
+    EXPECT_EQ(f.scenario.step(), Step::Parked);
+    EXPECT_EQ(fenix(f.sim, fx::OnGround), 1.0);
+    EXPECT_EQ(fenix(f.sim, fx::ParkingBrake), 1.0);
 }

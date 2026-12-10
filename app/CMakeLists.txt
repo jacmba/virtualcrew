@@ -14,6 +14,11 @@ file(GLOB_RECURSE VC_B38M_SOURCES CONFIGURE_DEPENDS src/aircraft/b38m/*.cpp src/
 add_library(vc_b38m STATIC ${VC_B38M_SOURCES})
 target_link_libraries(vc_b38m PUBLIC vc_application)
 
+file(GLOB_RECURSE VC_A32X_SOURCES CONFIGURE_DEPENDS src/aircraft/a32x/*.cpp src/aircraft/a32x/*.h)
+add_library(vc_a32x STATIC ${VC_A32X_SOURCES})
+target_include_directories(vc_a32x PUBLIC src)
+target_link_libraries(vc_a32x PUBLIC vc_application)
+
 # Windows resource (icon + version info) generated from app/resources/app.rc.in
 function(vc_windows_resource out_var exe_name description)
     set(VC_RC_EXE_NAME "${exe_name}")
@@ -84,6 +89,9 @@ if(VC_BUILD_QT)
     if(TARGET vc_infra_input)
         target_link_libraries(vc_infra_input PUBLIC Qt6::Gui user32 winmm)
     endif()
+    if(TARGET vc_infra_simbrief)
+        target_link_libraries(vc_infra_simbrief PUBLIC Qt6::Network)
+    endif()
     if(TARGET vc_infra_web)
         target_link_libraries(vc_infra_web PUBLIC Qt6::Network Qt6::HttpServer Qt6::WebSockets)
         # Favicon of the web panel
@@ -111,8 +119,10 @@ if(VC_BUILD_QT)
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/src/main.cpp" AND TARGET vc_presentation)
         vc_windows_resource(VC_APP_RC virtualcrew "Virtual Crew for MSFS 2024")
         qt_add_executable(virtualcrew WIN32 src/main.cpp ${VC_APP_RC})
-        target_link_libraries(virtualcrew PRIVATE vc_b38m ${VC_INFRA_TARGETS} vc_presentation)
-        target_compile_definitions(virtualcrew PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
+        target_link_libraries(virtualcrew PRIVATE vc_b38m vc_a32x ${VC_INFRA_TARGETS} vc_presentation)
+        # candidate lists of the "Probe aircraft variables" diagnostic: the packaged application looks in <exe>/probe
+        target_compile_definitions(virtualcrew PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}"
+            VC_PROBE_DIR="${PROJECT_SOURCE_DIR}/tools/probe")
         add_custom_command(TARGET virtualcrew POST_BUILD
             COMMAND ${CMAKE_COMMAND} -E copy_if_different "${VC_SIMCONNECT_DIR}/lib/SimConnect.dll"
                     "$<TARGET_FILE_DIR:virtualcrew>")
@@ -135,7 +145,7 @@ if(VC_BUILD_TESTS)
     file(GLOB_RECURSE VC_TEST_SOURCES CONFIGURE_DEPENDS tests/*.cpp tests/*.h)
     add_executable(vc_tests ${VC_TEST_SOURCES})
     target_include_directories(vc_tests PRIVATE tests)
-    target_link_libraries(vc_tests PRIVATE vc_b38m GTest::gtest_main)
+    target_link_libraries(vc_tests PRIVATE vc_b38m vc_a32x GTest::gtest_main)
     include(GoogleTest)
     gtest_discover_tests(vc_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
 
@@ -145,7 +155,7 @@ if(VC_BUILD_TESTS)
         if(VC_QT_TEST_SOURCES AND VC_INFRA_TARGETS)
             add_executable(vc_qt_tests ${VC_QT_TEST_SOURCES})
             target_include_directories(vc_qt_tests PRIVATE tests tests_qt)
-            target_link_libraries(vc_qt_tests PRIVATE vc_b38m ${VC_INFRA_TARGETS} GTest::gtest_main)
+            target_link_libraries(vc_qt_tests PRIVATE vc_b38m vc_a32x ${VC_INFRA_TARGETS} GTest::gtest_main)
             target_compile_definitions(vc_qt_tests PRIVATE VC_VOICES_DIR="${VC_VOICES_DIR}")
             gtest_discover_tests(vc_qt_tests DISCOVERY_MODE PRE_TEST DISCOVERY_TIMEOUT 60)
         endif()

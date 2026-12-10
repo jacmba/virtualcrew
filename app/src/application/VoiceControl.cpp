@@ -55,7 +55,17 @@ void VoiceControl::info(const std::string& message) const {
 }
 
 void VoiceControl::configure(const Settings& settings) {
-    const bool enabled = settings.operationMode == OperationMode::VoiceRecognition;
+    const bool requested = settings.operationMode == OperationMode::VoiceRecognition;
+    const bool enabled = requested && voiceRecognitionAvailable(settings.voiceLanguage);
+    if (requested && !enabled) {
+        if (!warnedLanguage_) {  // once, not at every change of the settings
+            warnedLanguage_ = true;
+            info("Voice recognition is not available for the voice language '" + settings.voiceLanguage +
+                 "': working as Button mode");
+        }
+    } else {
+        warnedLanguage_ = false;
+    }
     const bool restart = enabled && (settings.audioInputDevice != device_ || settings.voiceLanguage != language_);
     if (!enabled) {
         status_.hardMuted = true;  // the next time the mode is switched on, the app does not listen until asked to
@@ -64,6 +74,7 @@ void VoiceControl::configure(const Settings& settings) {
         shown_.clear();
         grammar_.clear();
         briefing_.clear();
+        global_.clear();
         status_.say.clear();
         setDictation(false);
     }
@@ -130,46 +141,65 @@ void VoiceControl::apply() {
     }
 }
 
+VoiceControl::Entry VoiceControl::makeEntry(const RecognizedPhrase& phrase) const {
+    Entry entry;
+    entry.text = normalizeSpeech(phrase.text);
+    entry.language = phrase.language.empty() ? defaultLanguage() : phrase.language;
+    entry.spelled = recognitionSpelling(entry.language, entry.text);
+    return entry;
+}
+
 void VoiceControl::setPrimaryPhrases(const std::vector<std::string>& say, const std::vector<std::string>& alsoAccepted) {
-    std::vector<std::string> shown;
-    std::vector<std::string> normalized;
-    const auto add = [&normalized](const std::vector<std::string>& phrases, std::vector<std::string>* shownList) {
+    const auto tagged = [](const std::vector<std::string>& phrases) {
+        std::vector<RecognizedPhrase> result;
         for (const auto& phrase : phrases) {
-            auto text = normalizeSpeech(phrase);
-            if (text.empty()) {
+            result.emplace_back(phrase);
+        }
+        return result;
+    };
+    setPrimaryPhrases(tagged(say), tagged(alsoAccepted));
+}
+
+void VoiceControl::setPrimaryPhrases(const std::vector<RecognizedPhrase>& say, const std::vector<RecognizedPhrase>& alsoAccepted) {
+    std::vector<std::string> shown;
+    std::vector<Entry> entries;
+    const auto add = [&](const std::vector<RecognizedPhrase>& phrases, bool show) {
+        for (const auto& phrase : phrases) {
+            auto entry = makeEntry(phrase);
+            if (entry.text.empty()) {
                 continue;
             }
-            if (std::find(normalized.begin(), normalized.end(), text) == normalized.end()) {
-                normalized.push_back(text);
-                if (shownList != nullptr) {
-                    shownList->push_back(std::move(text));
-                }
+            if (show && std::find(shown.begin(), shown.end(), entry.text) == shown.end()) {
+                shown.push_back(entry.text);  // shown even when no model can hear it
+            }
+            if (phrase.recognized && std::find(entries.begin(), entries.end(), entry) == entries.end()) {
+                entries.push_back(std::move(entry));
             }
         }
     };
-    add(say, &shown);
-    add(alsoAccepted, nullptr);
-    if (normalized == primary_ && shown == shown_) {
+    add(say, true);
+    add(alsoAccepted, false);
+    if (entries == primary_ && shown == shown_) {
         return;
     }
-    primary_ = std::move(normalized);
+    primary_ = std::move(entries);
     shown_ = shown;
     status_.say = std::move(shown);
     rebuildGrammar();
 }
 
-void VoiceControl::setBriefingPhrases(const std::vector<std::string>& phrases) {
-    std::vector<std::string> normalized;
+void VoiceControl::setBriefingPhrases(const std::vector<RecognizedPhrase>& phrases) {
+    std::vector<Entry> entries;
     for (const auto& phrase : phrases) {
-        auto text = normalizeSpeech(phrase);
-        if (!text.empty() && std::find(normalized.begin(), normalized.end(), text) == normalized.end()) {
-            normalized.push_back(std::move(text));
+        auto entry = makeEntry(phrase);
+        if (!entry.text.empty() && phrase.recognized && std::find(entries.begin(), entries.end(), entry) == entries.end()) {
+            entries.push_back(std::move(entry));
         }
     }
-    if (normalized == briefing_) {
+    if (entries == briefing_) {
         return;
     }
-    briefing_ = std::move(normalized);
+    briefing_ = std::move(entries);
     rebuildGrammar();
 }
 
@@ -184,15 +214,32 @@ void VoiceControl::setDictation(bool dictation) {
 }
 
 void VoiceControl::rebuildGrammar() {
-    std::vector<std::string> grammar = primary_;
-    for (const auto& phrase : briefing_) {
-        if (std::find(grammar.begin(), grammar.end(), phrase) == grammar.end()) {
-            grammar.push_back(phrase);
+    // the words the captain always can say: in the voice language, and the English ones when the English model listens
+    // anyway (the checklists of the Spanish voice)
+    global_.clear();
+    const auto addGlobal = [this](const std::string& language) {
+        for (const auto& phrase : globalVoicePhrases(language)) {
+            global_.push_back({phrase, recognitionSpelling(language, phrase), language});
         }
+    };
+    addGlobal(defaultLanguage());
+    const auto listensTo = [this](const std::string& language) {
+        const auto has = [&language](const std::vector<Entry>& entries) {
+            return std::any_of(entries.begin(), entries.end(), [&](const Entry& e) { return e.language == language; });
+        };
+        return has(primary_) || has(briefing_);
+    };
+    if (defaultLanguage() != "en" && listensTo("en")) {
+        addGlobal("en");
     }
-    for (const auto& phrase : globalVoicePhrases()) {
-        if (std::find(grammar.begin(), grammar.end(), phrase) == grammar.end()) {
-            grammar.push_back(phrase);
+
+    GrammarByLanguage grammar;
+    for (const auto* entries : {&primary_, &briefing_, &global_}) {
+        for (const auto& entry : *entries) {
+            auto& phrases = grammar[entry.language];
+            if (std::find(phrases.begin(), phrases.end(), entry.spelled) == phrases.end()) {
+                phrases.push_back(entry.spelled);
+            }
         }
     }
     if (grammar == grammar_) {
@@ -200,8 +247,62 @@ void VoiceControl::rebuildGrammar() {
     }
     grammar_ = std::move(grammar);
     if (recognizer_ != nullptr) {
-        recognizer_->setGrammar(grammar_);
+        recognizer_->setGrammars(grammar_);
     }
+}
+
+namespace {
+
+/** The heard words are some of the words of the phrase, in its order: at least two and half of them */
+bool isPartOf(const std::vector<std::string>& heard, const std::vector<std::string>& phrase) {
+    if (heard.size() < 2 || heard.size() * 2 < phrase.size() || heard.size() >= phrase.size()) {
+        return false;
+    }
+    std::size_t next = 0;
+    for (const auto& word : phrase) {
+        if (next < heard.size() && heard[next] == word) {
+            ++next;
+        }
+    }
+    return next == heard.size();
+}
+
+}  // namespace
+
+const VoiceControl::Entry* VoiceControl::find(const std::string& heard, const std::string& language,
+                                              VoiceHeard::Outcome* outcome) const {
+    const std::pair<const std::vector<Entry>*, VoiceHeard::Outcome> lists[] = {
+        {&primary_, VoiceHeard::Outcome::Primary},
+        {&briefing_, VoiceHeard::Outcome::BriefingStart},
+        {&global_, VoiceHeard::Outcome::NoAction}};
+    for (const auto& [entries, kind] : lists) {
+        for (const auto& entry : *entries) {
+            if (entry.language == language && entry.spelled == heard) {
+                *outcome = kind;
+                return &entry;
+            }
+        }
+    }
+    if (!allowsPartialMatch(language)) {
+        return nullptr;
+    }
+    const auto words = wordsOf(heard);
+    const Entry* found = nullptr;
+    for (const auto& [entries, kind] : lists) {
+        for (const auto& entry : *entries) {
+            if (entry.language != language || !isPartOf(words, wordsOf(entry.spelled))) {
+                continue;
+            }
+            if (found != nullptr && found->text != entry.text) {
+                return nullptr;  // two phrases fit: the captain was not understood well enough
+            }
+            if (found == nullptr) {
+                found = &entry;
+                *outcome = kind;
+            }
+        }
+    }
+    return found;
 }
 
 std::vector<VoiceHeard> VoiceControl::poll() {
@@ -212,6 +313,7 @@ std::vector<VoiceHeard> VoiceControl::poll() {
     for (auto& result : recognizer_->takeResults()) {
         VoiceHeard item;
         item.text = std::move(result.text);
+        const std::string language = result.language.empty() ? defaultLanguage() : result.language;
         item.confidence = result.confidence;
         item.endpointDelayMs = result.endpointDelayMs;
         item.decodeMs = result.decodeMs;
@@ -225,13 +327,8 @@ std::vector<VoiceHeard> VoiceControl::poll() {
             item.outcome = VoiceHeard::Outcome::Unknown;
         } else if (item.confidence < MIN_CONFIDENCE) {
             item.outcome = VoiceHeard::Outcome::LowConfidence;
-        } else if (std::find(primary_.begin(), primary_.end(), item.text) != primary_.end()) {
-            item.outcome = VoiceHeard::Outcome::Primary;
-        } else if (std::find(briefing_.begin(), briefing_.end(), item.text) != briefing_.end()) {
-            item.outcome = VoiceHeard::Outcome::BriefingStart;
-        } else if (std::find(globalVoicePhrases().begin(), globalVoicePhrases().end(), item.text) !=
-                   globalVoicePhrases().end()) {
-            item.outcome = VoiceHeard::Outcome::NoAction;
+        } else if (const Entry* entry = find(item.text, language, &item.outcome); entry != nullptr) {
+            item.text = entry->text;  // the phrase as the code knows it, not as the model was asked for it
         } else {
             // the engine may string the words of the grammar together in an order that is not a phrase of it
             item.outcome = VoiceHeard::Outcome::Unknown;

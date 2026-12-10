@@ -21,6 +21,10 @@ public:
         grammar = phrases;
         ++grammarChanges;
     }
+    void setGrammars(const app::GrammarByLanguage& value) override {
+        grammars = value;
+        app::SpeechRecognizerPort::setGrammars(value);
+    }
     void setDictation(bool value) override {
         dictation = value;
         ++dictationChanges;
@@ -42,11 +46,12 @@ public:
         return taken;
     }
 
-    /** What the engine "heard": confidence 1 unless given */
-    void hear(const std::string& text, double confidence = 1.0) {
+    /** What the engine "heard": confidence 1 unless given, by the model of `language` (empty: the voice language) */
+    void hear(const std::string& text, double confidence = 1.0, const std::string& heardBy = {}) {
         app::SpeechResult result;
         result.text = text;
         result.confidence = confidence;
+        result.language = heardBy;
         result.unknownWords = text.find("[unk]") != std::string::npos;
         results.push_back(result);
     }
@@ -62,6 +67,8 @@ public:
     std::string device;
     std::string language;
     std::vector<std::string> grammar;
+    /** The grammar by language of the model */
+    app::GrammarByLanguage grammars;
     std::vector<app::SpeechResult> results;
 };
 

@@ -11,9 +11,11 @@
 #include <QTimer>
 #include <QUrl>
 
+#include "aircraft/a32x/A32xModule.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "application/AircraftRegistry.h"
 #include "application/CrewSession.h"
+#include "application/probe/AircraftProbe.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/clock/SteadyClock.h"
 #include "infrastructure/input/JoystickCapture.h"
@@ -21,7 +23,9 @@
 #include "infrastructure/input/WindowsHoldObserver.h"
 #include "infrastructure/logging/FileLog.h"
 #include "infrastructure/logging/QtDiagnosticLog.h"
+#include "infrastructure/logging/QtProbeLog.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
+#include "infrastructure/simbrief/SimBriefClient.h"
 #include "infrastructure/simconnect/SimConnectSimulator.h"
 #include "infrastructure/speech/VoskRecognizer.h"
 #include "infrastructure/web/WebPanelServer.h"
@@ -32,6 +36,7 @@
 namespace {
 
 constexpr int TICK_MS = 100;
+constexpr int PROBE_TICK_MS = 50;
 
 /** Voices: --voices, then <exe>/voices, then the development voice pack */
 QString voicesFolder(const QCommandLineParser& parser) {
@@ -43,6 +48,15 @@ QString voicesFolder(const QCommandLineParser& parser) {
         return bundled;
     }
     return QStringLiteral(VC_VOICES_DIR);
+}
+
+/** Candidate list of the aircraft probe: <exe>/probe/fenix-a32x.txt, then the source tree (development) */
+QString probeCandidateFile() {
+    const QString bundled = QCoreApplication::applicationDirPath() + "/probe/fenix-a32x.txt";
+    if (QFileInfo::exists(bundled)) {
+        return bundled;
+    }
+    return QDir(QStringLiteral(VC_PROBE_DIR)).filePath("fenix-a32x.txt");
 }
 
 }  // namespace
@@ -75,6 +89,7 @@ int main(int argc, char* argv[]) {
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
+    registry.add(std::make_unique<vc::a32x::A32xModule>());
 
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;
@@ -87,6 +102,14 @@ int main(int argc, char* argv[]) {
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
     session.attachVoiceRecognition(&recognizer, &softMute, &diagnostics);
 
+    // the latest SimBrief OFP completes the load sheet (only when the setting "SimBrief username" is filled in)
+    vc::infra::SimBriefClient simbrief;
+    session.attachFlightPlan(&simbrief);
+
+    // diagnostic "Probe aircraft variables": reads any variable of any aircraft, independent of the crew
+    vc::infra::QtProbeLog probeLog;
+    vc::app::AircraftProbe probe(simulator, simulator, probeLog, diagnostics, clock);
+
     vc::infra::WebPanelServer webPanel(session, session);
     if (!webPanel.listen()) {
         qWarning("The web panel of the toolbar could not listen on port %d", vc::infra::WebPanelServer::kDefaultPort);
@@ -95,12 +118,17 @@ int main(int argc, char* argv[]) {
     QTimer ticker;
     QObject::connect(&ticker, &QTimer::timeout, [&session] { session.tick(); });
     ticker.start(TICK_MS);
+    // the pulses of the write test are timed finer than the crew tick; nothing to do while the probe is off
+    QTimer probeTicker;
+    QObject::connect(&probeTicker, &QTimer::timeout, [&probe] { probe.tick(); });
+    probeTicker.start(PROBE_TICK_MS);
 
     int exitCode = 0;
     {
         // the UI unregisters from the session when destroyed: it must go before the session
         vc::ui::MainWindow window(session, session, nullptr, voices.availableLanguages(), &controllerCapture);
         session.setWindowRequestObserver(&window);
+        window.setProbe(&probe, probeCandidateFile());
         window.setDumpInputEventsHandler([&simulator, &session, &window] {
             const QString folder = QStandardPaths::writableLocation(QStandardPaths::DocumentsLocation) + "/VirtualCrew";
             QDir().mkpath(folder);
@@ -132,6 +160,8 @@ int main(int argc, char* argv[]) {
         }
         exitCode = QApplication::exec();
         ticker.stop();
+        probeTicker.stop();
+        probe.stop();
         session.setWindowRequestObserver(nullptr);
     }
     return exitCode;

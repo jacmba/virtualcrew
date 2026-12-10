@@ -2,7 +2,9 @@
 
 #include <gtest/gtest.h>
 
+#include "FenixAircraft.h"
 #include "SimulatedAircraft.h"
+#include "aircraft/a32x/A32xVariables.h"
 
 using namespace vc;
 using testbench::SimulatedAircraft;
@@ -111,4 +113,62 @@ TEST(SimulatedAircraft, BindingsAreStored) {
     sim.bindButtons(a, b);
     EXPECT_EQ(sim.primaryBinding(), a);
     EXPECT_EQ(sim.secondaryBinding(), b);
+}
+
+// --- the simulated Fenix A320 -------------------------------------------------------------------------------------------
+
+TEST(SimulatedFenix, TheFenixPresetHasTheIdentityOfTheModule) {
+    SimulatedAircraft sim;
+    sim.setPreset(SimulatedAircraft::PRESET_FENIX_A320);
+    ASSERT_TRUE(sim.aircraft());
+    EXPECT_EQ(sim.aircraft()->title, "FenixA320 CFM SL");
+    EXPECT_EQ(sim.aircraft()->atcModel, "ATCCOM.AC_MODEL A320.0.text");
+    EXPECT_EQ(sim.aircraft()->atcType, "ATCCOM.ATC_NAME AIRBUS.0.text");
+}
+
+TEST(SimulatedFenix, TheParkedFenixIsColdAndDarkAndReady) {
+    namespace var = vc::a32x::var;
+    SimulatedAircraft sim;
+    vc::testbench::initializeParkedFenix(sim);
+    EXPECT_EQ(sim.value(std::string(var::AircraftType)), 3.0);
+    EXPECT_EQ(sim.value(std::string(var::Battery1)), 0.0);
+    EXPECT_EQ(sim.value(std::string(var::EngineMode)), 1.0);
+    EXPECT_EQ(sim.value(std::string(var::GearLever)), 1.0);
+    EXPECT_EQ(sim.value(std::string(var::Speedbrake)), 1.0);
+    EXPECT_EQ(sim.value(std::string(var::Flaps)), 0.0);
+    EXPECT_EQ(sim.value(std::string(var::ParkingBrake)), 1.0);
+}
+
+TEST(SimulatedFenix, SwitchesKeepTheirValueAndPressCountersCount) {
+    namespace var = vc::a32x::var;
+    SimulatedAircraft sim;
+    sim.execute({CockpitAction::setVariable(std::string(var::Flaps), 3.0),
+                 CockpitAction::stepVariable(std::string(var::EcamTo), 1.0),
+                 CockpitAction::stepVariable(std::string(var::EcamTo), 1.0)});
+    EXPECT_EQ(sim.value(std::string(var::Flaps)), 3.0);
+    EXPECT_EQ(sim.value(std::string(var::EcamTo)), 2.0);
+}
+
+TEST(SimulatedFenix, TheGearFollowsItsLever) {
+    namespace var = vc::a32x::var;
+    SimulatedAircraft sim;
+    sim.execute({CockpitAction::setVariable(std::string(var::GearLever), 0.0)});
+    EXPECT_EQ(sim.value(std::string(var::GearPosition)), 0.0);
+    sim.execute({CockpitAction::setVariable(std::string(var::GearLever), 1.0)});
+    EXPECT_EQ(sim.value(std::string(var::GearPosition)), 1.0);
+}
+
+TEST(SimulatedFenix, AnAutobrakeButtonLightsItsLampAndPutsTheOthersOut) {
+    namespace var = vc::a32x::var;
+    SimulatedAircraft sim;
+    const auto lamp = [&](int level) { return sim.value(std::string(var::AutobrakeLamp[level])); };
+    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[2]), 1.0)});
+    EXPECT_EQ(lamp(2), 1.0);
+    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[1]), 1.0)});
+    EXPECT_EQ(lamp(1), 1.0);
+    EXPECT_EQ(lamp(2), 0.0);
+    // pressed again: disarmed
+    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[1]), 1.0)});
+    EXPECT_EQ(lamp(1), 0.0);
+    EXPECT_EQ(sim.value(std::string(var::Autobrake[1])), 2.0);
 }

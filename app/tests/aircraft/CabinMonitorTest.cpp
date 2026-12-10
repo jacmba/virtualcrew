@@ -9,7 +9,8 @@
 
 #include "aircraft/b38m/B38mVariables.h"
 #include "aircraft/b38m/flows/B38mFlows.h"
-#include "aircraft/b38m/monitors/CabinMonitor.h"
+#include "aircraft/b38m/B38mCabinFacts.h"
+#include "application/crew/CabinMonitor.h"
 #include "domain/SessionVariables.h"
 #include "fakes/Fakes.h"
 
@@ -65,7 +66,7 @@ protected:
         return std::find(list.begin(), list.end(), value) != list.end();
     }
 
-    b38m::CabinMonitor monitor;
+    app::crew::CabinMonitor monitor{std::make_shared<b38m::B38mCabinFacts>()};
     StubCrew crew;
     domain::VariableSnapshot aircraft;
     domain::TimeMs now = 0;
@@ -76,16 +77,16 @@ using Said = std::vector<std::string>;
 }  // namespace
 
 TEST_F(CabinMonitorTest, CabinReadyFiveMinutesIntoThePreflightWithTheDoorKnockAndTheCaptainsApproval) {
-    crew.elapsed = b38m::CABIN_READY_AT_MS - 1;
+    crew.elapsed = app::crew::CABIN_READY_AT_MS - 1;
     EXPECT_TRUE(update(1000).empty());
-    crew.elapsed = b38m::CABIN_READY_AT_MS;
+    crew.elapsed = app::crew::CABIN_READY_AT_MS;
     EXPECT_EQ(update(2000), (Said{"FX:doorKnock", "FA:attendantCabinReady", "PF:boardingApproved"}));
     // once
     EXPECT_TRUE(update(3000).empty());
 }
 
 TEST_F(CabinMonitorTest, BoardingAnnouncementTwentyMinutesIntoThePreflightOnTheCabinChannel) {
-    crew.elapsed = b38m::BOARDING_WELCOME_AT_MS;
+    crew.elapsed = app::crew::BOARDING_WELCOME_AT_MS;
     const auto said = update(0);
     EXPECT_TRUE(contains(said, "PA:attendantBoardingWelcome"));
     EXPECT_TRUE(contains(said, "FX:paChime"));
@@ -95,7 +96,7 @@ TEST_F(CabinMonitorTest, BoardingAnnouncementTwentyMinutesIntoThePreflightOnTheC
 }
 
 TEST_F(CabinMonitorTest, PaLinesAreOnTheCabinChannelAndInterphoneLinesInTheCockpit) {
-    crew.elapsed = b38m::BOARDING_WELCOME_AT_MS;
+    crew.elapsed = app::crew::BOARDING_WELCOME_AT_MS;
     crew.doneFlows.insert(b38m::flow::PedestalPreflight);
     for (const auto& utterance : monitor.update({0, aircraft, crew}).speech) {
         const bool pa = utterance.phrase == "attendantBoardingWelcome" || utterance.phrase == "attendantDoorsArm" ||
@@ -108,8 +109,8 @@ TEST_F(CabinMonitorTest, DoorsArmedWhenThePedestalFlowIsDoneThenTheInterphoneCal
     EXPECT_TRUE(update(1000).empty());
     crew.doneFlows.insert(b38m::flow::PedestalPreflight);
     EXPECT_EQ(update(2000), (Said{"FX:paChime", "PA:attendantDoorsArm"}));
-    EXPECT_TRUE(update(2000 + b38m::DOORS_ARMED_DELAY_MS - 100).empty());
-    EXPECT_EQ(update(2000 + b38m::DOORS_ARMED_DELAY_MS), (Said{"FX:interphoneChime", "FA:attendantDoorsArmed", "PF:thankYou"}));
+    EXPECT_TRUE(update(2000 + app::crew::DOORS_ARMED_DELAY_MS - 100).empty());
+    EXPECT_EQ(update(2000 + app::crew::DOORS_ARMED_DELAY_MS), (Said{"FX:interphoneChime", "FA:attendantDoorsArmed", "PF:thankYou"}));
     EXPECT_TRUE(update(60000).empty());
 }
 
@@ -124,8 +125,8 @@ TEST_F(CabinMonitorTest, DoorsAreClosedWithThePaAndTheJetwayGoesAwayLaterWhenADo
     ASSERT_FALSE(first.speech.empty());
     EXPECT_EQ(first.speech.back().phrase, "attendantDoorsArm");
     // the jetway goes away a few seconds later, once
-    EXPECT_TRUE(monitor.update({2000 + b38m::JETWAY_REMOVAL_DELAY_MS - 1, aircraft, crew}).actions.empty());
-    const auto later = monitor.update({2000 + b38m::JETWAY_REMOVAL_DELAY_MS, aircraft, crew});
+    EXPECT_TRUE(monitor.update({2000 + app::crew::JETWAY_REMOVAL_DELAY_MS - 1, aircraft, crew}).actions.empty());
+    const auto later = monitor.update({2000 + app::crew::JETWAY_REMOVAL_DELAY_MS, aircraft, crew});
     EXPECT_EQ(later.actions, (domain::CockpitActions{CockpitAction::keyEvent("TOGGLE_JETWAY")}));
     EXPECT_TRUE(monitor.update({60000, aircraft, crew}).actions.empty());
     // the boarding stairs are never toggled
@@ -140,10 +141,10 @@ TEST_F(CabinMonitorTest, NothingIsToggledWhenEveryDoorIsAlreadyClosedOrUnknown) 
         aircraft.set(door, 0.0);
     }
     EXPECT_TRUE(monitor.update({0, aircraft, crew}).actions.empty());
-    EXPECT_TRUE(monitor.update({b38m::JETWAY_REMOVAL_DELAY_MS + 1000, aircraft, crew}).actions.empty());
+    EXPECT_TRUE(monitor.update({app::crew::JETWAY_REMOVAL_DELAY_MS + 1000, aircraft, crew}).actions.empty());
 
     // variables not read yet (NaN): nothing either
-    b38m::CabinMonitor unknown;
+    app::crew::CabinMonitor unknown{std::make_shared<b38m::B38mCabinFacts>()};
     domain::VariableSnapshot nothing;
     EXPECT_TRUE(unknown.update({0, nothing, crew}).actions.empty());
 }
@@ -164,7 +165,7 @@ TEST_F(CabinMonitorTest, SafetyDemonstrationWithTheFirstEngineStartAndTheDimmedL
     EXPECT_EQ(update(1000), (Said{"FX:paChime", "PA:attendantSafetyDemo"}));
     EXPECT_TRUE(update(2000).empty());
 
-    b38m::CabinMonitor nightMonitor;
+    app::crew::CabinMonitor nightMonitor{std::make_shared<b38m::B38mCabinFacts>()};
     aircraft.set(var::TimeOfDay, 3);
     Said night;
     for (const auto& utterance : nightMonitor.update({0, aircraft, crew}).speech) {
@@ -223,7 +224,7 @@ TEST_F(CabinMonitorTest, ServiceStartsInTheCruiseOrAboveTwentyFiveThousandFeetWh
     EXPECT_TRUE(contains(update(1000), "PA:attendantServiceStart"));
     EXPECT_FALSE(contains(update(2000), "PA:attendantServiceStart"));
 
-    b38m::CabinMonitor other;
+    app::crew::CabinMonitor other{std::make_shared<b38m::B38mCabinFacts>()};
     crew.phaseValue = FlightPhase::Cruise;
     aircraft.set(var::IndicatedAltitude, 21000);
     Said said;
@@ -279,7 +280,7 @@ TEST_F(CabinMonitorTest, ArrivalWelcomeAfterLandingWithFlapsUpBelowThirtyKnots) 
 
 TEST_F(CabinMonitorTest, NothingHappensWithTheCabinCrewSettingOffAndInIdle) {
     aircraft.set(domain::session::CabinCrewEnabled, 0);
-    crew.elapsed = b38m::BOARDING_WELCOME_AT_MS;
+    crew.elapsed = app::crew::BOARDING_WELCOME_AT_MS;
     crew.doneFlows.insert(b38m::flow::PedestalPreflight);
     EXPECT_TRUE(update(0).empty());
     crew.phaseValue = FlightPhase::EngineStart;
@@ -292,13 +293,13 @@ TEST_F(CabinMonitorTest, NothingHappensWithTheCabinCrewSettingOffAndInIdle) {
     aircraft.set(domain::session::CabinCrewEnabled, 1);
     EXPECT_TRUE(contains(update(300000), "FA:attendantCabinSecure"));
 
-    b38m::CabinMonitor idle;
+    app::crew::CabinMonitor idle{std::make_shared<b38m::B38mCabinFacts>()};
     crew.phaseValue = FlightPhase::Idle;
     EXPECT_TRUE(idle.update({0, aircraft, crew}).speech.empty());
 }
 
 TEST_F(CabinMonitorTest, ResetStartsANewFlight) {
-    crew.elapsed = b38m::CABIN_READY_AT_MS;
+    crew.elapsed = app::crew::CABIN_READY_AT_MS;
     EXPECT_FALSE(update(0).empty());
     EXPECT_TRUE(update(100).empty());
     monitor.reset();

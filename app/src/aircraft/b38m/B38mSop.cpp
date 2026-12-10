@@ -4,14 +4,16 @@
 #include <cmath>
 #include <map>
 
+#include "B38mCabinFacts.h"
 #include "B38mControls.h"
+#include "B38mLoadSheet.h"
 #include "B38mVariables.h"
+#include "application/crew/CabinMonitor.h"
+#include "application/crew/DispatcherMonitor.h"
 #include "briefing/B38mBriefing.h"
 #include "checklists/B38mChecklists.h"
 #include "checks/FlightControlCheck.h"
 #include "flows/B38mFlows.h"
-#include "monitors/CabinMonitor.h"
-#include "monitors/DispatcherMonitor.h"
 #include "monitors/CalloutMonitors.h"
 #include "procedures/EngineStartProcedure.h"
 #include "procedures/TakeoffProcedure.h"
@@ -433,8 +435,8 @@ std::vector<std::unique_ptr<domain::CalloutMonitor>> B38mSop::createMonitors() c
     monitors.push_back(std::make_unique<AltitudeMonitor>());
     monitors.push_back(std::make_unique<ApproachMonitor>());
     monitors.push_back(std::make_unique<RolloutMonitor>());
-    monitors.push_back(std::make_unique<CabinMonitor>());
-    monitors.push_back(std::make_unique<DispatcherMonitor>());
+    monitors.push_back(std::make_unique<app::crew::CabinMonitor>(std::make_shared<B38mCabinFacts>()));
+    monitors.push_back(std::make_unique<app::crew::DispatcherMonitor>(loadSheetProfile()));
     return monitors;
 }
 

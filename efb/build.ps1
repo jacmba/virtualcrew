@@ -89,7 +89,7 @@ $manifest = [ordered]@{
     title                = "Virtual Crew EFB"
     manufacturer         = ""
     creator              = "Virtual Crew"
-    package_version      = "0.5.0"
+    package_version      = "0.7.0"
     minimum_game_version = "1.0.0"
     release_notes        = [ordered]@{ neutral = [ordered]@{ LastUpdate = ""; OlderHistory = "" } }
     total_package_size   = "{0:D20}" -f $size

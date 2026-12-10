@@ -19,6 +19,8 @@ struct TimelineOptions {
     /** The setting "Dispatcher (load sheet)" (default on); --no-dispatcher flies the flight without him */
     bool dispatcher = true;
     QString voicesDir;
+    /** The aircraft module flown: "b38m" (Boeing 737 MAX 8, default) or "a32x" (Fenix A320 family) */
+    QString aircraft = QStringLiteral("b38m");
 };
 
 /**
@@ -29,6 +31,12 @@ struct TimelineOptions {
  * Returns 0 when the flight reached its end, else 1 (the timeline written so far and the crew status are in the file).
  */
 int runTimeline(const TimelineOptions& options);
+
+/**
+ * With --aircraft a32x the same flight is flown with the Airbus module on the simulated Fenix A320 (FenixAircraft.h):
+ * the scripted pilot flying does the start (ENG MODE, masters), the flight control check with the sidestick and the
+ * pedals, the FMA call of the takeoff, the orders of the flight and the disarming of the ground spoilers.
+ */
 
 /**
  * Sets the simulated aircraft as a parked, cold and dark 737 MAX on the ramp, loaded (fuel, payload, load sheet

@@ -10,7 +10,7 @@ rights. The package (a zip built in a temp folder by `scripts\package.ps1`) is e
    Steam: `%APPDATA%\Microsoft Flight Simulator 2024`). `InstalledPackagesPath` + `\Community` is the Community folder;
    `exe.xml` is next to `UserCfg.opt`. Store is preferred when both exist; the wizard lets you choose or browse.
 2. Installs `VirtualCrew\*` in the existing install folder (from the uninstall registry entry) or
-   `%LOCALAPPDATA%\Programs\VirtualCrew`, replacing the previous files listed in `install.ini`. It copies
+   `C:\Jacinsoft\VirtualCrew`, replacing the previous files listed in `install.ini`. It copies
    `Community\virtualcrew-toolbar` and `Community\virtualcrew-efb` into Community, replacing the folders of the same name.
    No uninstall is required; settings in `%LOCALAPPDATA%\VirtualCrew` are kept. A leftover `toolbar-source\` in an old zip
    is still skipped and the finish page says so.
@@ -19,10 +19,14 @@ rights. The package (a zip built in a temp folder by `scripts\package.ps1`) is e
    change, a missing file is created.
 4. Optional Start menu shortcut, uninstall entry in `HKCU\...\Uninstall\VirtualCrew`, `uninstall.exe` (a copy of the
    setup) and `install.ini` (what was installed where) in the install folder.
-   The finish page offers a Start menu shortcut to the user manual (`VirtualCrew-Manual.pdf`, next to the exe;
-   unchecked by default): it is created on Finish and recorded in `install.ini` (`manualShortcut`). An upgrade keeps it.
+   With the Start menu shortcut the installer also creates one shortcut per user manual found in the install folder
+   (`VirtualCrew-Manual*.pdf`), in the same Start menu folder: `Virtual Crew User Manual.lnk` (English),
+   `Virtual Crew - Manual de usuario.lnk` (`_ES`) and `Virtual Crew User Manual (<XX>).lnk` for any other
+   `VirtualCrew-Manual_<XX>.pdf`. They are recorded in `install.ini` (repeated `manualShortcut` keys; 0.5/0.6 wrote a
+   single one, still read). An upgrade removes the previous ones and creates the current set; without the app shortcut
+   there are none.
 5. `uninstall.exe /uninstall` removes the files listed in `install.ini`, the Community folders, our `exe.xml` entry, the
-   shortcuts and the registry key, then deletes itself. Settings in `%LOCALAPPDATA%\VirtualCrew` are kept.
+   shortcuts (the app's and the manuals') and the registry key, then deletes itself. Settings in `%LOCALAPPDATA%\VirtualCrew` are kept.
 
 If `virtualcrew.exe` runs from the install folder, the wizard asks to quit it (tray icon, Quit) and retry.
 
@@ -96,7 +100,7 @@ installer/
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File installer\build.ps1                 # dev build + tests
-powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload <payload.zip> -Version 0.5.0
+powershell -ExecutionPolicy Bypass -File installer\build.ps1 -Payload <payload.zip> -Version 0.7.0
 ```
 
 The wizard cannot be exercised by the unit tests (the logic it calls is); check the look with `/preview`.

@@ -3,12 +3,13 @@
 #include <string>
 #include <vector>
 
+#include "application/voice/SpeechWords.h"
+
 namespace vc::app {
 
-/** Words that are always understood, whatever the crew is doing: they have no action yet (tests of the recognizer) */
+/** The English global words (see globalVoicePhrases(language) in SpeechWords.h) */
 inline const std::vector<std::string>& globalVoicePhrases() {
-    static const std::vector<std::string> phrases = {"say again", "stand by"};
-    return phrases;
+    return globalVoicePhrases(std::string("en"));
 }
 
 /**

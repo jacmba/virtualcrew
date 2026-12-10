@@ -10,6 +10,8 @@
 #include <QFileInfo>
 #include <QMediaDevices>
 
+#include "application/voice/SpeechWords.h"
+
 namespace vc::infra {
 
 VoskLocations defaultVoskLocations() {
@@ -40,28 +42,37 @@ VoskRecognizer::~VoskRecognizer() {
 }
 
 QString VoskRecognizer::modelPath(const std::string& language) const {
-    for (const QString lang : {QString::fromStdString(language), QStringLiteral("en")}) {
-        for (const QString& root : locations_.modelRoots) {
-            const QString path = QDir(root).filePath(lang);
-            if (QFileInfo::exists(QDir(path).filePath(QStringLiteral("am/final.mdl")))) {
-                return QDir::toNativeSeparators(QDir(path).absolutePath());
-            }
+    for (const QString& root : locations_.modelRoots) {
+        const QString path = QDir(root).filePath(QString::fromStdString(language));
+        if (QFileInfo::exists(QDir(path).filePath(QStringLiteral("am/final.mdl")))) {
+            return QDir::toNativeSeparators(QDir(path).absolutePath());
         }
     }
     return {};
 }
 
+std::vector<std::string> VoskRecognizer::neededLanguages() const {
+    return app::recognitionLanguages(language_);
+}
+
 bool VoskRecognizer::available() const {
-    return api_ != nullptr && !modelPath(language_).isEmpty();
+    if (api_ == nullptr) {
+        return false;
+    }
+    const auto languages = neededLanguages();
+    return std::all_of(languages.begin(), languages.end(),
+                       [this](const std::string& language) { return !modelPath(language).isEmpty(); });
 }
 
 std::string VoskRecognizer::unavailableReason() const {
     if (api_ == nullptr) {
         return engineError_.toStdString();
     }
-    if (modelPath(language_).isEmpty()) {
-        return "speech model not found (run scripts/fetch_vosk.ps1), looked in " +
-               locations_.modelRoots.join(QStringLiteral(", ")).toStdString();
+    for (const auto& language : neededLanguages()) {
+        if (modelPath(language).isEmpty()) {
+            return "speech model '" + language + "' not found (run scripts/fetch_vosk.ps1), looked in " +
+                   locations_.modelRoots.join(QStringLiteral(", ")).toStdString();
+        }
     }
     std::lock_guard lock(shared_->mutex);
     return shared_->error;  // a problem of the last start (model, microphone), empty if none
@@ -86,9 +97,13 @@ void VoskRecognizer::ensureWorker() {
 }
 
 void VoskRecognizer::setGrammar(const std::vector<std::string>& phrases) {
+    setGrammars({{language_, phrases}});
+}
+
+void VoskRecognizer::setGrammars(const app::GrammarByLanguage& grammars) {
     {
         std::lock_guard lock(shared_->mutex);
-        shared_->grammar = phrases;
+        shared_->grammars = grammars;
     }
     if (worker_ != nullptr) {
         QMetaObject::invokeMethod(worker_, &RecognizerWorker::modeChanged, Qt::QueuedConnection);
@@ -128,9 +143,14 @@ void VoskRecognizer::start(const std::string& inputDevice) {
     }
     ensureWorker();
     running_ = true;
-    const QString model = modelPath(language_);
-    QMetaObject::invokeMethod(worker_, [worker = worker_, device, model] { worker->start(device, model); },
-                              Qt::QueuedConnection);
+    QMap<QString, QString> models;
+    for (const auto& language : neededLanguages()) {
+        models.insert(QString::fromStdString(language), modelPath(language));
+    }
+    const QString voiceLanguage = QString::fromStdString(language_);
+    QMetaObject::invokeMethod(
+        worker_, [worker = worker_, device, models, voiceLanguage] { worker->start(device, models, voiceLanguage); },
+        Qt::QueuedConnection);
 }
 
 void VoskRecognizer::stop() {

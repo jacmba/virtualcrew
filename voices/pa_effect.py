@@ -2,18 +2,21 @@
 """
 Makes the cabin PA lines of the catalogue sound like they are spoken through the loudspeakers of an airliner cabin.
 
-The lines of voices/<lang>/phrases.json with "channel": "pa" (and "engine": "elevenlabs") get a loudspeaker effect:
+The lines of voices/<lang>/phrases.json with "channel": "pa" (whatever their engine: ElevenLabs or Piper) get a loudspeaker effect:
 band-pass 300-3400 Hz (a small speaker and a telephone-like channel), light compression, light saturation and a short
 small-room reverb. The lines with "channel": "interphone" (the flight attendant talking to the cockpit) are not
 processed: they are heard as they are generated.
 
 The processing is idempotent: it always starts from the unprocessed ("raw") recording, which is kept in the git-ignored
-voices/build/raw/<lang>/<voice>/ folder (generate_elevenlabs.py writes the PA lines there), and writes the processed
+voices/build/raw/<lang>/<voice>/ folder (generate_elevenlabs.py writes the PA lines there; generate_voices.py does the same
+for the PA lines of the Piper voices and calls process_file() itself, so for them this script is only needed to tune the effect), and writes the processed
 file to the final folder voices/<lang>/<voice>/. Running the script twice gives the same files. If there is no raw
 recording yet but the final file exists (a file put there by hand), the final file is copied to the raw folder first
 and taken as the unprocessed recording.
 
-Usage (after generate_elevenlabs.py):
+Only the voices that speak a line process it (the flight attendant voices the "speaker": "attendant" lines).
+
+Usage (after generate_elevenlabs.py / generate_voices.py):
     python voices/pa_effect.py [--lang en] [--voice attendant-female] [--only id1,id2]
     python voices/pa_effect.py --input raw.wav --output processed.wav      (one file, to try the effect)
 
@@ -23,7 +26,6 @@ is 16 bit mono with the sample rate of the input.
 
 import argparse
 import json
-import re
 import shutil
 import sys
 import wave
@@ -31,8 +33,7 @@ from pathlib import Path
 
 import numpy as np
 
-VOICES_DIR = Path(__file__).resolve().parent
-RAW_DIR = VOICES_DIR / 'build' / 'raw'
+from vcatalogue import RAW_DIR, VOICES_DIR, file_name, speaks
 
 # band of a cabin loudspeaker
 HIGH_PASS_HZ = 300.0
@@ -52,15 +53,6 @@ REVERB_WET = 0.16
 REVERB_SEED = 20240737
 # output peak, as a fraction of full scale
 PEAK = 0.89
-
-
-def snake_case(phrase: str) -> str:
-    """Same rule as QtVoicePlayer::snakeCase"""
-    return re.sub(r'([A-Z0-9])', r'_\1', phrase).lower()
-
-
-def file_name(voice: str, phrase: str) -> str:
-    return f'vcrew_{voice}_{snake_case(phrase)}.wav'
 
 
 def read_wav(path: Path) -> tuple[np.ndarray, int]:
@@ -169,7 +161,7 @@ def process_file(source: Path, target: Path) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--lang', default='en', help='language folder under voices/ (default: en)')
-    parser.add_argument('--voice', help='only this voice, e.g. attendant-female (default: every ElevenLabs voice)')
+    parser.add_argument('--voice', help='only this voice, e.g. attendant-female (default: every voice that speaks a PA line)')
     parser.add_argument('--only', help='comma separated phrase ids (default: every PA line)')
     parser.add_argument('--input', type=Path, help='process this one WAV file ...')
     parser.add_argument('--output', type=Path, help='... into this file')
@@ -186,12 +178,12 @@ def main() -> int:
     if not catalogue_path.is_file():
         sys.exit(f'No catalogue for language "{args.lang}": {catalogue_path} not found')
     catalogue = json.loads(catalogue_path.read_text(encoding='utf-8'))
-    voices = [v for v, c in catalogue['voices'].items() if c.get('engine') == 'elevenlabs']
+    pa_lines = [i for i, l in catalogue['lines'].items() if l.get('channel') == 'pa']
+    voices = [v for v in catalogue['voices'] if any(speaks(v, catalogue['lines'][i]) for i in pa_lines)]
     if args.voice:
         if args.voice not in voices:
-            sys.exit(f'"{args.voice}" is not an ElevenLabs voice of the catalogue ({", ".join(voices)})')
+            sys.exit(f'"{args.voice}" is not a voice of the catalogue speaking PA lines ({", ".join(voices)})')
         voices = [args.voice]
-    pa_lines = [i for i, l in catalogue['lines'].items() if l.get('engine') == 'elevenlabs' and l.get('channel') == 'pa']
     if args.only:
         wanted = [p.strip() for p in args.only.split(',') if p.strip()]
         unknown = [p for p in wanted if p not in pa_lines]
@@ -201,7 +193,7 @@ def main() -> int:
 
     done = missing = 0
     for voice in voices:
-        for phrase in pa_lines:
+        for phrase in (p for p in pa_lines if speaks(voice, catalogue['lines'][p])):
             name = file_name(voice, phrase)
             raw = RAW_DIR / args.lang / voice / name
             final = VOICES_DIR / args.lang / voice / name

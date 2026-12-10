@@ -6,6 +6,7 @@
 
 #include "aircraft/b38m/B38mControls.h"
 #include "aircraft/b38m/B38mVariables.h"
+#include "application/voice/SpeechWords.h"
 #include "domain/Crew.h"
 #include "domain/Phrases.h"
 
@@ -37,30 +38,28 @@ void append(std::vector<PhraseId>& target, const std::vector<PhraseId>& parts) {
     target.insert(target.end(), parts.begin(), parts.end());
 }
 
-/** The word of a number phrase, as the captain says it ("Niner" of the voices is "nine") */
-std::string wordOf(const PhraseId& phrase) {
-    static const std::map<PhraseId, std::string> WORDS = {
-        {"numZero", "zero"}, {"numOne", "one"},     {"numTwo", "two"},       {"numThree", "three"},
-        {"numFour", "four"}, {"numFive", "five"},   {"numSix", "six"},       {"numSeven", "seven"},
-        {"numEight", "eight"}, {"numNine", "nine"}, {"numHundred", "hundred"}, {"numThousand", "thousand"}};
-    const auto found = WORDS.find(phrase);
-    return found != WORDS.end() ? found->second : phrase;
+/**
+ * The language of the numbers the captain says (the voice language, see SPEECH_LANGUAGE_VARIABLE): the numbers are in
+ * that language in every pack, the rest of a checklist response is English text
+ */
+std::string numberLanguage(const VariableReader& aircraft) {
+    return aircraft.text(app::SPEECH_LANGUAGE_VARIABLE).value_or("en");
 }
 
 /** A number as the crew reads it, in words for the speech recognition: "one two thousand four hundred" */
-std::string spokenNumber(double value) {
+std::string spokenNumber(double value, const std::string& language) {
     std::string text;
     for (const auto& phrase : phrases::number(value)) {
-        text += (text.empty() ? "" : " ") + wordOf(phrase);
+        text += (text.empty() ? "" : " ") + app::numberWord(language, phrase);
     }
     return text;
 }
 
 /** Digits one by one in words: "270" -> "two seven zero" */
-std::string spokenDigits(const std::string& digits) {
+std::string spokenDigits(const std::string& digits, const std::string& language) {
     std::string text;
     for (const auto& phrase : phrases::digits(digits)) {
-        text += (text.empty() ? "" : " ") + wordOf(phrase);
+        text += (text.empty() ? "" : " ") + app::numberWord(language, phrase);
     }
     return text;
 }
@@ -71,7 +70,7 @@ std::string fuelQuantityWords(const VariableReader& aircraft) {
     if (std::isnan(kg) || kg <= 0.0) {
         return {};
     }
-    return spokenNumber(std::round(kg / FUEL_ROUNDING_KG) * FUEL_ROUNDING_KG);
+    return spokenNumber(std::round(kg / FUEL_ROUNDING_KG) * FUEL_ROUNDING_KG, numberLanguage(aircraft));
 }
 
 /** "Twelve thousand four hundred, pumps on" or just "pumps on": the unit is left out in the cockpit */
@@ -80,7 +79,7 @@ std::vector<std::string> fuelAlternatives(const VariableReader& aircraft) {
     if (quantity.empty()) {
         return {};
     }
-    return {quantity + " pumps on", quantity + " kilograms", quantity, "pumps on"};
+    return {quantity + " pumps on", quantity + " " + app::kilosWord(numberLanguage(aircraft)), quantity, "pumps on"};
 }
 
 /** "Twelve thousand four hundred kilograms, pumps on" */
@@ -127,11 +126,12 @@ std::vector<std::string> flightInstrumentsAlternatives(const VariableReader& air
     if (heading.empty()) {
         return {};
     }
-    const auto words = spokenDigits(heading);
+    const auto language = numberLanguage(aircraft);
+    const auto words = spokenDigits(heading, language);
     std::vector<std::string> result{"heading " + words};
     const double qnh = aircraft.read(var::Qnh);
     if (!std::isnan(qnh) && qnh > 0.0) {
-        const auto altimeter = spokenDigits(std::to_string(std::lround(qnh)));
+        const auto altimeter = spokenDigits(std::to_string(std::lround(qnh)), language);
         result.push_back(words + " altimeter " + altimeter);
         result.push_back(words + " " + altimeter);
     } else {
@@ -154,7 +154,7 @@ Response flapsResponse(bool greenLight) {
 
 /** "Flaps thirty", "thirty green light": the value alone, or the light alone after it */
 std::vector<std::string> flapsAlternatives(const VariableReader& aircraft) {
-    const auto value = spokenNumber(flaps::degreesOf(state::flapsIndex(aircraft)));
+    const auto value = spokenNumber(flaps::degreesOf(state::flapsIndex(aircraft)), numberLanguage(aircraft));
     return {"flaps " + value, value + " green light", "flaps " + value + " green"};
 }
 
@@ -204,8 +204,9 @@ std::vector<std::string> landingDataAlternatives(const VariableReader& aircraft)
     const bool hasVref = !std::isnan(vref) && vref > 0.0;
     const bool hasMinimums = !std::isnan(minimums) && minimums > 0.0;
     std::vector<std::string> result;
-    const auto vrefWords = hasVref ? spokenDigits(std::to_string(std::lround(vref))) : std::string();
-    const auto minimumsWords = hasMinimums ? spokenNumber(minimums) : std::string();
+    const auto language = numberLanguage(aircraft);
+    const auto vrefWords = hasVref ? spokenDigits(std::to_string(std::lround(vref)), language) : std::string();
+    const auto minimumsWords = hasMinimums ? spokenNumber(minimums, language) : std::string();
     if (hasVref) {
         result.push_back("vee ref " + vrefWords);
     }

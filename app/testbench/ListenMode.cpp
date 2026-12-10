@@ -2,17 +2,20 @@
 
 #include <chrono>
 #include <cstdio>
+#include <utility>
 
 #include <QCoreApplication>
 #include <QMediaDevices>
 #include <QAudioDevice>
 #include <QTimer>
 
-#include "aircraft/b38m/briefing/B38mSpokenBriefing.h"
+#include "aircraft/a32x/A32xModule.h"
+#include "aircraft/b38m/B38mModule.h"
 #include "application/VoiceControl.h"
 #include "application/voice/SpeechText.h"
 #include "application/voice/VoiceTestGrammar.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
+#include "infrastructure/speech/MultiDecoder.h"
 #include "infrastructure/speech/OfflineFeed.h"
 #include "infrastructure/speech/VoskRecognizer.h"
 
@@ -34,36 +37,73 @@ void print(const QString& text) {
     std::fflush(stdout);
 }
 
-/** The phrases of the test grammar: the text of the catalogue phrases and a few more */
-std::vector<std::string> testPhrases(const QString& voicesDir, const QString& language) {
-    const infra::QtVoicePlayer voices(voicesDir, language.toStdString());
-    std::vector<std::string> phrases;
+/** The phrases of the test grammar: the text of the catalogue phrases (with their language) and a few more */
+std::vector<app::RecognizedPhrase> testPhrases(const ListenOptions& options) {
+    std::vector<app::RecognizedPhrase> phrases;
+    if (!options.expect.isEmpty()) {
+        for (const QString& item : options.expect.split(QLatin1Char(';'), Qt::SkipEmptyParts)) {
+            const auto colon = item.indexOf(QLatin1Char(':'));
+            const bool tagged = colon == 2;
+            phrases.emplace_back(item.mid(tagged ? colon + 1 : 0).trimmed().toStdString(),
+                                 tagged ? item.left(colon).toStdString() : std::string());
+        }
+        return phrases;
+    }
+    const infra::QtVoicePlayer voices(options.voicesDir, options.language.toStdString());
     for (const auto& id : app::testGrammarPhraseIds()) {
         if (const auto text = voices.text(id)) {
-            phrases.push_back(app::normalizeSpeech(*text));
+            phrases.emplace_back(*text, voices.recognitionLanguage(id));
         }
     }
-    for (const auto& text : app::testGrammarExtraPhrases()) {
-        phrases.push_back(app::normalizeSpeech(text));
+    if (options.language == QLatin1String("en")) {
+        for (const auto& text : app::testGrammarExtraPhrases()) {
+            phrases.emplace_back(text, "en");
+        }
     }
     return phrases;
 }
 
-void printGrammar(const std::vector<std::string>& phrases) {
-    print(QStringLiteral("Grammar (%1 phrases + say again, stand by; anything else is rejected):").arg(phrases.size()));
-    QString line;
-    for (const auto& phrase : phrases) {
-        const QString item = QString::fromStdString(phrase) + QStringLiteral(" | ");
-        if (line.size() + item.size() > 100) {
-            print(QStringLiteral("  ") + line);
-            line.clear();
+void printGrammar(const app::GrammarByLanguage& grammars) {
+    for (const auto& [language, phrases] : grammars) {
+        print(QStringLiteral("Grammar of the %1 model (%2 phrases, anything else is rejected):")
+                  .arg(QString::fromStdString(language))
+                  .arg(phrases.size()));
+        QString line;
+        for (const auto& phrase : phrases) {
+            const QString item = QString::fromStdString(phrase) + QStringLiteral(" | ");
+            if (line.size() + item.size() > 100) {
+                print(QStringLiteral("  ") + line);
+                line.clear();
+            }
+            line += item;
         }
-        line += item;
-    }
-    if (!line.isEmpty()) {
-        print(QStringLiteral("  ") + line);
+        if (!line.isEmpty()) {
+            print(QStringLiteral("  ") + line);
+        }
     }
 }
+
+/** A recognizer that only keeps the grammar the application asks for and gives back the results it is handed */
+class ReplayRecognizer final : public app::SpeechRecognizerPort {
+public:
+    [[nodiscard]] bool available() const override { return true; }
+    [[nodiscard]] std::string unavailableReason() const override { return {}; }
+    [[nodiscard]] std::vector<std::string> inputDevices() const override { return {}; }
+    void setLanguage(const std::string&) override {}
+    void setGrammar(const std::vector<std::string>&) override {}
+    void setGrammars(const app::GrammarByLanguage& value) override { grammars = value; }
+    void start(const std::string&) override { running_ = true; }
+    void stop() override { running_ = false; }
+    [[nodiscard]] bool running() const override { return running_; }
+    void setSuspended(bool) override {}
+    [[nodiscard]] std::vector<app::SpeechResult> takeResults() override { return std::exchange(results, {}); }
+
+    app::GrammarByLanguage grammars;
+    std::vector<app::SpeechResult> results;
+
+private:
+    bool running_ = false;
+};
 
 }  // namespace
 
@@ -91,6 +131,7 @@ int runListDevices() {
 
 int runListenFile(const ListenOptions& options) {
     infra::VoskRecognizer recognizer(infra::defaultVoskLocations());
+    recognizer.setLanguage(options.language.toStdString());
     if (!recognizer.available()) {
         print(QStringLiteral("Speech recognition not available: %1").arg(QString::fromStdString(recognizer.unavailableReason())));
         return 2;
@@ -102,45 +143,90 @@ int runListenFile(const ListenOptions& options) {
         return 2;
     }
     auto api = infra::VoskApi::load(infra::defaultVoskLocations().libraryDirs, &error);
-    infra::VoskDecoder decoder(api);
-    const QString model = recognizer.modelPath(options.language.toStdString());
-    const auto loadStart = std::chrono::steady_clock::now();
-    if (!decoder.loadModel(model, &error)) {
-        print(error);
-        return 2;
-    }
-    const auto phrases = testPhrases(options.voicesDir, options.language);
-    if (options.dictation) {
-        decoder.setDictation(true);
-        print(QStringLiteral("Free dictation (no grammar)"));
-    } else {
-        decoder.setGrammar(phrases);
-        printGrammar(phrases);
-    }
-    print(QStringLiteral("Model %1 loaded in %2 ms").arg(model).arg(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - loadStart).count()));
 
-    const auto report = infra::feedOffline(decoder, *audio);
-    print(QStringLiteral("%1: %2 s of audio at %3 Hz, decoded in %4 ms").arg(options.file).arg(audio->seconds(), 0, 'f', 2).arg(audio->sampleRate).arg(report.decodeSeconds * 1000.0, 0, 'f', 0));
+    // the models of the language of the voice, and the grammar exactly as the application asks for it
+    const auto loadStart = std::chrono::steady_clock::now();
+    infra::MultiDecoder decoder(api);
+    for (const auto& language : recognizer.neededLanguages()) {
+        const QString model = recognizer.modelPath(language);
+        if (!decoder.addModel(language, model, &error)) {
+            print(error);
+            return 2;
+        }
+        print(QStringLiteral("Model %1 (%2)").arg(QString::fromStdString(language), model));
+    }
+    print(QStringLiteral("Models loaded in %1 ms")
+              .arg(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - loadStart).count()));
+
+    ReplayRecognizer replay;
+    app::VoiceControl control;
+    class ConsoleLog final : public app::DiagnosticLog {
+    public:
+        void info(const std::string&) override {}
+        void warning(const std::string& message) override { print(QString::fromStdString(message)); }
+    } log;
+    control.attach(&replay, nullptr, &log);
+    app::Settings settings;
+    settings.operationMode = app::OperationMode::VoiceRecognition;
+    settings.voiceLanguage = options.language.toStdString();
+    control.configure(settings);
+    control.setPrimaryPhrases(testPhrases(options), {});
+    control.toggleHardMute();
+    const std::string voiceLanguage = options.language.toStdString();
+    if (options.dictation) {
+        decoder.setDictation(true, voiceLanguage);
+        print(QStringLiteral("Free dictation (no grammar) with the %1 model").arg(options.language));
+    } else {
+        decoder.setGrammars(replay.grammars);
+        printGrammar(replay.grammars);
+    }
+
+    // what each model hears on its own, then what the application makes of the audio heard by all of them
+    const auto describe = [](const app::SpeechResult& result) {
+        return QStringLiteral("\"%1\"  confidence %2").arg(QString::fromStdString(result.text)).arg(result.confidence, 0, 'f', 2);
+    };
+    print(QStringLiteral("%1: %2 s of audio at %3 Hz, %4 ms of silence before it")
+              .arg(options.file)
+              .arg(audio->seconds(), 0, 'f', 2)
+              .arg(audio->sampleRate)
+              .arg(options.leadMs));
+    if (!options.dictation && replay.grammars.size() > 1) {
+        for (const auto& [language, phrases] : replay.grammars) {
+            infra::VoskDecoder single(api);
+            single.loadModel(recognizer.modelPath(language), &error);
+            single.setGrammar(phrases);
+            const auto alone = infra::feedOffline(single, *audio, options.leadMs);
+            QString heard;
+            for (const auto& result : alone.results) {
+                heard += (heard.isEmpty() ? QString() : QStringLiteral(" | ")) + describe(result);
+            }
+            print(QStringLiteral("  %1 model alone: %2")
+                      .arg(QString::fromStdString(language), heard.isEmpty() ? QStringLiteral("nothing") : heard));
+        }
+    }
+    const auto report = infra::feedOffline(decoder, *audio, options.leadMs);
+    print(QStringLiteral("  decoded in %1 ms with %2 active model(s)")
+              .arg(report.decodeSeconds * 1000.0, 0, 'f', 0)
+              .arg(decoder.activeLanguages().size()));
     if (report.results.empty()) {
         print(QStringLiteral("  nothing recognized (silence or noise)"));
     }
+    replay.results = report.results;
+    for (const auto& heard : control.poll()) {
+        print(QStringLiteral("  %1").arg(QString::fromStdString(heard.describe())));
+    }
+    std::string transcript;
     for (const auto& result : report.results) {
-        const bool accepted = !result.unknownWords && result.confidence >= app::VoiceControl::MIN_CONFIDENCE;
-        print(QStringLiteral("  \"%1\"  confidence %2  %3  end of speech to result %4 ms")
-                  .arg(QString::fromStdString(result.text))
-                  .arg(result.confidence, 0, 'f', 2)
-                  .arg(accepted ? QStringLiteral("ACCEPTED") : QStringLiteral("rejected"))
-                  .arg(result.endpointDelayMs));
+        transcript += (transcript.empty() ? "" : " ") + result.text;
     }
     if (options.dictation) {
         // what a spoken briefing would make of it
-        std::string transcript;
-        for (const auto& result : report.results) {
-            transcript += (transcript.empty() ? "" : " ") + result.text;
-        }
         for (const auto kind : {domain::BriefingKind::Takeoff, domain::BriefingKind::Approach}) {
             QString line;
-            for (const auto& [key, value] : b38m::parseSpokenBriefing(kind, transcript)) {
+            const auto values = options.aircraft == QStringLiteral("a32x")
+                                    ? a32x::A32xModule().parseSpokenBriefing(kind, transcript, voiceLanguage)
+                                    : b38m::B38mModule().parseSpokenBriefing(kind, transcript, voiceLanguage);
+            for (const auto& [key, value] : values) {
                 line += QStringLiteral(" %1=%2").arg(QString::fromStdString(key), QString::fromStdString(value));
             }
             print(QStringLiteral("%1 briefing understood:%2")
@@ -158,8 +244,6 @@ int runListen(const ListenOptions& options) {
         print(QStringLiteral("Speech recognition not available: %1").arg(QString::fromStdString(recognizer.unavailableReason())));
         return 2;
     }
-    const auto phrases = testPhrases(options.voicesDir, options.language);
-    printGrammar(phrases);
 
     // the same judgement as the application: unmuted, every phrase of the grammar counts as what the captain can say
     class ConsoleLog final : public app::DiagnosticLog {
@@ -174,12 +258,12 @@ int runListen(const ListenOptions& options) {
     settings.audioInputDevice = options.device.toStdString();
     settings.voiceLanguage = options.language.toStdString();
     control.configure(settings);
-    control.setPrimaryPhrases(phrases);
+    control.setPrimaryPhrases(testPhrases(options), {});
     control.toggleHardMute();  // the primary button of the application: listening
 
     print(QStringLiteral("Listening on %1. Say a phrase of the grammar, wait for the result. Ctrl+C quits.")
               .arg(options.device.isEmpty() ? QStringLiteral("the default input device") : options.device));
-    print(QStringLiteral("(the first start loads the model: about a second)"));
+    print(QStringLiteral("(the first start loads the models: about a second)"));
     QTimer poll;
     QObject::connect(&poll, &QTimer::timeout, [&control] {
         for (const auto& heard : control.poll()) {

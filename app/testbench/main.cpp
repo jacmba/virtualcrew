@@ -12,11 +12,13 @@
 #include <QTimer>
 
 #include "ControlPanel.h"
+#include "FenixAircraft.h"
 #include "FlightScenario.h"
 #include "ListenMode.h"
 #include "ScreenshotMode.h"
 #include "SimulatedAircraft.h"
 #include "TimelineMode.h"
+#include "aircraft/a32x/A32xModule.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "application/AircraftRegistry.h"
 #include "application/CrewSession.h"
@@ -55,6 +57,22 @@ bool hasOption(int argc, char* argv[], const char* name) {
 }
 
 }  // namespace
+
+namespace vc::testbench {
+
+/** The simulated aircraft of the interactive testbench: a parked, cold and dark Fenix A320 or 737 MAX */
+void applyAircraft(SimulatedAircraft& simulator, FlightScenario& scenario, bool fenix) {
+    scenario.setAirframe(fenix ? FlightScenario::Airframe::A320 : FlightScenario::Airframe::B38m);
+    if (fenix) {
+        simulator.setPreset(SimulatedAircraft::PRESET_FENIX_A320);
+        initializeParkedFenix(simulator);
+    } else {
+        simulator.setPreset(SimulatedAircraft::PRESET_B38M);
+        initializeParkedAircraft(simulator, false);
+    }
+}
+
+}  // namespace vc::testbench
 
 int main(int argc, char* argv[]) {
     // --offscreen / --screenshots: no window on the desktop (used by docs/manual/capture_screenshots.py)
@@ -97,7 +115,11 @@ int main(int argc, char* argv[]) {
     parser.addOption({"listen", "Speech recognition: listens to the microphone and prints every recognition (Ctrl+C quits)."});
     parser.addOption({"listen-file", "Speech recognition: recognizes a WAV file and prints the result and timing.", "wav"});
     parser.addOption({"dictation", "Speech recognition: with --listen-file, free dictation as in a spoken briefing, and what the briefing parser understands."});
+    parser.addOption({"aircraft", "Aircraft module: b38m (Boeing 737 MAX 8, default) or a32x (Fenix A320). Selects the simulated aircraft of the timeline and of the interactive testbench, and the briefing parser of --dictation.", "module", "b38m"});
     parser.addOption({"device", "Speech recognition: audio input device by name (default: the system default).", "name"});
+    parser.addOption({"language", "Speech recognition: voice language, en (default) or es.", "code", "en"});
+    parser.addOption({"expect", "Speech recognition: the phrases to listen for instead of the test grammar, separated by ';', each one with the language of its model, e.g. \"en:up and off;es:tren arriba\".", "phrases"});
+    parser.addOption({"lead-ms", "Speech recognition: with --listen-file, milliseconds of silence before the audio (default 1000).", "ms", "1000"});
     parser.addOption({"list-devices", "Speech recognition: lists the audio input devices."});
     parser.process(application);
     const QString voicesDir = parser.isSet("voices") ? parser.value("voices") : QStringLiteral(VC_VOICES_DIR);
@@ -109,13 +131,24 @@ int main(int argc, char* argv[]) {
         vc::testbench::ListenOptions options;
         options.voicesDir = voicesDir;
         options.device = parser.value("device");
+        options.language = parser.value("language");
+        options.expect = parser.value("expect");
+        options.leadMs = parser.value("lead-ms").toInt();
         if (parser.isSet("listen-file")) {
             options.file = parser.value("listen-file");
             options.dictation = parser.isSet("dictation");
+            options.aircraft = parser.value("aircraft");
             return vc::testbench::runListenFile(options);
         }
         return vc::testbench::runListen(options);
     }
+
+    const QString aircraftModule = parser.value("aircraft").toLower();
+    if (aircraftModule != "b38m" && aircraftModule != "a32x") {
+        std::fprintf(stderr, "--aircraft must be b38m or a32x\n");
+        return 2;
+    }
+    const bool fenix = aircraftModule == "a32x";
 
     if (parser.isSet("timeline")) {
         const QString policy = parser.value("ssr").toLower();
@@ -131,6 +164,7 @@ int main(int argc, char* argv[]) {
         options.cabinCrew = !parser.isSet("no-cabin");
         options.dispatcher = !parser.isSet("no-dispatcher");
         options.voicesDir = voicesDir;
+        options.aircraft = aircraftModule;
         return vc::testbench::runTimeline(options);
     }
 
@@ -139,8 +173,18 @@ int main(int argc, char* argv[]) {
     vc::testbench::FlightScenario scenario(simulator);
     // a parked, cold and dark 737 as in the timeline (several switches are 0 ON, the start switches 0 GND), and the
     // engines start when the first officer sets their switch to GND on the order of the captain
-    vc::testbench::initializeParkedAircraft(simulator, false);
+    // (or a cold and dark Fenix A320 with --aircraft a32x: its engines start with ENG MODE and the masters)
+    vc::testbench::applyAircraft(simulator, scenario, fenix);
     scenario.setEngineStartFollowsSwitches(true);
+    // the aircraft selector of the panel loads the cold and dark aircraft of the choice
+    QObject::connect(&simulator, &vc::testbench::SimulatedAircraft::aircraftChanged, [&] {
+        const int preset = simulator.presetIndex();
+        if (preset == vc::testbench::SimulatedAircraft::PRESET_FENIX_A320 ||
+            preset == vc::testbench::SimulatedAircraft::PRESET_B38M) {
+            vc::testbench::applyAircraft(simulator, scenario, preset == vc::testbench::SimulatedAircraft::PRESET_FENIX_A320);
+            scenario.start(vc::testbench::FlightScenario::Step::Parked);
+        }
+    });
     // the taxi in lasts until the captain parks (button of the panel), not a fixed time that would cut the engines off
     // in the middle of the after landing flow
     scenario.setHold(vc::testbench::FlightScenario::Step::TaxiIn, true);
@@ -152,6 +196,7 @@ int main(int argc, char* argv[]) {
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
+    registry.add(std::make_unique<vc::a32x::A32xModule>());
 
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;

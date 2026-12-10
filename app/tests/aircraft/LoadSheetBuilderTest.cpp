@@ -5,7 +5,7 @@
 #include <string>
 
 #include "aircraft/b38m/B38mVariables.h"
-#include "aircraft/b38m/LoadSheetBuilder.h"
+#include "aircraft/b38m/B38mLoadSheet.h"
 #include "domain/VariableReader.h"
 
 using namespace vc;
@@ -162,11 +162,11 @@ TEST(LoadSheetBuilder, ImplausibleValuesAreMissing) {
 }
 
 TEST(LoadSheetBuilder, StationsAreClassifiedByTheirName) {
-    using b38m::StationKind;
-    EXPECT_EQ(b38m::classifyStation("Captain"), StationKind::Crew);
-    EXPECT_EQ(b38m::classifyStation("CO-PILOT"), StationKind::Crew);
-    EXPECT_EQ(b38m::classifyStation("Forward cargo hold"), StationKind::Cargo);
-    EXPECT_EQ(b38m::classifyStation("BAGGAGE 2"), StationKind::Cargo);
-    EXPECT_EQ(b38m::classifyStation("Rows 1-10"), StationKind::Passengers);
-    EXPECT_EQ(b38m::classifyStation("  "), StationKind::Unknown);
+    using app::crew::StationKind;
+    EXPECT_EQ(app::crew::classifyStation("Captain"), StationKind::Crew);
+    EXPECT_EQ(app::crew::classifyStation("CO-PILOT"), StationKind::Crew);
+    EXPECT_EQ(app::crew::classifyStation("Forward cargo hold"), StationKind::Cargo);
+    EXPECT_EQ(app::crew::classifyStation("BAGGAGE 2"), StationKind::Cargo);
+    EXPECT_EQ(app::crew::classifyStation("Rows 1-10"), StationKind::Passengers);
+    EXPECT_EQ(app::crew::classifyStation("  "), StationKind::Unknown);
 }

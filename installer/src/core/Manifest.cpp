@@ -24,7 +24,9 @@ std::string serializeManifest(const InstallManifest& m)
         put("communityFolder", f);
     }
     put("shortcut", m.shortcutPath);
-    put("manualShortcut", m.manualShortcutPath);
+    for (const auto& f : m.manualShortcutPaths) {
+        put("manualShortcut", f);
+    }
     put("registry", m.registry ? L"1" : L"0");
     for (const auto& f : m.files) {
         put("file", f);
@@ -82,7 +84,10 @@ std::optional<InstallManifest> parseManifest(std::string_view text)
         } else if (key == "shortcut") {
             m.shortcutPath = value;
         } else if (key == "manualShortcut") {
-            m.manualShortcutPath = value;
+            // repeated; manifests of 0.5/0.6 have a single key (possibly empty)
+            if (!value.empty()) {
+                m.manualShortcutPaths.push_back(value);
+            }
         } else if (key == "registry") {
             m.registry = value == L"1";
         } else if (key == "file") {

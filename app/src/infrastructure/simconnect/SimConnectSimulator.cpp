@@ -42,6 +42,8 @@ enum DefineId : DWORD {
     DefSimTime = 6,
     DefTexts = 7,
     DefSetFirst = 100,
+    // Data definitions and requests of the probe share one id space
+    ProbeFirst = 100000,
 };
 
 // Data requests
@@ -128,7 +130,7 @@ double readDouble(const void* data) {
 }  // namespace
 
 SimConnectSimulator::SimConnectSimulator()
-    : varsDefineId_(DefVarsA), nextClientEvent_(EvtClientFirst), nextSetDefine_(DefSetFirst) {
+    : varsDefineId_(DefVarsA), nextClientEvent_(EvtClientFirst), nextSetDefine_(DefSetFirst), nextProbeId_(ProbeFirst) {
     primaryVariable_.request = app::SimulatorRequest::PrimaryButton;
     primaryVariable_.defineId = DefButtonPrimary;
     primaryVariable_.requestId = ReqButtonPrimary;
@@ -197,6 +199,8 @@ void SimConnectSimulator::setupConnection() {
     enumerateTimer_.invalidate();
     nextClientEvent_ = EvtClientFirst;
     nextSetDefine_ = DefSetFirst;
+    probeChunks_.clear();  // the ids of the previous connection are gone
+    nextProbeId_ = ProbeFirst;
     primaryVariable_.variable.clear();
     secondaryVariable_.variable.clear();
     inFlight_ = false;
@@ -233,10 +237,12 @@ void SimConnectSimulator::setupConnection() {
               "request ABSOLUTE TIME");
 
     applyVariableSubscription();
+    applyProbe();
     applyBindings();
 }
 
 void SimConnectSimulator::closeConnection() {
+    probeChunks_.clear();
     if (handle_ != nullptr) {
         SimConnect_Close(static_cast<HANDLE>(handle_));
         handle_ = nullptr;
@@ -329,6 +335,7 @@ void SimConnectSimulator::onException(const void* raw) {
     const auto* m = static_cast<const SIMCONNECT_RECV_EXCEPTION*>(raw);
     qWarning("SimConnect: exception %lu (send id %lu, parameter %lu)", static_cast<unsigned long>(m->dwException),
              static_cast<unsigned long>(m->dwSendID), static_cast<unsigned long>(m->dwIndex));
+    onProbeException(m->dwSendID, m->dwException);
 }
 
 void SimConnectSimulator::onEvent(const void* raw) {
@@ -436,6 +443,9 @@ void SimConnectSimulator::onSimObjectData(const void* raw) {
             break;
         }
         default:
+            if (m->dwRequestID >= ProbeFirst) {
+                onProbeData(raw);
+            }
             break;
     }
 }
@@ -678,6 +688,142 @@ void SimConnectSimulator::applyVariableSubscription() {
     }
 }
 
+// --- Probe (diagnostic) -----------------------------------------------------------------------------------------------
+
+namespace {
+// The L: variables of the probe share a definition in groups of this size
+constexpr std::size_t kProbeChunk = 40;
+}  // namespace
+
+void SimConnectSimulator::probeSubscribe(const std::vector<app::VariableSpec>& variables) {
+    if (variables == probeSpecs_) {
+        return;
+    }
+    probeSpecs_ = variables;
+    if (probeSpecs_.empty()) {
+        probeValues_ = domain::VariableSnapshot();
+        probeProblems_.clear();
+    }
+    applyProbe();
+}
+
+std::vector<std::string> SimConnectSimulator::takeProbeProblems() {
+    return std::exchange(probeProblems_, {});
+}
+
+void SimConnectSimulator::clearProbe() {
+    if (handle_ != nullptr) {
+        auto* h = static_cast<HANDLE>(handle_);
+        for (const auto& chunk : probeChunks_) {
+            SimConnect_RequestDataOnSimObject(h, chunk.id, chunk.id, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,
+                                              SIMCONNECT_PERIOD_NEVER);
+            SimConnect_ClearDataDefinition(h, chunk.id);
+        }
+    }
+    probeChunks_.clear();
+}
+
+void SimConnectSimulator::applyProbe() {
+    clearProbe();
+    if (handle_ == nullptr || probeSpecs_.empty()) {
+        return;
+    }
+    auto* h = static_cast<HANDLE>(handle_);
+
+    const auto lastSendId = [h] {
+        DWORD id = 0;
+        SimConnect_GetLastSentPacketID(h, &id);
+        return static_cast<unsigned long>(id);
+    };
+    // One definition per chunk; its id is also the request id. Ids are never reused, so a late message of an old
+    // layout is recognised (unknown id) and dropped. Chunks are addressed by index: the vector grows.
+    const auto newChunk = [&]() {
+        ProbeChunk chunk;
+        chunk.id = nextProbeId_++;
+        probeChunks_.push_back(std::move(chunk));
+        return probeChunks_.size() - 1;
+    };
+    const auto addVariable = [&](std::size_t index, const app::VariableSpec& spec) {
+        ProbeChunk& chunk = probeChunks_[index];
+        const std::string name = simConnectName(spec.name);
+        const std::string unit = unitOrNumber(spec.unit);
+        if (SUCCEEDED(SimConnect_AddToDataDefinition(h, chunk.id, name.c_str(), unit.c_str(),
+                                                     SIMCONNECT_DATATYPE_FLOAT64))) {
+            chunk.names.push_back(spec.name);
+            chunk.sendIds.push_back(lastSendId());
+        } else {
+            probeProblems_.push_back("cannot define " + spec.name);
+        }
+    };
+    const auto request = [&](std::size_t index) {
+        ProbeChunk& chunk = probeChunks_[index];
+        if (chunk.names.empty()) {
+            return;
+        }
+        if (SUCCEEDED(SimConnect_RequestDataOnSimObject(h, chunk.id, chunk.id, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,
+                                                        SIMCONNECT_PERIOD_VISUAL_FRAME,
+                                                        SIMCONNECT_DATA_REQUEST_FLAG_CHANGED))) {
+            chunk.sendIds.push_back(lastSendId());
+        }
+    };
+
+    std::optional<std::size_t> locals;  // the chunk of L: variables being filled
+    for (const auto& spec : probeSpecs_) {
+        if (hasPrefix(spec.name, "L:")) {
+            if (!locals || probeChunks_[*locals].names.size() >= kProbeChunk) {
+                if (locals) {
+                    request(*locals);
+                }
+                locals = newChunk();
+            }
+            addVariable(*locals, spec);
+        } else if (hasPrefix(spec.name, "A:")) {
+            // On its own: the simulator rejects a whole definition for one unknown variable
+            const std::size_t index = newChunk();
+            addVariable(index, spec);
+            request(index);
+        } else {
+            probeProblems_.push_back("unsupported variable (needs an L: or A: prefix): " + spec.name);
+        }
+    }
+    if (locals) {
+        request(*locals);
+    }
+}
+
+void SimConnectSimulator::onProbeData(const void* raw) {
+    const auto* m = static_cast<const SIMCONNECT_RECV_SIMOBJECT_DATA*>(raw);
+    const auto* data = reinterpret_cast<const char*>(&m->dwData);
+    const std::size_t headerSize = static_cast<std::size_t>(data - static_cast<const char*>(raw));
+    const std::size_t available = m->dwSize > headerSize ? m->dwSize - headerSize : 0;
+    const auto it = std::find_if(probeChunks_.begin(), probeChunks_.end(),
+                                 [&](const ProbeChunk& chunk) { return chunk.id == m->dwRequestID; });
+    if (it == probeChunks_.end() || m->dwDefineCount != it->names.size() || available < it->names.size() * sizeof(double)) {
+        return;
+    }
+    for (std::size_t i = 0; i < it->names.size(); ++i) {
+        probeValues_.set(it->names[i], readDouble(data + i * sizeof(double)));
+    }
+}
+
+void SimConnectSimulator::onProbeException(unsigned long sendId, unsigned long exception) {
+    for (const auto& chunk : probeChunks_) {
+        if (std::find(chunk.sendIds.begin(), chunk.sendIds.end(), sendId) == chunk.sendIds.end()) {
+            continue;
+        }
+        std::string names;
+        for (std::size_t i = 0; i < chunk.names.size() && i < 3; ++i) {
+            names += (i == 0 ? "" : ", ") + chunk.names[i];
+        }
+        if (chunk.names.size() > 3) {
+            names += ", ...";
+        }
+        probeProblems_.push_back("the simulator rejected " + names + " (SimConnect exception " +
+                                 std::to_string(exception) + ")");
+        return;
+    }
+}
+
 void SimConnectSimulator::enumerateInputEvents() {
     enumerateTimer_.start();
     if (handle_ != nullptr) {
@@ -841,6 +987,7 @@ void SimConnectSimulator::executeAction(const domain::CockpitAction& action) {
             }
             break;
         }
+        case Kind::StepVariable:
         case Kind::SetVariable: {
             if (!hasPrefix(action.name, "L:") && !hasPrefix(action.name, "A:")) {
                 qWarning("SimConnect: cannot set \"%s\" (needs an L: or A: prefix)", action.name.c_str());
@@ -857,6 +1004,15 @@ void SimConnectSimulator::executeAction(const domain::CockpitAction& action) {
                 it = setDefines_.emplace(action.name, defineId).first;
             }
             double value = action.value;
+            if (action.kind == Kind::StepVariable) {
+                // a counter: the current value as last read plus the step (an unwritten L-var reads 0)
+                const double current = values_.read(action.name);
+                if (std::isnan(current) && !hasPrefix(action.name, "L:")) {
+                    qWarning("SimConnect: cannot step \"%s\" (not subscribed)", action.name.c_str());
+                    return;
+                }
+                value = (std::isnan(current) ? 0.0 : current) + action.value;
+            }
             succeeded(SimConnect_SetDataOnSimObject(h, it->second, SIMCONNECT_OBJECT_ID_USER_AIRCRAFT,
                                                     SIMCONNECT_DATA_SET_FLAG_DEFAULT, 1,
                                                     static_cast<DWORD>(sizeof(value)), &value),

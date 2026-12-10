@@ -30,7 +30,7 @@ struct LoadSheetZone {
  * Weights in kilograms, the balance in percent of the mean aerodynamic chord.
  */
 struct LoadSheet {
-    /** Registration (ATC ID), airline and flight number as set in the simulator */
+    /** Registration, airline and flight number: those of the SimBrief OFP if there is one, else (ATC ID...) as set in the simulator */
     std::optional<std::string> registration;
     std::optional<std::string> airline;
     std::optional<std::string> flightNumber;
@@ -57,7 +57,10 @@ struct LoadSheet {
     std::optional<double> fuel;
     std::optional<double> tow;
     std::optional<double> maxTow;
-    /** The simulator does not know the flight plan: the trip fuel, and so the landing weight, are never known */
+    /**
+     * The simulator does not know the flight plan: the trip fuel, and so the landing weight, come from the latest
+     * SimBrief OFP of the pilot (see applyFlightPlan); without it they stay empty
+     */
     std::optional<double> tripFuel;
     std::optional<double> law;
     std::optional<double> maxLaw;

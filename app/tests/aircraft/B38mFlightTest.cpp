@@ -13,8 +13,8 @@
 #include "aircraft/b38m/checklists/B38mChecklists.h"
 #include "aircraft/b38m/checks/FlightControlCheck.h"
 #include "aircraft/b38m/flows/B38mFlows.h"
-#include "aircraft/b38m/monitors/CabinMonitor.h"
-#include "aircraft/b38m/monitors/DispatcherMonitor.h"
+#include "application/crew/CabinMonitor.h"
+#include "application/crew/DispatcherMonitor.h"
 #include "domain/Crew.h"
 #include "domain/SessionVariables.h"
 
@@ -2351,7 +2351,7 @@ TEST(B38mFlight, CabinCrewEventsOfThePreflightHappenOnceAtTheirTime) {
     ASSERT_TRUE(flight.said("PA:attendantDoorsArm"));
     EXPECT_GT(flight.speechTime("PA:attendantDoorsArm"), 24 * 60 * 1000);
     EXPECT_EQ(flight.speechTime("FA:attendantDoorsArmed") - flight.speechTime("PA:attendantDoorsArm"),
-              b38m::DOORS_ARMED_DELAY_MS);
+              app::crew::DOORS_ARMED_DELAY_MS);
     // doors-armed thank-you is the second PF:thankYou (the first answers the dispatcher at 15 min)
     EXPECT_GT(flight.speechIndex("PF:thankYou", 1), flight.speechIndex("FA:attendantDoorsArmed"));
     EXPECT_EQ(std::count(flight.spoken().begin(), flight.spoken().end(), "FA:attendantCabinReady"), 1);
@@ -2413,7 +2413,7 @@ TEST(B38mFlight, ALongAnnouncementOnTheCabinChannelDoesNotDelayTheFlowsOfTheFirs
 TEST(B38mFlight, TheDispatcherBringsTheLoadSheetOnceWithoutBlockingTheCrew) {
     Flight flight;
     ASSERT_TRUE(flight.crew().startFlight(0));
-    flight.run(b38m::DISPATCHER_AT_MS - 5000);
+    flight.run(app::crew::DISPATCHER_AT_MS - 5000);
     EXPECT_FALSE(flight.said("DI:dispatcherLoadSheet"));
     EXPECT_TRUE(flight.loadSheets().empty());
     flight.run(10000);
@@ -2435,7 +2435,7 @@ TEST(B38mFlight, TheDispatcherSettingIsIndependentOfTheCabinCrew) {
     Flight flight;
     flight.set(domain::session::CabinCrewEnabled, 0);
     ASSERT_TRUE(flight.crew().startFlight(0));
-    flight.run(b38m::DISPATCHER_AT_MS + 10000);
+    flight.run(app::crew::DISPATCHER_AT_MS + 10000);
     EXPECT_TRUE(flight.said("DI:dispatcherLoadSheet"));
     EXPECT_FALSE(flight.said("FA:attendantCabinReady"));
 }

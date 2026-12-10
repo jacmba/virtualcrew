@@ -20,6 +20,10 @@
 
 #include "FlightScenario.h"
 #include "SimulatedAircraft.h"
+#include "FenixAircraft.h"
+#include "aircraft/a32x/A32xModule.h"
+#include "aircraft/a32x/A32xVariables.h"
+#include "aircraft/a32x/checklists/A32xChecklists.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "aircraft/b38m/B38mVariables.h"
 #include "aircraft/b38m/checklists/B38mChecklists.h"
@@ -141,6 +145,7 @@ std::string describe(const domain::CockpitAction& action) {
     using Kind = domain::CockpitAction::Kind;
     switch (action.kind) {
         case Kind::SetVariable: return "SET " + action.name + " = " + number(action.value);
+        case Kind::StepVariable: return "STEP " + action.name + " += " + number(action.value);
         case Kind::InputEvent: return "INPUT B:" + action.name + " = " + number(action.value);
         case Kind::KeyEvent: break;
     }
@@ -165,17 +170,24 @@ public:
               spoke(voice, phrase, ms, cabin);
           }),
           settingsRepository_(settingsFile),
-          scenario_(simulator_) {
+          scenario_(simulator_),
+          fenix_(options.aircraft == "a32x") {
         app::Settings settings;
         settings.volume = 0.0;
         settings.cabinCrew = options.cabinCrew;
         settings.dispatcher = options.dispatcher;
         if (options.ivao) {
-            settings.aircraftOptions["b38m"]["ssrPolicy"] = "ivao";
+            settings.aircraftOptions[fenix_ ? "a32x" : "b38m"]["ssrPolicy"] = "ivao";
         }
         settingsRepository_.save(settings);
         settings_ = settings;
-        registry_.add(std::make_unique<b38m::B38mModule>());
+        if (fenix_) {
+            registry_.add(std::make_unique<a32x::A32xModule>());
+            simulator_.setPreset(SimulatedAircraft::PRESET_FENIX_A320);
+            scenario_.setAirframe(FlightScenario::Airframe::A320);
+        } else {
+            registry_.add(std::make_unique<b38m::B38mModule>());
+        }
         session_ = std::make_unique<app::CrewSession>(simulator_, voices_, settingsRepository_, clock_, registry_);
 
         simulator_.setActionObserver([this](const domain::CockpitActions& actions) { executed(actions); });
@@ -279,6 +291,13 @@ private:
         if (!recording_) {
             return;
         }
+        static const std::set<std::string> watchedFenix = {
+            "L:S_MIP_PARKING_BRAKE",          "A:SIM ON GROUND",
+            "A:GENERAL ENG COMBUSTION:1",     "A:GENERAL ENG COMBUSTION:2",
+            "A:TURB ENG REVERSE NOZZLE PERCENT:1", "A:SPOILERS LEFT POSITION",
+            "A:GEAR POSITION:0",              "A:INTERACTIVE POINT OPEN:0",
+            "SIM:JETWAY ATTACHED",            "SIM:STAIRS ATTACHED",
+        };
         static const std::set<std::string> watched = {
             "A:BRAKE PARKING POSITION",       "A:SIM ON GROUND",
             "A:GENERAL ENG STARTER:1",        "A:GENERAL ENG STARTER:2",
@@ -288,7 +307,7 @@ private:
             "SIM:STAIRS ATTACHED",
         };
         const std::string name = qname.toStdString();
-        if (watched.contains(name)) {
+        if ((fenix_ ? watchedFenix : watched).contains(name)) {
             add("scenario", "aircraft", name + " = " + number(value), RankPilot);
         }
     }
@@ -339,7 +358,9 @@ private:
     }
 
     void pilot();
+    void pilotFenix();
     void flightControlCheck();
+    void fenixFlightControlCheck();
     void initializeCockpit();
 
     TimelineOptions options_;
@@ -351,6 +372,8 @@ private:
     app::Settings settings_;
     app::AircraftRegistry registry_;
     FlightScenario scenario_;
+    /** The Fenix A320 flight (--aircraft a32x) instead of the 737 one */
+    bool fenix_;
     std::unique_ptr<app::CrewSession> session_;
 
     // recorder
@@ -395,6 +418,10 @@ private:
     bool finished_ = false;
     TimeMs finishedAt_ = 0;
     std::string failure_;
+    // Fenix pilot
+    bool engineStartBegan_ = false;
+    bool secondEngineStarted_ = false;
+    bool spoilersDisarmed_ = false;
 };
 
 void parkAircraft(SimulatedAircraft& simulator, bool night) {
@@ -466,7 +493,11 @@ void parkAircraft(SimulatedAircraft& simulator, bool night) {
 }
 
 void Timeline::initializeCockpit() {
-    parkAircraft(simulator_, options_.night);
+    if (fenix_) {
+        initializeParkedFenix(simulator_);
+    } else {
+        parkAircraft(simulator_, options_.night);
+    }
     scenario_.setClimbEnd(CLIMB_END_RA);
     scenario_.setHold(FlightScenario::Step::Cruise, true);
     scenario_.setHold(FlightScenario::Step::TaxiIn, true);
@@ -763,6 +794,218 @@ void Timeline::pilot() {
     }
 }
 
+void Timeline::fenixFlightControlCheck() {
+    // the pilot flying moves the sidestick (pitch, then roll) and the pedals: full deflection each way, then neutral
+    namespace fx = a32x::var;
+    struct Move {
+        std::string_view variable;
+        double value;
+        const char* what;
+    };
+    static constexpr Move moves[] = {
+        {fx::ElevatorPosition, -1.0, "sidestick full back"},  {fx::ElevatorPosition, 1.0, "sidestick full forward"},
+        {fx::ElevatorPosition, 0.0, "sidestick neutral"},     {fx::AileronPosition, -1.0, "sidestick full left"},
+        {fx::AileronPosition, 1.0, "sidestick full right"},   {fx::AileronPosition, 0.0, "sidestick neutral"},
+        {fx::RudderPosition, -1.0, "rudder full left"},       {fx::RudderPosition, 1.0, "rudder full right"},
+        {fx::RudderPosition, 0.0, "rudder neutral"},
+    };
+    const TimeMs now = clock_.nowMs();
+    if (checkStart_ < 0) {
+        checkStart_ = now;
+        checkStep_ = 0;
+    }
+    constexpr TimeMs FIRST_MOVE_MS = 2000;
+    constexpr TimeMs MOVE_MS = 1100;
+    while (checkStep_ < std::size(moves) &&
+           now - checkStart_ >= FIRST_MOVE_MS + static_cast<TimeMs>(checkStep_) * MOVE_MS) {
+        const auto& move = moves[checkStep_++];
+        pilotSets(std::string(move.variable), move.value, move.what);
+    }
+}
+
+void Timeline::pilotFenix() {
+    namespace fx = a32x::var;
+    const TimeMs now = clock_.nowMs();
+    const auto& status = session_->status();
+    const FlightPhase phase = status.phase;
+    const bool foIdle = status.flowName.empty() && status.runningCheck.empty() &&
+                        status.checklistStep == domain::ChecklistStep::None;
+    const bool quiet = now >= lastSpeechEnd_ + 400;
+    const bool canPress = quiet && now >= noPressUntil_;
+    const auto checklistDone = [&](const std::string& id) { return contains(status.doneChecklists, id); };
+    const auto value = [this](std::string_view name) { return simulator_.value(std::string(name)); };
+
+    if (!status.runningCheck.empty()) {
+        fenixFlightControlCheck();
+    } else {
+        checkStart_ = -1;
+    }
+
+    // Scenario steps driven by the pilot flying
+    if (takeoffRollAt_ >= 0 && now >= takeoffRollAt_) {
+        takeoffRollAt_ = -1;
+        pilotAction("Sets the thrust levers to FLX/MCT (takeoff roll)");
+        scenario_.start(FlightScenario::Step::TakeoffRoll);
+    }
+    if (taxiStartAt_ >= 0 && now >= taxiStartAt_) {
+        taxiStartAt_ = -1;
+        pilotAction("Releases the parking brake and taxies");
+        scenario_.start(FlightScenario::Step::Taxi);
+    }
+
+    // the dispatcher brought the load sheet: the pilot reviews it and signs half a minute later
+    if (held("signLoadSheet", status.loadSheetAvailable && !status.loadSheetSigned, 30000)) {
+        fire("signLoadSheet");
+        pilotAction("Reviews the load sheet in the window and signs it as \"J. Mba\"");
+        session_->signLoadSheet("J. Mba");
+    }
+
+    // Departure briefing during the preflight
+    if (!briefedTakeoff_ && status.takeoffBriefingAvailable && !status.takeoffBriefingDone &&
+        now - t0_ >= 20000 && now - briefTryMs_ >= 5000 && quiet) {
+        briefTryMs_ = now;
+        briefedTakeoff_ = true;
+        pilotAction("Departure briefing (runway 27L, SID LARA2A, initial altitude 5000, transition altitude 6000, "
+                    "CONF 2, FLEX 58, V1/VR/V2 140/145/150, packs OFF)");
+        session_->performBriefing(domain::BriefingKind::Takeoff, {{"runway", "27L"},
+                                                                  {"sid", "LARA2A"},
+                                                                  {"initialAltitude", "5000"},
+                                                                  {"transitionAltitude", "6000"},
+                                                                  {"conf", "2"},
+                                                                  {"flex", "58"},
+                                                                  {"v1", "140"},
+                                                                  {"vr", "145"},
+                                                                  {"v2", "150"},
+                                                                  {"packs", "OFF"},
+                                                                  {"engineFailure", "STANDARD"},
+                                                                  {"threats", "NONE"}});
+        noPressUntil_ = now + 1200;
+    }
+
+    // Arrival briefing in the cruise
+    if (phase == FlightPhase::Cruise && status.approachBriefingAvailable && !status.approachBriefingDone &&
+        held("approachBriefing", quiet && foIdle, 20000)) {
+        fire("approachBriefing");
+        pilotAction(std::string("Arrival briefing (runway 09, ILS, minimums 200, CONF FULL, autobrake MED, VAPP 138, "
+                                "go-around altitude 3000, ") +
+                    (options_.lastFlight ? "last flight YES)" : "last flight NO)"));
+        session_->performBriefing(domain::BriefingKind::Approach, {{"runway", "09"},
+                                                                   {"approach", "ILS"},
+                                                                   {"minimums", "200"},
+                                                                   {"conf", "FULL"},
+                                                                   {"autobrake", "MED"},
+                                                                   {"vapp", "138"},
+                                                                   {"goAroundAltitude", "3000"},
+                                                                   {"lastFlight", options_.lastFlight ? "YES" : "NO"},
+                                                                   {"threats", "NONE"}});
+        noPressUntil_ = now + 1200;
+    }
+
+    // Engine start: the pilot flying does it. ENG MODE to IGN/START and master 2 after the before start checklist, master 1
+    // when engine 2 is stable
+    if (phase == FlightPhase::BeforeStart && !engineStartBegan_ && checklistDone(a32x::checklist::BeforeStartBelow) &&
+        held("engineStart", quiet && foIdle, 3000)) {
+        engineStartBegan_ = true;
+        pilotSets(std::string(fx::EngineMode), 2.0, "ENG MODE selector to IGN/START");
+        pilotSets(std::string(fx::EngineMaster2), 1.0, "ENG MASTER 2 ON");
+    }
+    if (engineStartBegan_ && !secondEngineStarted_ && value(fx::Engine2N2) >= 56.0 &&
+        held("engineTwoStable", true, 3000)) {
+        secondEngineStarted_ = true;
+        pilotSets(std::string(fx::EngineMaster1), 1.0, "ENG MASTER 1 ON");
+    }
+
+    // After the after start flow: off the brake and taxi (the flight control check is done while taxiing)
+    if (phase == FlightPhase::AfterStart && status.nextAction == "Flight control check" && !taxiStarted_ &&
+        held("taxi", foIdle && quiet, 1500)) {
+        taxiStarted_ = true;
+        taxiStartAt_ = now + 500;
+    }
+
+    // The cruise is released when the approach checklist is read
+    if (!descentStarted_ && checklistDone(a32x::checklist::Approach) && held("descent", foIdle && quiet, 4000)) {
+        descentStarted_ = true;
+        pilotAction("Starts the descent (scenario Cruise -> Approach step)");
+        scenario_.setHold(FlightScenario::Step::Cruise, false);
+    }
+
+    // The rollout: off the runway the pilot flying disarms the ground spoilers (the cue of the after landing flow)
+    if (!spoilersDisarmed_ && phase == FlightPhase::Landing && value(fx::OnGround) > 0.5 &&
+        value(fx::GroundSpeed) < 28.0 && held("spoilers", true, 1500)) {
+        spoilersDisarmed_ = true;
+        pilotSets(std::string(fx::Speedbrake), 1.0, "Retracts the speedbrake lever (ground spoilers disarmed)");
+    }
+
+    // After landing: park once the flow is done, then shut the engines down
+    if (!parked_ && phase == FlightPhase::AfterLanding && scenario_.step() == FlightScenario::Step::TaxiIn &&
+        held("park", foIdle && quiet, 6000)) {
+        parked_ = true;
+        pilotAction("Stops at the gate, sets the parking brake");
+        scenario_.parkWithEnginesRunning();
+    }
+    if (parked_ && !shutDown_ && phase == FlightPhase::Parking && held("shutdown", foIdle && quiet, 4000)) {
+        shutDown_ = true;
+        pilotSets(std::string(fx::EngineMaster1), 0.0, "ENG MASTER 1 OFF");
+        pilotSets(std::string(fx::EngineMaster2), 0.0, "ENG MASTER 2 OFF");
+    }
+
+    // Answer to the checklist item after the challenge of the pilot monitoring
+    if (status.checklistStep != domain::ChecklistStep::None) {
+        const std::string key = "respond:" + status.checklistName + "/" + status.checklistItem + "/" +
+                                std::to_string(static_cast<int>(status.checklistStep));
+        if (held(key, canPress, -1)) {
+            fire(key);
+            press("responds to " + status.checklistName + " / " + status.checklistItem);
+        }
+        return;
+    }
+
+    // Other requests and orders offered by the primary button
+    if (status.nextAction != lastActionLabel_) {
+        fire("act:" + lastActionLabel_);
+        lastActionLabel_ = status.nextAction;
+    }
+    if (!status.nextAction.empty()) {
+        const std::string key = "act:" + status.nextAction;
+        const std::string& label = status.nextAction;
+        const bool order = label.find("checklist") == std::string::npos && label != "Line-up" &&
+                           label != "Flight control check";
+        const bool repeatedTooSoon = order && lastOrderMs_.contains(label) && now - lastOrderMs_[label] < ORDER_REPEAT_MS;
+        const double ias = value(fx::IndicatedAirspeed);
+        const bool airborne = value(fx::OnGround) == 0.0;
+        // the pilot flying knows the limit speeds and the heights: the gear is called after the positive climb, the flaps
+        // are extended below their limit speed, retracted above 400 ft
+        bool possible = true;
+        const bool approach = phase == FlightPhase::Approach || phase == FlightPhase::GoAround;
+        if (label == "Gear up") {
+            possible = airborne;
+        } else if (label == "Flaps 1" || label == "Flaps 2" || label == "Flaps 3" || label == "Full flaps") {
+            if (approach) {
+                const double limit = label == "Flaps 1" ? 230.0 : label == "Flaps 2" ? 200.0 : label == "Flaps 3" ? 185.0 : 177.0;
+                possible = ias <= limit;
+            } else {
+                possible = airborne && value(fx::RadioAltitude) > 450.0;
+            }
+        } else if (label == "Flaps 0") {
+            possible = airborne && value(fx::RadioAltitude) > 450.0;
+        } else if (label == "Gear down") {
+            possible = ias <= 200.0;
+        }
+        // the pilot does not take off before "Cabin secure"
+        const bool cabinSecure = label != "Takeoff" || cabinSecureHeard_ || !settings_.cabinCrew;
+        // the flight control check is done while taxiing
+        const bool taxiing = label != "Flight control check" || phase == FlightPhase::Taxi;
+        if (held(key, foIdle && canPress && !repeatedTooSoon && possible && cabinSecure && taxiing, -1)) {
+            fire(key);
+            lastOrderMs_[label] = now;
+            press(label);
+            if (label == "Takeoff") {
+                takeoffRollAt_ = now + 1500;
+            }
+        }
+    }
+}
+
 std::string Timeline::fly() {
     initializeCockpit();
     scenario_.start(FlightScenario::Step::Parked);
@@ -777,7 +1020,7 @@ std::string Timeline::fly() {
         step();
     }
     if (session_->status().moduleName.empty()) {
-        return "The 737 MAX module was not activated";
+        return fenix_ ? "The Fenix A320 module was not activated" : "The 737 MAX module was not activated";
     }
 
     recording_ = true;
@@ -809,7 +1052,11 @@ std::string Timeline::fly() {
         if (now - lastRowMs_ > QUIET_LIMIT_MS) {
             return "Stuck: nothing happened for 25 simulated minutes";
         }
-        pilot();
+        if (fenix_) {
+            pilotFenix();
+        } else {
+            pilot();
+        }
     }
 }
 
@@ -898,8 +1145,10 @@ void Timeline::write(const std::string& failure) {
     };
 
     out << "# Virtual Crew flight timeline\n\n";
-    out << "Generated by `virtualcrew-testbench --timeline` (simulated time, real crew of the 737 MAX, "
-           "SimulatedAircraft + FlightScenario, scripted captain).\n\n";
+    out << (fenix_ ? "Generated by `virtualcrew-testbench --timeline --aircraft a32x` (simulated time, real crew of the "
+                     "Fenix A320, SimulatedAircraft + FlightScenario, scripted pilot flying).\n\n"
+                   : "Generated by `virtualcrew-testbench --timeline` (simulated time, real crew of the 737 MAX, "
+                     "SimulatedAircraft + FlightScenario, scripted captain).\n\n");
     out << "## Options\n\n";
     out << "- Lighting: " << (options_.night ? "night (E:TIME OF DAY 3)" : "day (E:TIME OF DAY 1)") << "\n";
     out << "- SSR policy: " << (options_.ivao ? "IVAO" : "VATSIM") << "\n";

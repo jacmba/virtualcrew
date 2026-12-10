@@ -11,7 +11,7 @@ namespace vc::app {
 
 /**
  * "Voice" of the sound effects (door knock, chimes): recordings shared by all the languages
- * (voices/effects/vcrew_effect_<snake>.wav)
+ * (voices/common/effects/vcrew_effect_<snake>.wav)
  */
 inline constexpr const char* EFFECTS_VOICE = "effects";
 
@@ -64,6 +64,16 @@ public:
     [[nodiscard]] virtual std::optional<std::string> text(const domain::PhraseId& phrase) const {
         (void)phrase;
         return std::nullopt;
+    }
+
+    /**
+     * Language of the speech recognition model that listens for the phrase, e.g. "en", "es": the "recognize" of its line
+     * in the catalogue (the checklists of the Spanish voice are English with a Spanish accent), or the language of the
+     * catalogue. Empty if not known.
+     */
+    [[nodiscard]] virtual std::string recognitionLanguage(const domain::PhraseId& phrase) const {
+        (void)phrase;
+        return {};
     }
 
     /**

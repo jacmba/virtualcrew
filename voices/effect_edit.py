@@ -1,8 +1,8 @@
 """
 Edits the sound effects of the virtual crew after their generation: cut, noise gate, fade out and level.
 
-The raw effect, as ElevenLabs produced it, is kept in the git-ignored voices/build/raw/effects/ folder; the edited one is
-written to voices/effects/. The edit of each effect comes from the "edit" object of its entry in the "effects" section
+The raw effect, as ElevenLabs produced it, is kept in the git-ignored voices/build/raw/common/effects/ folder; the edited one is
+written to voices/common/effects/. The edit of each effect comes from the "edit" object of its entry in the "effects" section
 of the catalogue (all fields optional):
 
     "edit": {"start": 0.15, "end": 1.8, "fadeOut": 0.15, "gateDb": -33, "peakDb": -6}
@@ -32,8 +32,10 @@ from pathlib import Path
 import numpy as np
 
 VOICES_DIR = Path(__file__).resolve().parent
-RAW_DIR = VOICES_DIR / 'build' / 'raw' / 'effects'
-EFFECTS_DIR = VOICES_DIR / 'effects'
+COMMON_DIR = VOICES_DIR / 'common'
+CATALOGUE = COMMON_DIR / 'effects.json'
+RAW_DIR = VOICES_DIR / 'build' / 'raw' / 'common' / 'effects'
+EFFECTS_DIR = COMMON_DIR / 'effects'
 
 
 def snake_case(phrase: str) -> str:
@@ -133,10 +135,9 @@ def process_file(raw: Path, final: Path, spec: dict) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument('--lang', default='en', help='catalogue with the effects (default: en)')
     parser.add_argument('--only', help='comma separated effect ids (default: all)')
     args = parser.parse_args()
-    catalogue = json.loads((VOICES_DIR / args.lang / 'phrases.json').read_text(encoding='utf-8'))
+    catalogue = json.loads(CATALOGUE.read_text(encoding='utf-8'))
     only = set(args.only.split(',')) if args.only else None
     for effect, config in catalogue.get('effects', {}).items():
         if only and effect not in only:

@@ -5,6 +5,7 @@
 #include <optional>
 
 #include "SimulatedAircraft.h"
+#include "aircraft/a32x/A32xVariables.h"
 
 namespace vc::testbench {
 
@@ -109,6 +110,12 @@ void FlightScenario::setEngines(bool running) {
     engine1_ = engine2_ = running;
     starter1_ = starter2_ = false;
     starterElapsed1_ = starterElapsed2_ = 0.0;
+    if (airframe_ == Airframe::A320) {
+        n2_[0] = n2_[1] = running ? A320_IDLE_N2 : 0.0;
+        // the masters of the cockpit follow (an engine does not run with its master OFF)
+        aircraft_.setValue(std::string(a32x::var::EngineMaster1), running ? 1.0 : 0.0);
+        aircraft_.setValue(std::string(a32x::var::EngineMaster2), running ? 1.0 : 0.0);
+    }
 }
 
 void FlightScenario::followStartSwitches(double dt) {
@@ -135,9 +142,40 @@ void FlightScenario::followStartSwitches(double dt) {
     }
 }
 
+void FlightScenario::followFenixEngines(double dt) {
+    namespace var = a32x::var;
+    struct Engine {
+        std::string_view master;
+        bool& engine;
+        bool& starter;
+        double& elapsed;
+    };
+    const bool startMode = std::lround(aircraft_.value(std::string(var::EngineMode))) == 2;
+    for (auto& e : {Engine{var::EngineMaster1, engine1_, starter1_, starterElapsed1_},
+                    Engine{var::EngineMaster2, engine2_, starter2_, starterElapsed2_}}) {
+        const bool master = aircraft_.value(std::string(e.master)) > 0.5;
+        if (e.engine && !master) {
+            e.engine = false;  // master OFF: fuel cut, the engine spools down
+        }
+        if (!e.engine && !e.starter && master && startMode) {
+            e.starter = true;  // ENG MODE IGN/START with the master ON: the start sequence begins
+            e.elapsed = 0.0;
+        } else if (e.starter) {
+            e.elapsed += dt;
+            if (!master) {
+                e.starter = false;
+            } else if (e.elapsed >= STARTER_SECONDS) {
+                e.starter = false;  // starter cutout at the end of the sequence: the engine runs on its own
+                e.engine = true;
+            }
+        }
+    }
+}
+
 void FlightScenario::enter(Step step) {
     step_ = step;
     elapsed_ = 0.0;
+    rolloutSpoilers_ = false;
     speedbrakeHandle_ = 0.0;
     reversers_ = 0.0;
     selectedAltitude_ = step == Step::Approach || step == Step::Landing ? APPROACH_SELECTED_ALTITUDE : CRUISE_ALTITUDE;
@@ -240,16 +278,34 @@ void FlightScenario::tick(qint64 elapsedMs) {
         radioAltitude_ = std::clamp(radioAltitude_ + verticalSpeed_ / 60.0 * dt, 0.0, CRUISE_ALTITUDE);
     };
 
+    if (airframe_ == Airframe::A320) {
+        if (followStartSwitches_) {
+            followFenixEngines(dt);
+        }
+        // the engines spool up with the starter and down after the shutdown
+        const bool running[2] = {engine1_, engine2_};
+        const bool starting[2] = {starter1_, starter2_};
+        const double elapsed[2] = {starterElapsed1_, starterElapsed2_};
+        for (int i = 0; i < 2; ++i) {
+            const double target = running[i] ? A320_IDLE_N2
+                                  : starting[i] ? A320_IDLE_N2 * std::clamp(elapsed[i] / STARTER_SECONDS, 0.0, 1.0)
+                                                : 0.0;
+            n2_[i] = target >= n2_[i] ? target : std::max(target, n2_[i] - 6.0 * dt);
+        }
+    }
+
     std::optional<Step> next;
     switch (step_) {
         case Step::Parked:
-            if (followStartSwitches_) {
+            if (followStartSwitches_ && airframe_ == Airframe::B38m) {
                 followStartSwitches(dt);
             }
             break;
         case Step::EngineStart:
             if (followStartSwitches_) {
-                followStartSwitches(dt);
+                if (airframe_ == Airframe::B38m) {
+                    followStartSwitches(dt);
+                }
                 break;
             }
             // engine 2 first, then engine 1; the step then waits for the user (before taxi)
@@ -257,6 +313,13 @@ void FlightScenario::tick(qint64 elapsedMs) {
             engine2_ = elapsed_ >= STARTER_SECONDS;
             starter1_ = elapsed_ >= ENGINE_START_INTERVAL && elapsed_ < ENGINE_START_INTERVAL + STARTER_SECONDS;
             engine1_ = elapsed_ >= ENGINE_START_INTERVAL + STARTER_SECONDS;
+            if (airframe_ == Airframe::A320) {
+                starterElapsed1_ = std::max(0.0, elapsed_ - ENGINE_START_INTERVAL);
+                starterElapsed2_ = elapsed_;
+                aircraft_.setValue(std::string(a32x::var::EngineMode), 2.0);
+                aircraft_.setValue(std::string(a32x::var::EngineMaster2), 1.0);
+                aircraft_.setValue(std::string(a32x::var::EngineMaster1), elapsed_ >= ENGINE_START_INTERVAL ? 1.0 : 0.0);
+            }
             break;
         case Step::Taxi: groundSpeed_ = approach(groundSpeed_, TAXI_SPEED, 3.0 * dt); break;
         case Step::TakeoffRoll:
@@ -308,6 +371,7 @@ void FlightScenario::tick(qint64 elapsedMs) {
                     throttle_ = 0.0;
                     speedbrakeHandle_ = 100.0;
                     reversers_ = 100.0;
+                    rolloutSpoilers_ = true;
                 }
             } else {
                 ias_ = groundSpeed_ = std::max(0.0, ias_ - ROLLOUT_DECELERATION * dt);
@@ -333,7 +397,61 @@ void FlightScenario::tick(qint64 elapsedMs) {
     }
 }
 
+double FlightScenario::fenixThrustLever() const {
+    constexpr double REVERSE = 1.0;
+    constexpr double IDLE = 2.0;
+    constexpr double CLIMB = 3.0;
+    switch (step_) {
+        case Step::TakeoffRoll: return takeoffDetent_;
+        case Step::InitialClimb: return radioAltitude_ < A320_THRUST_REDUCTION_RA ? takeoffDetent_ : CLIMB;
+        case Step::Cruise: return CLIMB;
+        case Step::Landing: return onGround_ && reversers_ > 0.0 ? REVERSE : IDLE;
+        default: return IDLE;
+    }
+}
+
+void FlightScenario::publishFenix() {
+    namespace var = a32x::var;
+    const auto set = [this](std::string_view name, double value) { aircraft_.setValue(std::string(name), value); };
+    set(var::OnGround, onGround_ ? 1.0 : 0.0);
+    set(var::IndicatedAirspeed, ias_);
+    set(var::GroundSpeed, groundSpeed_);
+    set(var::VerticalSpeed, verticalSpeed_);
+    set(var::RadioAltitude, radioAltitude_);
+    set(var::IndicatedAltitude, FIELD_ELEVATION + radioAltitude_);
+    set(var::PressureAltitude, FIELD_ELEVATION + radioAltitude_);
+    set(var::ParkingBrake, parkingBrake_ ? 1.0 : 0.0);
+    set(var::Pitch, onGround_ ? 0.0 : 3.0);
+    set(var::Bank, 0.0);
+    const double lever = fenixThrustLever();
+    set(var::ThrottleLeft, lever);
+    set(var::ThrottleRight, lever);
+    const bool running[2] = {engine1_, engine2_};
+    const bool starting[2] = {starter1_, starter2_};
+    const std::string_view combustion[2] = {var::Engine1Combustion, var::Engine2Combustion};
+    const std::string_view n1[2] = {var::Engine1N1, var::Engine2N1};
+    const std::string_view n2[2] = {var::Engine1N2, var::Engine2N2};
+    for (int i = 0; i < 2; ++i) {
+        set(combustion[i], running[i] || (starting[i] && n2_[i] >= 20.0) ? 1.0 : 0.0);
+        set(n2[i], n2_[i]);
+        set(n1[i], running[i] ? (lever >= 3.5 ? 88.0 : lever >= 2.5 ? 75.0 : 22.0) : n2_[i] * 0.3);
+    }
+    // the ground spoilers come out at the touchdown when armed (lever 0) and go in when the lever is retracted
+    const double speedbrake = aircraft_.value(std::string(var::Speedbrake));
+    set(var::SpoilersLeft, (rolloutSpoilers_ && speedbrake < 0.5) || speedbrake > 1.5 ? 100.0 : 0.0);
+    set(var::Reverser1, reversers_);
+    set(var::Reverser2, reversers_);
+    set(var::FcuAltitude, selectedAltitude_);
+    set(var::PerfV1, speedsSet_ ? V1 : 0.0);
+    set(var::PerfVr, speedsSet_ ? VR : 0.0);
+    set(var::PerfV2, speedsSet_ ? V2 : 0.0);
+}
+
 void FlightScenario::publish() {
+    if (airframe_ == Airframe::A320) {
+        publishFenix();
+        return;
+    }
     aircraft_.setValue(ON_GROUND, onGround_ ? 1.0 : 0.0);
     aircraft_.setValue(IAS, ias_);
     aircraft_.setValue(GROUND_SPEED, groundSpeed_);
