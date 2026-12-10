@@ -397,7 +397,7 @@ private:
     std::string failure_;
 };
 
-void Timeline::initializeCockpit() {
+void parkAircraft(SimulatedAircraft& simulator, bool night) {
     // a cold and dark aircraft on the ramp: lights and heating off (these switches are 1 = OFF), gear down, flaps up
     for (const auto name : {var::TaxiLight, var::WingLight, var::WheelWellLight, var::LandingLightLeft,
                             var::LandingLightRight, var::RunwayTurnoffLeft, var::RunwayTurnoffRight, var::ProbeHeatA,
@@ -406,7 +406,7 @@ void Timeline::initializeCockpit() {
                             var::EngineAntiIce2, var::WingAntiIce, var::Battery, var::CabinUtility,
                             var::IfePassengerSeats, var::HydEngine1Pump, var::HydEngine2Pump, var::HydElectric1Pump,
                             var::HydElectric2Pump}) {
-        simulator_.setValue(std::string(name), 1.0);
+        simulator.setValue(std::string(name), 1.0);
     }
     // switches of the panels the first officer sets: 1 OFF for the 0 ON switches, positions not yet the SOP ones
     for (const auto name : {var::YawDamper, var::LogoLight, var::FuelPumpForward1, var::FuelPumpAft1,
@@ -416,53 +416,57 @@ void Timeline::initializeCockpit() {
                             var::ApuGenerator2, var::WeatherRadarTest, var::Lnav, var::FlightDirector1,
                             var::FlightDirector2, var::Autothrottle, var::VorAdf1FirstOfficer,
                             var::VorAdf2FirstOfficer, var::VorAdf1Captain, var::VorAdf2Captain}) {
-        simulator_.setValue(std::string(name), 1.0);
+        simulator.setValue(std::string(name), 1.0);
     }
     // the flight directors and the autothrottle are 0 OFF; the pointers are OFF at 1 (set above), LNAV is released
     for (const auto name : {var::FlightDirector1, var::FlightDirector2, var::Autothrottle, var::Lnav}) {
-        simulator_.setValue(std::string(name), 0.0);
+        simulator.setValue(std::string(name), 0.0);
     }
-    simulator_.setValue(std::string(var::NoSmoking), b38m::passengerSign::On);
-    simulator_.setValue(std::string(var::FastenBelts), b38m::passengerSign::On);
-    simulator_.setValue(std::string(var::LeftPack), b38m::pack::Off);
-    simulator_.setValue(std::string(var::RightPack), b38m::pack::Off);
-    simulator_.setValue(std::string(var::IsolationValve), b38m::isolationValve::Closed);
-    simulator_.setValue(std::string(var::Course1), 270.0);
-    simulator_.setValue(std::string(var::Course2), 90.0);
-    simulator_.setValue(std::string(var::PositionLight), b38m::positionLight::Off);
-    simulator_.setValue(std::string(var::Autobrake), 1.0);
-    simulator_.setValue(std::string(var::EngineStartSwitch1), b38m::ignition::Off);
-    simulator_.setValue(std::string(var::EngineStartSwitch2), b38m::ignition::Off);
-    simulator_.setValue(std::string(var::GearHandleDown), 1.0);
-    simulator_.setValue(std::string(var::FlapsHandleIndex), 0.0);
-    simulator_.setValue(std::string(var::FuelQuantity), 12400.0);
+    simulator.setValue(std::string(var::NoSmoking), b38m::passengerSign::On);
+    simulator.setValue(std::string(var::FastenBelts), b38m::passengerSign::On);
+    simulator.setValue(std::string(var::LeftPack), b38m::pack::Off);
+    simulator.setValue(std::string(var::RightPack), b38m::pack::Off);
+    simulator.setValue(std::string(var::IsolationValve), b38m::isolationValve::Closed);
+    simulator.setValue(std::string(var::Course1), 270.0);
+    simulator.setValue(std::string(var::Course2), 90.0);
+    simulator.setValue(std::string(var::PositionLight), b38m::positionLight::Off);
+    simulator.setValue(std::string(var::Autobrake), 1.0);
+    simulator.setValue(std::string(var::EngineStartSwitch1), b38m::ignition::Off);
+    simulator.setValue(std::string(var::EngineStartSwitch2), b38m::ignition::Off);
+    simulator.setValue(std::string(var::GearHandleDown), 1.0);
+    simulator.setValue(std::string(var::FlapsHandleIndex), 0.0);
+    simulator.setValue(std::string(var::FuelQuantity), 12400.0);
     // load sheet: a loaded aircraft, 137 passengers in two sections and two holds
-    simulator_.setValue(std::string(var::TotalWeight), 12400.0 + 41900.0 + 165.0 + 11508.0 + 2980.0);
-    simulator_.setValue(std::string(var::EmptyWeight), 41900.0);
-    simulator_.setValue(std::string(var::MaxGrossWeight), 82191.0);
-    simulator_.setValue(std::string(var::CgPercent), 23.4);
-    simulator_.setValue(std::string(var::PayloadStationCount), 6.0);
+    simulator.setValue(std::string(var::TotalWeight), 12400.0 + 41900.0 + 165.0 + 11508.0 + 2980.0);
+    simulator.setValue(std::string(var::EmptyWeight), 41900.0);
+    simulator.setValue(std::string(var::MaxGrossWeight), 82191.0);
+    simulator.setValue(std::string(var::CgPercent), 23.4);
+    simulator.setValue(std::string(var::PayloadStationCount), 6.0);
     const struct {
         const char* name;
         double kg;
     } stations[] = {{"PILOT", 80.0},        {"COPILOT", 85.0},       {"ECONOMY FWD", 4620.0},
                     {"ECONOMY AFT", 6888.0}, {"CARGO FWD", 1480.0}, {"CARGO AFT", 1500.0}};
     for (std::size_t i = 0; i < 6; ++i) {
-        simulator_.setValue(std::string(var::PayloadStationWeight[i]), stations[i].kg);
-        simulator_.setText(std::string(var::PayloadStationName[i]), stations[i].name);
+        simulator.setValue(std::string(var::PayloadStationWeight[i]), stations[i].kg);
+        simulator.setText(std::string(var::PayloadStationName[i]), stations[i].name);
     }
-    simulator_.setValue(std::string(var::ZuluYear), 2026.0);
-    simulator_.setValue(std::string(var::ZuluMonth), 12.0);
-    simulator_.setValue(std::string(var::ZuluDay), 9.0);
-    simulator_.setValue(std::string(var::ZuluTime), 10.0 * 3600.0 + 45.0 * 60.0);
-    simulator_.setText(std::string(var::AtcId), "EC-LAE");
-    simulator_.setText(std::string(var::AtcAirline), "LAE");
-    simulator_.setText(std::string(var::AtcFlightNumber), "1234");
-    simulator_.setValue(std::string(var::Heading), 270.0);
-    simulator_.setValue(std::string(var::Qnh), 1017.0);
-    simulator_.setValue(std::string(var::QnhFirstOfficer), 1017.0);
-    simulator_.setValue(std::string(var::BeaconLight), 0.0);
-    simulator_.setValue(std::string(var::TimeOfDay), options_.night ? 3.0 : 1.0);
+    simulator.setValue(std::string(var::ZuluYear), 2026.0);
+    simulator.setValue(std::string(var::ZuluMonth), 12.0);
+    simulator.setValue(std::string(var::ZuluDay), 9.0);
+    simulator.setValue(std::string(var::ZuluTime), 10.0 * 3600.0 + 45.0 * 60.0);
+    simulator.setText(std::string(var::AtcId), "EC-LAE");
+    simulator.setText(std::string(var::AtcAirline), "LAE");
+    simulator.setText(std::string(var::AtcFlightNumber), "1234");
+    simulator.setValue(std::string(var::Heading), 270.0);
+    simulator.setValue(std::string(var::Qnh), 1017.0);
+    simulator.setValue(std::string(var::QnhFirstOfficer), 1017.0);
+    simulator.setValue(std::string(var::BeaconLight), 0.0);
+    simulator.setValue(std::string(var::TimeOfDay), night ? 3.0 : 1.0);
+}
+
+void Timeline::initializeCockpit() {
+    parkAircraft(simulator_, options_.night);
     scenario_.setClimbEnd(CLIMB_END_RA);
     scenario_.setHold(FlightScenario::Step::Cruise, true);
     scenario_.setHold(FlightScenario::Step::TaxiIn, true);
@@ -982,6 +986,10 @@ void Timeline::write(const std::string& failure) {
 }
 
 }  // namespace
+
+void initializeParkedAircraft(SimulatedAircraft& simulator, bool night) {
+    parkAircraft(simulator, night);
+}
 
 int runTimeline(const TimelineOptions& options) {
     QTemporaryDir temporary;  // the settings of the user are never touched

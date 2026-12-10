@@ -39,6 +39,9 @@ TEST(JsonSettingsRepository, RoundTrip) {
     s.attendantVoice = "male";
     s.primaryButton = {ButtonBinding::Kind::Keyboard, "Ctrl+Shift+F1"};
     s.secondaryButton = {ButtonBinding::Kind::Joystick, "dev/3"};
+    s.operationMode = vc::app::OperationMode::VoiceRecognition;
+    s.softMuteButton = {ButtonBinding::Kind::Keyboard, "Ctrl"};
+    s.audioInputDevice = "Headset (USB)";
     s.aircraftOptions["B38M"]["ssr"] = "always";
     s.aircraftOptions["B38M"]["flaps"] = "one";
     s.aircraftOptions["A20N"]["x"] = "y";
@@ -65,6 +68,27 @@ TEST(JsonSettingsRepository, TolerantLoad) {
     EXPECT_EQ(s.secondaryButton, (ButtonBinding{ButtonBinding::Kind::Keyboard, "F2"}));
     ASSERT_EQ(s.aircraftOptions.count("B38M"), 1u);
     EXPECT_EQ(s.aircraftOptions.at("B38M").size(), 1u);
+}
+
+TEST(JsonSettingsRepository, VoiceRecognitionDefaultsKeepTheButtonMode) {
+    const Settings defaults;
+    EXPECT_EQ(defaults.operationMode, vc::app::OperationMode::Button);
+    EXPECT_EQ(defaults.softMuteButton.kind, ButtonBinding::Kind::None);
+    EXPECT_TRUE(defaults.audioInputDevice.empty());
+
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"volume":0.5})");  // settings written by a version without the voice recognition
+    const Settings old = JsonSettingsRepository(path).load();
+    EXPECT_EQ(old.operationMode, vc::app::OperationMode::Button);
+    EXPECT_EQ(old.softMuteButton, defaults.softMuteButton);
+    writeFile(path, R"({"operationMode":"voice","softMuteButton":{"kind":"joystick","value":"dev/4"},"audioInputDevice":"Mic"})");
+    const Settings voice = JsonSettingsRepository(path).load();
+    EXPECT_EQ(voice.operationMode, vc::app::OperationMode::VoiceRecognition);
+    EXPECT_EQ(voice.softMuteButton, (ButtonBinding{ButtonBinding::Kind::Joystick, "dev/4"}));
+    EXPECT_EQ(voice.audioInputDevice, "Mic");
+    writeFile(path, R"({"operationMode":"telepathy"})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().operationMode, vc::app::OperationMode::Button);
 }
 
 TEST(JsonSettingsRepository, VoiceLanguageDefaultsToEnglish) {

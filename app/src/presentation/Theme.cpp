@@ -91,6 +91,33 @@ QIcon gearIcon() {
     return QIcon(pixmap);
 }
 
+QIcon microphoneIcon(bool muted) {
+    constexpr int size = 64;
+    QPixmap pixmap(size, size);
+    pixmap.fill(Qt::transparent);
+    QPainter painter(&pixmap);
+    painter.setRenderHint(QPainter::Antialiasing);
+    const QColor color(muted ? "#f0883e" : "#3fb950");
+    QPen pen(color, 5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin);
+    painter.setPen(Qt::NoPen);
+    painter.setBrush(color);
+    painter.drawRoundedRect(QRectF(23, 6, 18, 33), 9, 9);  // capsule
+    painter.setPen(pen);
+    painter.setBrush(Qt::NoBrush);
+    painter.drawArc(QRectF(15, 17, 34, 30), 180 * 16, 180 * 16);  // holder
+    painter.drawLine(QPointF(32, 47), QPointF(32, 56));
+    painter.drawLine(QPointF(22, 56), QPointF(42, 56));
+    if (muted) {
+        // crossed out: a slash with a dark edge so that it shows over the microphone
+        painter.setPen(QPen(QColor("#12171d"), 11, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(QPointF(10, 8), QPointF(54, 58));
+        painter.setPen(QPen(color, 6, Qt::SolidLine, Qt::RoundCap));
+        painter.drawLine(QPointF(10, 8), QPointF(54, 58));
+    }
+    painter.end();
+    return QIcon(pixmap);
+}
+
 QIcon appIcon() {
     QIcon icon;
     for (const int size : {256, 64, 32, 16}) {

@@ -43,6 +43,12 @@ public:
     [[nodiscard]] std::optional<std::string> currentItemName() const;
     [[nodiscard]] std::size_t itemIndex() const { return itemIndex_; }
 
+    /**
+     * What the pilot flying says now to respond to the item being read (e.g. {"flapsFive", "greenLight"}), empty if
+     * no response is expected from him
+     */
+    [[nodiscard]] std::vector<PhraseId> expectedResponse(const VariableReader& aircraft) const;
+
     /** The checklist completed since the last call, if any */
     std::optional<std::string> takeCompleted();
 

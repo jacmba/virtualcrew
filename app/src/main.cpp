@@ -18,9 +18,12 @@
 #include "infrastructure/clock/SteadyClock.h"
 #include "infrastructure/input/JoystickCapture.h"
 #include "infrastructure/input/WindowsButtonInput.h"
+#include "infrastructure/input/WindowsHoldObserver.h"
 #include "infrastructure/logging/FileLog.h"
+#include "infrastructure/logging/QtDiagnosticLog.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
 #include "infrastructure/simconnect/SimConnectSimulator.h"
+#include "infrastructure/speech/VoskRecognizer.h"
 #include "infrastructure/web/WebPanelServer.h"
 #include "presentation/MainWindow.h"
 #include "presentation/Theme.h"
@@ -76,7 +79,13 @@ int main(int argc, char* argv[]) {
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;
 
+    // voice recognition (optional engine, see scripts/fetch_vosk.ps1); they outlive the session that uses them
+    vc::infra::VoskRecognizer recognizer(vc::infra::defaultVoskLocations());
+    vc::infra::WindowsHoldObserver softMute;
+    vc::infra::QtDiagnosticLog diagnostics;
+
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
+    session.attachVoiceRecognition(&recognizer, &softMute, &diagnostics);
 
     vc::infra::WebPanelServer webPanel(session, session);
     if (!webPanel.listen()) {

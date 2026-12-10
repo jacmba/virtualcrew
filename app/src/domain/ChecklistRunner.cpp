@@ -85,6 +85,18 @@ std::optional<std::string> ChecklistRunner::currentItemName() const {
     return checklist_->items[itemIndex_].name;
 }
 
+std::vector<PhraseId> ChecklistRunner::expectedResponse(const VariableReader& aircraft) const {
+    if (!running() || itemIndex_ >= checklist_->items.size()) {
+        return {};
+    }
+    const auto& item = checklist_->items[itemIndex_];
+    const bool both = item.responder == Responder::Both;
+    if ((roleOf(item.responder) == CrewRole::PilotMonitoring && !both) || !item.response) {
+        return {};  // the item is answered by the pilot monitoring
+    }
+    return item.response(aircraft);
+}
+
 std::optional<std::string> ChecklistRunner::takeCompleted() {
     auto completed = std::move(completed_);
     completed_.reset();

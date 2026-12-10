@@ -19,6 +19,7 @@ class CrewCommands {
 public:
     virtual ~CrewCommands() = default;
 
+    /** In Voice recognition mode: toggles the hard mute of the microphone instead */
     virtual void pressPrimary() = 0;
     virtual void pressSecondary() = 0;
     /** Starts a flight with the cockpit preparation */
@@ -65,6 +66,8 @@ public:
     [[nodiscard]] virtual const std::optional<LoadSheetRecord>& loadSheet() const = 0;
     /** Fields of the briefing with their default values, empty if no module is active */
     [[nodiscard]] virtual std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const = 0;
+    /** Audio input devices the speech recognizer can listen to (names), empty if there is none or no recognizer */
+    [[nodiscard]] virtual std::vector<std::string> audioInputDevices() const { return {}; }
 
     virtual void addObserver(StatusObserver* observer) = 0;
     virtual void removeObserver(StatusObserver* observer) = 0;

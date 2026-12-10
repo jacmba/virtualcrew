@@ -51,6 +51,11 @@ unsigned virtualKeyOf(Qt::Key key) {
         case Qt::Key_MediaNext: return VK_MEDIA_NEXT_TRACK;
         case Qt::Key_MediaPrevious: return VK_MEDIA_PREV_TRACK;
         case Qt::Key_MediaStop: return VK_MEDIA_STOP;
+        // modifier keys on their own (a push-to-talk key, observed only: either side)
+        case Qt::Key_Control: return VK_CONTROL;
+        case Qt::Key_Shift: return VK_SHIFT;
+        case Qt::Key_Alt: return VK_MENU;
+        case Qt::Key_Meta: return VK_LWIN;
         default: break;
     }
     // Other printable keys (punctuation): the virtual key of the character in the current keyboard layout
@@ -66,11 +71,24 @@ unsigned virtualKeyOf(Qt::Key key) {
 }  // namespace
 
 std::optional<Hotkey> parseHotkey(const QString& text) {
+    // a modifier key on its own: that key, whichever side (only observed, e.g. a push-to-talk key)
+    static const struct {
+        const char* name;
+        unsigned virtualKey;
+    } alone[] = {{"ctrl", VK_CONTROL}, {"control", VK_CONTROL}, {"shift", VK_SHIFT}, {"alt", VK_MENU}, {"meta", VK_LWIN}};
+    for (const auto& candidate : alone) {
+        if (text.trimmed().compare(QLatin1String(candidate.name), Qt::CaseInsensitive) == 0) {
+            Hotkey hotkey;
+            hotkey.virtualKey = candidate.virtualKey;
+            return hotkey;
+        }
+    }
     const QKeySequence sequence = QKeySequence::fromString(text.trimmed(), QKeySequence::PortableText);
     if (sequence.count() != 1) {
         return std::nullopt;
     }
     const QKeyCombination combination = sequence[0];
+    const auto modifiers = combination.keyboardModifiers();
     const unsigned vk = virtualKeyOf(combination.key());
     if (vk == 0) {
         return std::nullopt;
@@ -78,7 +96,6 @@ std::optional<Hotkey> parseHotkey(const QString& text) {
     Hotkey hotkey;
     hotkey.virtualKey = vk;
     hotkey.modifiers = MOD_NOREPEAT;
-    const auto modifiers = combination.keyboardModifiers();
     if (modifiers.testFlag(Qt::ControlModifier)) {
         hotkey.modifiers |= MOD_CONTROL;
     }

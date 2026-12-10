@@ -191,6 +191,8 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     buildBindingEditor(buttonsLayout, tr("Secondary button"), settings_.secondaryButton, secondary_);
     layout->addWidget(buttons);
 
+    buildVoiceGroup(layout);
+
     buildAircraftOptions(layout, settings_);
     buildTestActions(layout);
     layout->addStretch(1);
@@ -268,17 +270,66 @@ void SettingsDialog::fillVoiceCombo(QComboBox* combo, const QString& current) {
     combo->setCurrentText(current);
 }
 
+void SettingsDialog::buildVoiceGroup(QLayout* parent) {
+    auto* group = new QGroupBox(tr("Voice recognition (preview)"), this);
+    auto* box = new QVBoxLayout(group);
+
+    auto* form = new QFormLayout();
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    operationMode_ = new QComboBox(group);
+    operationMode_->addItem(tr("Button"), static_cast<int>(app::OperationMode::Button));
+    operationMode_->addItem(tr("Voice recognition"), static_cast<int>(app::OperationMode::VoiceRecognition));
+    operationMode_->setCurrentIndex(settings_.operationMode == app::OperationMode::VoiceRecognition ? 1 : 0);
+    operationMode_->setToolTip(tr("Button: the primary button gives your orders. Voice recognition: you say them, and the "
+                                  "primary button switches the microphone on and off"));
+    form->addRow(tr("Operation mode"), operationMode_);
+
+    audioInput_ = new QComboBox(group);
+    audioInput_->addItem(tr("System default"), QString());
+    for (const auto& name : queries_.audioInputDevices()) {
+        audioInput_->addItem(QString::fromStdString(name), QString::fromStdString(name));
+    }
+    const QString device = QString::fromStdString(settings_.audioInputDevice);
+    if (!device.isEmpty() && audioInput_->findData(device) < 0) {
+        audioInput_->addItem(tr("%1 (not found)").arg(device), device);
+    }
+    audioInput_->setCurrentIndex(std::max(0, audioInput_->findData(device)));
+    form->addRow(tr("Audio input device"), audioInput_);
+    box->addLayout(form);
+
+    buildBindingEditor(box, tr("Soft mute button or key"), settings_.softMuteButton, softMute_,
+                       {Kind::None, Kind::Keyboard, Kind::Joystick}, true);
+    auto* note = new QLabel(tr("While you hold it, the crew does not listen: use the push-to-talk of your ATC client, so "
+                               "that what you say to ATC is never heard. It is only observed, the other application "
+                               "keeps receiving it."),
+                            group);
+    note->setProperty("role", "muted");
+    note->setWordWrap(true);
+    box->addWidget(note);
+
+    const auto& voice = queries_.status().voice;
+    auto* state = new QLabel(voice.available ? tr("Speech recognition is ready.")
+                                             : tr("Speech recognition is not available: %1")
+                                                   .arg(QString::fromStdString(voice.unavailableReason)),
+                             group);
+    state->setProperty("role", "muted");
+    state->setWordWrap(true);
+    box->addWidget(state);
+    parent->addWidget(group);
+}
+
 void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
-                                        BindingEditor& editor) {
+                                        BindingEditor& editor, std::vector<Kind> kinds, bool observedOnly) {
     auto* heading = new QLabel(title, this);
     heading->setProperty("role", "title");
     editor.kind = new QComboBox(this);
-    for (auto kind : {Kind::None, Kind::SimEvent, Kind::LocalVariable, Kind::Keyboard, Kind::Joystick}) {
+    for (const auto kind : kinds) {
         editor.kind->addItem(kindName(kind), static_cast<int>(kind));
     }
     editor.kind->setCurrentIndex(editor.kind->findData(static_cast<int>(binding.kind)));
     editor.value = new QLineEdit(QString::fromStdString(binding.value), this);
     editor.capture = new BindingCaptureButton(controllers_, this);
+    editor.capture->setAllowModifierKeys(observedOnly);
     editor.hint = new QLabel(hintOf(binding.kind), this);
     editor.hint->setProperty("role", "muted");
     editor.hint->setWordWrap(true);
@@ -392,6 +443,9 @@ app::Settings SettingsDialog::collect() const {
     settings.closeWithSimulator = closeWithSimulator_->isChecked();
     settings.primaryButton = bindingOf(primary_);
     settings.secondaryButton = bindingOf(secondary_);
+    settings.operationMode = static_cast<app::OperationMode>(operationMode_->currentData().toInt());
+    settings.audioInputDevice = audioInput_->currentData().toString().toStdString();
+    settings.softMuteButton = bindingOf(softMute_);
     for (const auto& [moduleId, combos] : optionCombos_) {
         for (const auto& [key, combo] : combos) {
             settings.aircraftOptions[moduleId][key] = combo->currentData().toString().toStdString();

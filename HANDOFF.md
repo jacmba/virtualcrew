@@ -1,11 +1,11 @@
-# Handoff: Virtual Crew 0.4.0 (work in progress, nothing committed)
+# Handoff: Virtual Crew 0.5.0 (work in progress, nothing committed)
 
 Status on 2026-12-09. Everything below is in the working tree of `master`, uncommitted. The user commits
 himself. Do not commit or push unless asked. Communicate with the user in Spanish; code, comments and docs in English.
 
 ## How to build, test and run
 
-- Build + all tests (235 pass): `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset debug`
+- Build + all tests (273 pass): `powershell -ExecutionPolicy Bypass -File scripts/build.ps1 -Preset debug`
 - Testbench (needs Qt in PATH): `$env:Path = "C:\Qt\6.8.1\msvc2022_64\bin;$env:Path"`
   - Interactive (simulated aircraft + web panel): `.\build\debug\app\virtualcrew-testbench.exe`
   - Whole flight in simulated time: `.\build\debug\app\virtualcrew-testbench.exe --timeline timeline.md`
@@ -23,6 +23,19 @@ himself. Do not commit or push unless asked. Communicate with the user in Spanis
     `voices/en/phrases.json`, raw files in git-ignored `voices/build/raw/effects/`).
   - PA loudspeaker effect: `voices/pa_effect.py` (applied automatically by the generator to `channel: pa` lines).
   - Check: `python voices/check_catalogue.py`
+
+## 0.5.0: voice recognition with Vosk (first iteration, preview)
+
+- Fetch the engine and the model once: `powershell -ExecutionPolicy Bypass -File scripts/fetch_vosk.ps1` (SHA-256 checked,
+  installs in git-ignored `third_party/vosk/` and `models/vosk/en/`). Without them everything builds and the mode says
+  "speech recognition not available"; the model tests are skipped.
+- Live evaluation: `$env:Path = "C:\Qt\6.8.1\msvc2022_64\bin;$env:Path"`, then
+  `.\build\debug\app\virtualcrew-testbench.exe --listen [--device "<name>"]` (`--list-devices` lists them),
+  or `--listen-file <wav>`. It prints text, confidence, latency and the verdict of `VoiceControl`.
+- New setting "Operation mode" (Button / Voice recognition), "Soft mute button/key", "Audio input device". In voice mode the
+  primary button toggles the hard mute (muted at start); the voice does what the primary button did.
+- Architecture: see `docs/ARCHITECTURE.md` (Speech adapter, hold observer, `VoiceControl`). Manual: chapter "Voice recognition (preview)".
+- Untested: live microphone, push-to-talk observation while another program holds the key, the icon inside MSFS (EFB, toolbar).
 
 ## What 0.4.0 contains (done)
 

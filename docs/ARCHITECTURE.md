@@ -240,9 +240,28 @@ state.
   `JoystickCapture` implements `ControllerCapture`. The simulator buttons (SimConnect client event mapped to a joystick
   button in the MSFS controls, or a local variable) stay in the SimConnect adapter; the UI and the web panel are the
   other sources.
+* **Speech** (`infrastructure/speech`, `vc_infra_speech`): `VoskRecognizer` implements `SpeechRecognizerPort`. The Vosk C API is loaded
+  at run time with `QLibrary` (`VoskApi`), so the build and the application never need `libvosk.dll`; without the DLL or the
+  model `available()` is false and says why. `VoskDecoder` wraps the model and a recognizer created with a grammar (JSON list of
+  phrases + `[unk]`), 16 kHz mono, per-word confidence. `RecognizerWorker` captures with `QAudioSource` on its own thread,
+  converts to 16 kHz (`Resampler`, windowed sinc) and decodes; soft mute drops the audio and resets the decoder, hard mute closes
+  the microphone. `OfflineFeed` and `readWav` feed files to the same decoder (tests and `--listen-file`).
+* **Hold observer** (`WindowsHoldObserver`, `HoldObserverPort`): passive observation of a key (`GetAsyncKeyState`, 20 ms) or a
+  joystick button; nothing is registered or swallowed, so the push-to-talk of another program keeps working.
+* **Diagnostic log** (`DiagnosticLog` port, `QtDiagnosticLog`): the recognitions go to the file log.
 * **Web panel**: `QHttpServer` + WebSocket serving a compact panel for the toolbar iframe (Coherent GT: conservative
   HTML/CSS/JS).
 * **Settings**: JSON.
+
+### Voice recognition (`VoiceControl`)
+
+Application service, standard library only. In voice mode `CrewSession::pressPrimary` toggles the hard mute and the voice triggers
+the primary action (`pressPrimaryByVoice`, which does not play the captain's recorded line). `Crew::primarySpeech` gives the
+phrases of the primary action now; the session turns them into text (`VoicePort::text`) and `VoiceControl` builds the grammar
+(those phrases plus `say again`, `stand by`), applies the soft mute from `HoldObserverPort` and judges each `SpeechResult`
+(muted, unknown words, low confidence, not a phrase of the grammar, no action, primary). The measured rejection of out-of-grammar
+speech comes from Vosk's `[unk]`, not from the confidence threshold (0.6). Everything is tested with fakes
+(`tests/fakes/VoiceFakes.h`); the real engine is tested in `tests_qt/speech` with our own recordings and is skipped without the model.
 
 ## Presentation
 

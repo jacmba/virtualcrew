@@ -26,6 +26,16 @@ TEST(KeyMappingTest, ParsesLettersAndNavigationKeys) {
     EXPECT_TRUE(parseHotkey("Meta+PgDown")->modifiers & MOD_WIN);
 }
 
+TEST(KeyMappingTest, AModifierKeyOnItsOwnIsAKeyForTheObservedButtons) {
+    // push-to-talk keys: Ctrl, Shift, Alt and Caps Lock alone (only observed, never registered)
+    for (const auto& [text, key] : {std::pair{"Ctrl", VK_CONTROL}, std::pair{"Shift", VK_SHIFT}, std::pair{"Alt", VK_MENU},
+                                    std::pair{"CapsLock", VK_CAPITAL}}) {
+        const auto hotkey = parseHotkey(text);
+        ASSERT_TRUE(hotkey.has_value()) << text;
+        EXPECT_EQ(hotkey->virtualKey, static_cast<unsigned>(key)) << text;
+    }
+}
+
 TEST(KeyMappingTest, RejectsEmptyOrUnknown) {
     EXPECT_FALSE(parseHotkey("").has_value());
     EXPECT_FALSE(parseHotkey("Ctrl+A, Ctrl+B").has_value());

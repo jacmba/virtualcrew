@@ -1,0 +1,32 @@
+#pragma once
+
+#include <string>
+#include <vector>
+
+namespace vc::app {
+
+/** Voice recognition as shown by the UIs (part of the read model) */
+struct VoiceStatus {
+    /** The operation mode is "Voice recognition" */
+    bool enabled = false;
+    /** The recognizer is installed and loaded (known even when the mode is not voice, for the settings) */
+    bool available = false;
+    /** Why it is not, empty if it is */
+    std::string unavailableReason;
+    /** The microphone is closed: the primary button toggles it, muted at start */
+    bool hardMuted = true;
+    /** The soft mute button is held (the user talks to ATC) */
+    bool softMuted = false;
+    /** What the captain can say now to do what the primary button would do, lowercase */
+    std::vector<std::string> say;
+    /** The last thing heard, with its verdict, e.g. "gear up (0.98)" */
+    std::string lastHeard;
+
+    [[nodiscard]] bool muted() const { return hardMuted || softMuted; }
+    /** The crew hears the captain */
+    [[nodiscard]] bool listening() const { return enabled && available && !muted(); }
+
+    bool operator==(const VoiceStatus&) const = default;
+};
+
+}  // namespace vc::app

@@ -31,6 +31,11 @@ public:
     void setValue(const QString& value);
     [[nodiscard]] QString value() const { return value_; }
     [[nodiscard]] bool isListening() const { return listening_; }
+    /**
+     * A modifier key pressed and released on its own (Ctrl, Shift, Alt) becomes the value: for a button that is only
+     * observed, e.g. a push-to-talk key
+     */
+    void setAllowModifierKeys(bool allow) { allowModifierKeys_ = allow; }
 
 protected:
     bool event(QEvent* event) override;
@@ -48,6 +53,9 @@ private:
     Kind kind_ = Kind::Keyboard;
     QString value_;
     bool listening_ = false;
+    bool allowModifierKeys_ = false;
+    /** A modifier pressed while listening, to become the value if released on its own (Qt::Key) */
+    int pendingModifier_ = 0;
     QTimer pollTimer_;
     QTimer timeout_;
 };

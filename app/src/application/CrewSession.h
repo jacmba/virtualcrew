@@ -8,6 +8,7 @@
 #include "application/AircraftRegistry.h"
 #include "application/CrewCommands.h"
 #include "application/SpeechQueue.h"
+#include "application/VoiceControl.h"
 #include "application/ports/ButtonInputPort.h"
 #include "application/ports/Clock.h"
 #include "application/ports/SettingsRepository.h"
@@ -41,6 +42,8 @@ public:
      */
     static constexpr const char* LOAD_SHEET_REQUEST_VARIABLE = "L:VCREW_LOADSHEET_REQ";
     static constexpr domain::TimeMs LOAD_SHEET_REQUEST_TIMEOUT_MS = 60000;
+    /** The microphone stays deaf this long after the speakers fall silent (echo of the room, end of the phrase) */
+    static constexpr domain::TimeMs ECHO_TAIL_MS = 300;
     static constexpr std::size_t MAX_CAPTAIN_NAME = 40;
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
@@ -50,6 +53,13 @@ public:
     void tick();
 
     void setWindowRequestObserver(WindowRequestObserver* observer) { windowObserver_ = observer; }
+
+    /**
+     * Connects the voice recognition (optional): the speech recognizer, the observer of the soft mute button and the
+     * diagnostic log. Without a recognizer the Voice recognition mode reports that it is not available.
+     */
+    void attachVoiceRecognition(SpeechRecognizerPort* recognizer, HoldObserverPort* softMute,
+                                DiagnosticLog* log = nullptr);
 
     // CrewCommands
     void pressPrimary() override;
@@ -76,6 +86,7 @@ public:
     /** The "B:" variables of the active module that are not input events of the aircraft; nullopt if not known yet */
     [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents() const;
     [[nodiscard]] std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const override;
+    [[nodiscard]] std::vector<std::string> audioInputDevices() const override { return voice_.inputDevices(); }
     void addObserver(StatusObserver* observer) override;
     void removeObserver(StatusObserver* observer) override;
 
@@ -98,7 +109,17 @@ private:
     void handleSimulatorRequests();
     void handleRequest(SimulatorRequest request);
     void runCommands(domain::TimeMs now);
-    void process(domain::CrewOutput output);
+    /** `spokenByUser`: the captain said it himself (voice recognition), his recorded voice is not played */
+    void process(domain::CrewOutput output, bool spokenByUser = false);
+    void updateVoice(domain::TimeMs now);
+    void pressPrimaryByVoice();
+    /**
+     * A response to a checklist given while the cockpit is still speaking (the challenge being read, the previous
+     * response): too early, it would answer the next item. Logged and ignored.
+     */
+    [[nodiscard]] bool tooEarlyForChecklist(domain::TimeMs now);
+    /** What the captain can say now to do what the primary button does, as the text of the phrases */
+    [[nodiscard]] std::vector<std::string> voicePrimaryPhrases(domain::TimeMs now) const;
     void stepPhase(int direction);
     void updateStatus(domain::TimeMs now);
     void log(domain::TimeMs now, LogEntry::Kind kind, std::string text);
@@ -117,6 +138,8 @@ private:
 
     Settings settings_;
     SpeechQueue speech_;
+    VoiceControl voice_;
+    DiagnosticLog* diagnostics_ = nullptr;
     AircraftReader reader_;
 
     std::optional<AircraftIdentity> aircraft_;
@@ -128,6 +151,8 @@ private:
     CrewStatusView status_;
     std::vector<StatusObserver*> observers_;
     WindowRequestObserver* windowObserver_ = nullptr;
+    /** Last time something was heard through the speakers (cockpit or cabin), for the echo tail of the microphone */
+    std::optional<domain::TimeMs> lastAudibleMs_;
     /** Last state of the simulation, to log the pauses */
     bool simulationRunning_ = false;
     /** The input events of the module were compared with the aircraft's (logged once per activation) */

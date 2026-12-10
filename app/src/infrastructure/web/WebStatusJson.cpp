@@ -97,6 +97,19 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     loadSheet["available"] = status.loadSheetAvailable;
     loadSheet["signed"] = status.loadSheetSigned;
     json["loadSheet"] = loadSheet;
+    // voice recognition: shown only when the operation mode is "Voice recognition"
+    QJsonObject voice;
+    voice["enabled"] = status.voice.enabled;
+    voice["available"] = status.voice.available;
+    voice["reason"] = text(status.voice.unavailableReason);
+    voice["hardMuted"] = status.voice.hardMuted;
+    voice["softMuted"] = status.voice.softMuted;
+    voice["muted"] = status.voice.muted();
+    voice["listening"] = status.voice.listening();
+    QJsonArray say;
+    for (const std::string& phrase : status.voice.say) say.append(text(phrase));
+    voice["say"] = say;
+    json["voice"] = voice;
     json["log"] = log;
     return json;
 }

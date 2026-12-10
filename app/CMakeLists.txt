@@ -66,6 +66,21 @@ if(VC_BUILD_QT)
         qt_add_resources(vc_infra_audio phrase_texts PREFIX "/voices" BASE "${PROJECT_SOURCE_DIR}/voices"
             FILES "${PROJECT_SOURCE_DIR}/voices/en/phrases.json")
     endif()
+    if(TARGET vc_infra_speech)
+        # Speech recognition (optional): the engine and the model are not part of the repository (scripts/fetch_vosk.ps1).
+        # The engine DLL is loaded at run time, so the build never needs it; these folders are where a development run
+        # looks for it, the packaged application looks next to the executable.
+        set(VC_VOSK_DIR "${PROJECT_SOURCE_DIR}/third_party/vosk" CACHE PATH "Folder of the Vosk engine (bin/libvosk.dll)")
+        set(VC_VOSK_MODELS_DIR "${PROJECT_SOURCE_DIR}/models/vosk" CACHE PATH "Folder of the Vosk models (<lang>/am, conf, graph)")
+        target_link_libraries(vc_infra_speech PUBLIC Qt6::Multimedia)
+        target_compile_definitions(vc_infra_speech PUBLIC
+            VC_VOSK_DEV_DIR="${VC_VOSK_DIR}/bin" VC_VOSK_MODELS_DEV_DIR="${VC_VOSK_MODELS_DIR}")
+        if(EXISTS "${VC_VOSK_DIR}/bin/libvosk.dll" AND EXISTS "${VC_VOSK_MODELS_DIR}/en/am/final.mdl")
+            message(STATUS "Speech recognition: Vosk and the English model found")
+        else()
+            message(STATUS "Speech recognition: Vosk or its model not found, run scripts/fetch_vosk.ps1 (optional)")
+        endif()
+    endif()
     if(TARGET vc_infra_input)
         target_link_libraries(vc_infra_input PUBLIC Qt6::Gui user32 winmm)
     endif()

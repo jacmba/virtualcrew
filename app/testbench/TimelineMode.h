@@ -4,6 +4,8 @@
 
 namespace vc::testbench {
 
+class SimulatedAircraft;
+
 struct TimelineOptions {
     /** Markdown file written with the timeline */
     QString file;
@@ -27,5 +29,12 @@ struct TimelineOptions {
  * Returns 0 when the flight reached its end, else 1 (the timeline written so far and the crew status are in the file).
  */
 int runTimeline(const TimelineOptions& options);
+
+/**
+ * Sets the simulated aircraft as a parked, cold and dark 737 MAX on the ramp, loaded (fuel, payload, load sheet
+ * data), with every switch in a realistic position (several input events are 0 ON / 1 OFF, and the start switches 0
+ * GND): the timeline and the interactive testbench start from it.
+ */
+void initializeParkedAircraft(SimulatedAircraft& simulator, bool night);
 
 }  // namespace vc::testbench

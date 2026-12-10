@@ -78,6 +78,11 @@ private:
     QPushButton* phaseNext_ = nullptr;
     QPushButton* primary_ = nullptr;
     QLabel* primaryText_ = nullptr;
+    /** Voice recognition: what can be said now, and the microphone state next to the settings button */
+    QLabel* sayText_ = nullptr;
+    QLabel* micIcon_ = nullptr;
+    /** The state the microphone icon shows: 0 hidden, 1 listening, 2 muted */
+    int micState_ = 0;
     QPushButton* secondary_ = nullptr;
     // Preflight countdown card
     QWidget* preflightCard_ = nullptr;

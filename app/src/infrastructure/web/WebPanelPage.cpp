@@ -24,6 +24,8 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #win{position:relative;width:22px;height:22px;margin-left:6px;border:1px solid #2a3b4d;border-radius:4px;cursor:pointer;background:#1a232d;-webkit-flex:0 0 auto;flex:0 0 auto}
 #win:after{content:"";position:absolute;left:5px;right:5px;top:6px;bottom:5px;border:1px solid #8fa3b8;border-top-width:3px}
 #win:active{background:#26323f}
+#mic{width:24px;height:24px;margin-left:6px;-webkit-flex:0 0 auto;flex:0 0 auto}
+#mic svg{display:block;width:24px;height:24px}
 #phaserow{margin-bottom:6px}
 #phase{font-size:12px;letter-spacing:1px;text-transform:uppercase;color:#4fc3f7}
 .pbtn{position:relative;width:26px;height:20px;margin-left:4px;border:1px solid #e53935;border-radius:4px;background:#b71c1c;cursor:pointer;-webkit-flex:0 0 auto;flex:0 0 auto}
@@ -93,9 +95,9 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 
 constexpr const char* kBody = R"HTML(<body>
 <div id="main" class="view">
-<div id="buttons"><div id="primary" class="btn"><div class="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div><div id="secondary" class="btn">SECONDARY</div></div>
+<div id="buttons"><div id="primary" class="btn"><div class="cap" id="cap">PRIMARY</div><div class="act" id="act">--</div><div class="hint" id="hint"></div></div><div id="secondary" class="btn">SECONDARY</div></div>
 <div id="side">
-<div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="win" title="Show the Virtual Crew window"></div><div id="min" class="hidden" title="Minimize"></div></div>
+<div id="top" class="row"><div id="dot"></div><div id="conn">--</div><div id="aircraft" class="grow"></div><div id="mic" class="hidden"></div><div id="win" title="Show the Virtual Crew window"></div><div id="min" class="hidden" title="Minimize"></div></div>
 <div id="phaserow" class="row"><div id="phase" class="grow">&nbsp;</div><div id="pprev" class="pbtn hidden" title="Previous phase"></div><div id="pnext" class="pbtn hidden" title="Next phase"></div></div>
 <div id="brief" class="btn hidden">Briefing</div>
 <div id="sheet" class="btn hidden">Load sheet</div>
@@ -133,6 +135,20 @@ constexpr const char* kScript = R"HTML(<script>
     if (!embedded) { return; }
     message.source = 'virtualcrew';
     try { window.parent.postMessage(message, '*'); } catch (e) { }
+  }
+
+  // Microphone icon: green when listening, orange and crossed out when muted
+  function micSvg(muted) {
+    var c = muted ? '#f0883e' : '#3fb950';
+    var s = '<svg viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect x="23" y="6" width="18" height="33" rx="9" ry="9" fill="' + c + '"/>' +
+      '<path d="M15 32 A17 15 0 0 0 49 32" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M32 47 V56 M22 56 H42" fill="none" stroke="' + c + '" stroke-width="5" stroke-linecap="round"/>';
+    if (muted) {
+      s += '<path d="M10 8 L54 58" stroke="#0b0f14" stroke-width="11" stroke-linecap="round"/>' +
+        '<path d="M10 8 L54 58" stroke="' + c + '" stroke-width="6" stroke-linecap="round"/>';
+    }
+    return s + '</svg>';
   }
 
   function request(method, url, body, done) {
@@ -191,6 +207,32 @@ constexpr const char* kScript = R"HTML(<script>
     var running = s.checklist.name !== '' || s.runningCheck !== '' || s.flowItem !== '';
     setText('act', s.nextAction || (running ? 'In progress' : 'Nothing to do'));
     setText('hint', running ? s.primaryHint : '');
+    // Voice recognition: the primary button is the microphone switch, the orders are spoken
+    var v = s.voice || {};
+    var voiceOn = !!v.enabled;
+    var micKey = voiceOn && v.available ? (v.muted ? 'muted' : 'on') : '';
+    if (el('mic').getAttribute('data-state') !== micKey) {
+      el('mic').setAttribute('data-state', micKey);
+      el('mic').innerHTML = micKey === '' ? '' : micSvg(micKey === 'muted');
+    }
+    show('mic', micKey !== '');
+    el('mic').title = micKey === 'muted' ? 'Microphone muted' : 'Listening';
+    setText('cap', voiceOn ? 'MICROPHONE' : 'PRIMARY');
+    if (voiceOn) {
+      if (!v.available) {
+        setText('act', 'Speech recognition not available');
+        setText('hint', v.reason || '');
+      } else if (v.hardMuted) {
+        setText('act', 'Muted');
+        setText('hint', 'Press to listen');
+      } else if (v.softMuted) {
+        setText('act', 'Muted (ATC)');
+        setText('hint', 'Push-to-talk held');
+      } else {
+        setText('act', 'Listening');
+        setText('hint', v.say && v.say.length ? 'Say: "' + v.say.join('" or "') + '"' : 'Press to mute');
+      }
+    }
     var info = '', lbl = 'Checklist', disc = false;
     if (s.checklist.name !== '') {
       lbl = s.checklist.name + ' checklist';

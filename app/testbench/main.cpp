@@ -13,6 +13,7 @@
 
 #include "ControlPanel.h"
 #include "FlightScenario.h"
+#include "ListenMode.h"
 #include "ScreenshotMode.h"
 #include "SimulatedAircraft.h"
 #include "TimelineMode.h"
@@ -23,7 +24,10 @@
 #include "infrastructure/clock/SteadyClock.h"
 #include "infrastructure/input/JoystickCapture.h"
 #include "infrastructure/input/WindowsButtonInput.h"
+#include "infrastructure/input/WindowsHoldObserver.h"
+#include "infrastructure/logging/QtDiagnosticLog.h"
 #include "infrastructure/persistence/JsonSettingsRepository.h"
+#include "infrastructure/speech/VoskRecognizer.h"
 #include "infrastructure/web/WebPanelServer.h"
 #include "presentation/MainWindow.h"
 #include "presentation/Theme.h"
@@ -56,7 +60,13 @@ int main(int argc, char* argv[]) {
     // --offscreen / --screenshots: no window on the desktop (used by docs/manual/capture_screenshots.py)
     const bool screenshotMode = hasOption(argc, argv, "--screenshots");
     const bool timelineMode = hasOption(argc, argv, "--timeline");
-    const bool offscreen = screenshotMode || timelineMode || hasOption(argc, argv, "--offscreen");
+    // speech recognition evaluation: console output, no window
+    const bool listenMode = hasOption(argc, argv, "--listen") || hasOption(argc, argv, "--listen-file") ||
+                            hasOption(argc, argv, "--list-devices");
+    if (listenMode) {
+        vc::testbench::attachConsole();
+    }
+    const bool offscreen = screenshotMode || timelineMode || listenMode || hasOption(argc, argv, "--offscreen");
     if (offscreen && !qEnvironmentVariableIsSet("QT_QPA_PLATFORM")) {
         qputenv("QT_QPA_PLATFORM", "offscreen");
     }
@@ -84,8 +94,26 @@ int main(int argc, char* argv[]) {
     parser.addOption({"no-cabin", "Timeline: the setting \"Cabin crew\" off (to compare with the flight with the cabin crew)."});
     parser.addOption({"no-dispatcher", "Timeline: fly without the dispatcher and the load sheet."});
     parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
+    parser.addOption({"listen", "Speech recognition: listens to the microphone and prints every recognition (Ctrl+C quits)."});
+    parser.addOption({"listen-file", "Speech recognition: recognizes a WAV file and prints the result and timing.", "wav"});
+    parser.addOption({"device", "Speech recognition: audio input device by name (default: the system default).", "name"});
+    parser.addOption({"list-devices", "Speech recognition: lists the audio input devices."});
     parser.process(application);
     const QString voicesDir = parser.isSet("voices") ? parser.value("voices") : QStringLiteral(VC_VOICES_DIR);
+
+    if (listenMode) {
+        if (parser.isSet("list-devices")) {
+            return vc::testbench::runListDevices();
+        }
+        vc::testbench::ListenOptions options;
+        options.voicesDir = voicesDir;
+        options.device = parser.value("device");
+        if (parser.isSet("listen-file")) {
+            options.file = parser.value("listen-file");
+            return vc::testbench::runListenFile(options);
+        }
+        return vc::testbench::runListen(options);
+    }
 
     if (parser.isSet("timeline")) {
         const QString policy = parser.value("ssr").toLower();
@@ -107,6 +135,13 @@ int main(int argc, char* argv[]) {
     vc::infra::SteadyClock clock;
     vc::testbench::SimulatedAircraft simulator;
     vc::testbench::FlightScenario scenario(simulator);
+    // a parked, cold and dark 737 as in the timeline (several switches are 0 ON, the start switches 0 GND), and the
+    // engines start when the first officer sets their switch to GND on the order of the captain
+    vc::testbench::initializeParkedAircraft(simulator, false);
+    scenario.setEngineStartFollowsSwitches(true);
+    // the taxi in lasts until the captain parks (button of the panel), not a fixed time that would cut the engines off
+    // in the middle of the after landing flow
+    scenario.setHold(vc::testbench::FlightScenario::Step::TaxiIn, true);
     vc::infra::QtVoicePlayer voices(voicesDir);
     // the offscreen modes never touch the settings of the user
     QTemporaryDir temporarySettings;
@@ -119,7 +154,13 @@ int main(int argc, char* argv[]) {
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;
 
+    // voice recognition (optional engine, see scripts/fetch_vosk.ps1); they outlive the session that uses them
+    vc::infra::VoskRecognizer recognizer(vc::infra::defaultVoskLocations());
+    vc::infra::WindowsHoldObserver softMute;
+    vc::infra::QtDiagnosticLog diagnostics;
+
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
+    session.attachVoiceRecognition(&recognizer, &softMute, &diagnostics);
 
     if (offscreen && !screenshotMode) {
         voices.setVolume(0.0);  // web panel mode: the crew is driven by requests and must not be heard

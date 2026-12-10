@@ -276,6 +276,39 @@ PrimaryAction Crew::nextPrimaryAction(TimeMs now, const VariableReader& simulato
     return sop_->primaryAction(context(now, aircraft, virtualSeat));
 }
 
+std::vector<PhraseId> Crew::primarySpeech(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    if (checklistRunner_.running()) {
+        return checklistRunner_.expectedResponse(aircraft);
+    }
+    if (completingChecklist_ || isCheckRunning()) {
+        return {};
+    }
+    const auto action = sop_->primaryAction(context(now, aircraft, virtualSeat));
+    switch (action.kind) {
+        case PrimaryAction::Kind::RequestChecklist:
+            if (const auto* checklist = findChecklist(action.target)) {
+                return {checklist->request};
+            }
+            return {};
+        case PrimaryAction::Kind::StartFlow:
+            if (action.phrase) {
+                return {*action.phrase};
+            }
+            return {};
+        case PrimaryAction::Kind::Order:
+            if (const auto* runner = procedure(action.target)) {
+                if (const auto phrase = runner->nextOrderPhrase()) {
+                    return {*phrase};
+                }
+            }
+            return {};
+        case PrimaryAction::Kind::StartCheck:
+        case PrimaryAction::Kind::None: break;
+    }
+    return {};
+}
+
 std::optional<std::string> Crew::runningCheckId() const {
     for (const auto& check : checks_) {
         if (check->running()) {

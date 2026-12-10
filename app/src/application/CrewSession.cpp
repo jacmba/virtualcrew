@@ -4,6 +4,7 @@
 #include <cmath>
 #include <limits>
 
+#include "application/voice/SpeechText.h"
 #include "domain/SessionVariables.h"
 
 namespace vc::app {
@@ -96,6 +97,14 @@ CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRe
     voices_.setCabinVolume(settings_.cabinVolume);
     voices_.setLanguage(settings_.voiceLanguage);
     bindButtons();
+    voice_.configure(settings_);
+}
+
+void CrewSession::attachVoiceRecognition(SpeechRecognizerPort* recognizer, HoldObserverPort* softMute,
+                                         DiagnosticLog* log) {
+    diagnostics_ = log;
+    voice_.attach(recognizer, softMute, log);
+    voice_.configure(settings_);
 }
 
 void CrewSession::bindButtons() {
@@ -148,6 +157,7 @@ void CrewSession::tick() {
         const bool speaking = speech_.speaking(now) || speech_.pending() > 0 || speech_.acting();
         process(crew_->update(now, reader_, settings_.virtualSeat(), speaking));
     }
+    updateVoice(now);  // after the crew: what can be said is what the primary button offers now
 
     speech_.update(now, settings_);
     updateStatus(now);
@@ -156,8 +166,35 @@ void CrewSession::tick() {
 
 void CrewSession::pressPrimary() {
     pendingCommands_.emplace_back([this](TimeMs now) {
-        if (crew_) {
+        if (voice_.enabled()) {
+            // voice recognition: the orders are spoken, the primary button is the hard mute of the microphone
+            voice_.toggleHardMute();
+            const auto& voice = voice_.status();
+            if (!voice.available) {
+                log(now, LogEntry::Kind::Info, "Speech recognition not available: " + voice.unavailableReason);
+            } else {
+                log(now, LogEntry::Kind::Info, voice.hardMuted ? "Microphone muted" : "Listening");
+            }
+            return;
+        }
+        if (crew_ && !tooEarlyForChecklist(now)) {
             process(crew_->handle(domain::CrewInput::Primary, now, reader_, settings_.virtualSeat()));
+        }
+    });
+}
+
+bool CrewSession::tooEarlyForChecklist(TimeMs now) {
+    if (!crew_->checklistRunner().running() || !(speech_.speaking(now) || speech_.pending() > 0)) {
+        return false;
+    }
+    log(now, LogEntry::Kind::Info, "Primary ignored: the checklist item is still being read");
+    return true;
+}
+
+void CrewSession::pressPrimaryByVoice() {
+    pendingCommands_.emplace_back([this](TimeMs now) {
+        if (crew_ && voice_.enabled() && voice_.status().listening() && !tooEarlyForChecklist(now)) {
+            process(crew_->handle(domain::CrewInput::Primary, now, reader_, settings_.virtualSeat()), true);
         }
     });
 }
@@ -332,6 +369,7 @@ void CrewSession::updateSettings(Settings settings) {
         if (buttonsChanged) {
             bindButtons();
         }
+        voice_.configure(settings_);
     });
 }
 
@@ -460,17 +498,67 @@ void CrewSession::runCommands(TimeMs now) {
     }
 }
 
-void CrewSession::process(domain::CrewOutput output) {
+void CrewSession::process(domain::CrewOutput output, bool spokenByUser) {
     if (!output.actions.empty()) {
         simulator_.execute(output.actions);
     }
     if (output.loadSheet) {
         incomingLoadSheet_ = std::move(output.loadSheet);
     }
+    if (spokenByUser) {
+        // the captain said his part himself: his recorded voice is not played (unless it carries gestures)
+        std::erase_if(output.speech, [](const domain::Utterance& utterance) {
+            return utterance.speaker == domain::Speaker::Crew && utterance.role == domain::CrewRole::PilotFlying &&
+                   utterance.actions.empty();
+        });
+    }
     speech_.enqueue(std::move(output.speech));
 }
 
+std::vector<std::string> CrewSession::voicePrimaryPhrases(TimeMs now) const {
+    std::vector<std::string> phrases;
+    if (!crew_) {
+        return phrases;
+    }
+    std::string text;
+    for (const auto& phrase : crew_->primarySpeech(now, reader_, settings_.virtualSeat())) {
+        text += (text.empty() ? "" : " ") + voices_.text(phrase).value_or(phrase);
+    }
+    if (!text.empty()) {
+        phrases.push_back(std::move(text));
+        if (crew_->checklistRunner().running() && normalizeSpeech(phrases.front()) != "checked") {
+            // a checklist response can always be given as "checked": the long ones with values ("twelve thousand
+            // four hundred kilograms, pumps on", "heading two seven zero, altimeter ...") are hard to say exactly
+            phrases.emplace_back("checked");
+        }
+    } else if (const auto action = crew_->nextPrimaryAction(now, reader_, settings_.virtualSeat());
+               !action.label.empty()) {
+        phrases.push_back(action.label);  // an action without phrase of its own: "Line-up", "Flight control check"
+    }
+    return phrases;
+}
+
+void CrewSession::updateVoice(TimeMs now) {
+    if (!voice_.enabled()) {
+        return;
+    }
+    voice_.setPrimaryPhrases(voicePrimaryPhrases(now));
+    // deaf while the speakers play (and a moment after, for the echo of the room): the crew must not hear itself, and
+    // what the captain says over a challenge is not a response to it
+    if (speech_.speaking(now) || speech_.pending() > 0 || speech_.cabinBusy(now)) {
+        lastAudibleMs_ = now;
+    }
+    voice_.setCrewSpeaking(lastAudibleMs_ && now - *lastAudibleMs_ < ECHO_TAIL_MS);
+    for (const auto& heard : voice_.poll()) {
+        log(now, LogEntry::Kind::Info, "Heard: " + heard.describe());
+        if (heard.outcome == VoiceHeard::Outcome::Primary) {
+            pressPrimaryByVoice();
+        }
+    }
+}
+
 void CrewSession::updateStatus(TimeMs now) {
+    status_.voice = voice_.status();
     status_.connection = simulator_.connectionState();
     status_.aircraftTitle = aircraft_ ? aircraft_->title : "";
     status_.moduleId = module_ != nullptr ? module_->id() : "";

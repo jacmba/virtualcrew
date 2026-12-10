@@ -107,6 +107,14 @@ std::optional<std::string> ProcedureRunner::nextOrderId() const {
     return std::get<OrderStep>(procedure_.steps[*index]).id;
 }
 
+std::optional<PhraseId> ProcedureRunner::nextOrderPhrase() const {
+    const auto index = state_ == ProcedureState::Running ? nextOrderIndex() : std::nullopt;
+    if (!index) {
+        return std::nullopt;
+    }
+    return std::get<OrderStep>(procedure_.steps[*index]).order;
+}
+
 bool ProcedureRunner::nextOrderAvailable(const VariableReader& aircraft) const {
     const auto index = state_ == ProcedureState::Running ? nextOrderIndex() : std::nullopt;
     if (!index) {

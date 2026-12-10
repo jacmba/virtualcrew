@@ -30,6 +30,17 @@ struct ButtonBinding {
     bool operator==(const ButtonBinding&) const = default;
 };
 
+/** How the user gives his orders to the crew */
+enum class OperationMode {
+    /** With the primary and secondary buttons (default) */
+    Button,
+    /**
+     * By voice: the captain says what the primary button would trigger. The primary button then toggles the hard mute
+     * of the microphone, the secondary button keeps its function.
+     */
+    VoiceRecognition,
+};
+
 /** User settings (value object) */
 struct Settings {
     /** Seat of the user, who is the pilot flying. The virtual crew member takes the other seat. */
@@ -55,6 +66,14 @@ struct Settings {
     bool closeWithSimulator = true;
     ButtonBinding primaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.PRIMARY"};
     ButtonBinding secondaryButton{ButtonBinding::Kind::SimEvent, "VirtualCrew.SECONDARY"};
+    OperationMode operationMode = OperationMode::Button;
+    /**
+     * Voice recognition: while this button or key is held (the push-to-talk of the ATC network client) the microphone is
+     * soft muted. It is only observed, never taken from the other application. Kind None, Keyboard or Joystick.
+     */
+    ButtonBinding softMuteButton{ButtonBinding::Kind::None, ""};
+    /** Voice recognition: name of the audio input device, empty for the system default */
+    std::string audioInputDevice;
     /** Options of the aircraft modules, by module id then option key, value = choice key */
     std::map<std::string, std::map<std::string, std::string>> aircraftOptions;
 

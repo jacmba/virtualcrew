@@ -75,6 +75,24 @@ try {
         Copy-Item $source $app
     }
     Write-Host "VC++ runtime: $crtDir"
+    # Voice recognition (optional): Vosk engine + its runtime DLLs next to the exe, one model per language in models\<lang>
+    $vosk = Join-Path $root "third_party\vosk\bin"
+    $voskModels = Join-Path $root "models\vosk"
+    if ((Test-Path (Join-Path $vosk "libvosk.dll")) -and (Test-Path $voskModels)) {
+        foreach ($dll in "libvosk.dll", "libstdc++-6.dll", "libgcc_s_seh-1.dll", "libwinpthread-1.dll") {
+            $source = Join-Path $vosk $dll
+            if (-not (Test-Path $source)) { Write-Error "$dll not found in $vosk (run scripts\fetch_vosk.ps1 -Force)"; exit 1 }
+            Copy-Item $source $app
+        }
+        foreach ($model in Get-ChildItem $voskModels -Directory) {
+            $target = Join-Path $app "models\$($model.Name)"
+            New-Item -ItemType Directory -Force $target | Out-Null
+            Copy-Item (Join-Path $model.FullName "*") $target -Recurse
+            Write-Host "Vosk model: $($model.Name)"
+        }
+    } else {
+        Write-Warning "Vosk not found: the package will report 'speech recognition not available'. Run scripts\fetch_vosk.ps1 first."
+    }
     # Voices: one folder per language (voices\<lang>\phrases.json, voices\<lang>\<voice>\*.wav)
     $languages = Get-ChildItem (Join-Path $root "voices") -Directory |
         Where-Object { Test-Path (Join-Path $_.FullName "phrases.json") }

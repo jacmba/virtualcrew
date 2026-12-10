@@ -113,6 +113,12 @@ Settings JsonSettingsRepository::load() const {
     }
     readBinding(root.value("primaryButton"), settings.primaryButton);
     readBinding(root.value("secondaryButton"), settings.secondaryButton);
+    if (const auto mode = root.value("operationMode"); mode.isString()) {
+        settings.operationMode =
+            mode.toString() == "voice" ? app::OperationMode::VoiceRecognition : app::OperationMode::Button;
+    }
+    readBinding(root.value("softMuteButton"), settings.softMuteButton);
+    readString(root.value("audioInputDevice"), settings.audioInputDevice);
 
     if (const auto options = root.value("aircraftOptions"); options.isObject()) {
         const QJsonObject modules = options.toObject();
@@ -156,6 +162,9 @@ void JsonSettingsRepository::save(const Settings& settings) {
         {"closeWithSimulator", settings.closeWithSimulator},
         {"primaryButton", toJson(settings.primaryButton)},
         {"secondaryButton", toJson(settings.secondaryButton)},
+        {"operationMode", settings.operationMode == app::OperationMode::VoiceRecognition ? "voice" : "button"},
+        {"softMuteButton", toJson(settings.softMuteButton)},
+        {"audioInputDevice", QString::fromStdString(settings.audioInputDevice)},
         {"aircraftOptions", options},
     };
 

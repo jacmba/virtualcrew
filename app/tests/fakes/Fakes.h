@@ -103,12 +103,18 @@ public:
     void setVolume(double value) override { volume = value; }
     void setCabinVolume(double value) override { cabinVolume = value; }
     void setLanguage(const std::string& value) override { language = value; }
+    [[nodiscard]] std::optional<std::string> text(const domain::PhraseId& phrase) const override {
+        const auto it = texts.find(phrase);
+        return it != texts.end() ? std::optional(it->second) : std::nullopt;
+    }
 
     std::string language;
     std::vector<std::string> played;
     /** Phrases of the cabin channel, "voice:phrase" */
     std::vector<std::string> playedCabin;
     std::map<std::string, int> durations;
+    /** Written text of the phrases the test defines (the log, the voice recognition) */
+    std::map<std::string, std::string> texts;
     int stops = 0;
     double volume = 1.0;
     double cabinVolume = 0.6;

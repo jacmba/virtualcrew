@@ -133,6 +133,11 @@ void MainWindow::buildUi() {
     primaryLayout->addWidget(primaryText_);
     connect(primary_, &QPushButton::clicked, this, [this] { commands_.pressPrimary(); });
     layout->addWidget(primary_);
+    sayText_ = makeLabel(QString(), "muted", central);
+    sayText_->setWordWrap(true);
+    sayText_->setAlignment(Qt::AlignCenter);
+    sayText_->setVisible(false);
+    layout->addWidget(sayText_);
 
     secondary_ = new QPushButton(tr("Secondary"), central);
     secondary_->setProperty("role", "secondary");
@@ -196,6 +201,12 @@ QWidget* MainWindow::buildHeader() {
     texts->addWidget(aircraftTitle_);
     texts->addWidget(moduleText_);
     row->addLayout(texts, 1);
+
+    // Voice recognition: green microphone when listening, orange and crossed out when muted
+    micIcon_ = new QLabel(card);
+    micIcon_->setFixedSize(30, 30);
+    micIcon_->setVisible(false);
+    row->addWidget(micIcon_, 0, Qt::AlignTop);
 
     auto* gear = new QToolButton(card);
     gear->setIcon(gearIcon());
@@ -322,12 +333,46 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
     phasePrevious_->setEnabled(inFlight);
     phaseNext_->setEnabled(inFlight);
     const auto& action = status.nextAction.empty() ? status.primaryHint : status.nextAction;
-    const bool hasAction = !action.empty();
-    setText(primaryText_, hasAction ? fromStd(action) : QStringLiteral("-"));
-    primary_->setToolTip(hasAction ? fromStd(action) : QString());
+    const auto& voice = status.voice;
+    const bool hasAction = voice.enabled || !action.empty();
+    if (voice.enabled) {
+        // voice recognition: the primary button is the microphone switch, the orders are spoken
+        QString text;
+        if (!voice.available) {
+            text = tr("Speech recognition not available");
+        } else if (voice.hardMuted) {
+            text = tr("Muted - press to listen");
+        } else if (voice.softMuted) {
+            text = tr("Muted while you talk to ATC");
+        } else {
+            text = tr("Listening - press to mute");
+        }
+        setText(primaryText_, text);
+        primary_->setToolTip(voice.available ? tr("Primary button: mutes and unmutes the microphone")
+                                             : fromStd(voice.unavailableReason));
+        QStringList say;
+        for (const auto& phrase : voice.say) {
+            say << QStringLiteral("“%1”").arg(fromStd(phrase));
+        }
+        setText(sayText_, voice.listening() && !say.isEmpty() ? tr("Say: %1").arg(say.join(tr(" or "))) : QString());
+        sayText_->setVisible(!sayText_->text().isEmpty());
+    } else {
+        setText(primaryText_, hasAction ? fromStd(action) : QStringLiteral("-"));
+        primary_->setToolTip(hasAction ? fromStd(action) : QString());
+        sayText_->setVisible(false);
+    }
     if (primary_->isEnabled() != hasAction) {
         primary_->setEnabled(hasAction);
     }
+    const int micState = voice.enabled && voice.available ? (voice.muted() ? 2 : 1) : 0;
+    if (micState != micState_) {
+        micState_ = micState;
+        micIcon_->setVisible(micState != 0);
+        if (micState != 0) {
+            micIcon_->setPixmap(microphoneIcon(micState == 2).pixmap(26, 26));
+        }
+    }
+    micIcon_->setToolTip(micState == 1 ? tr("Listening") : tr("Muted"));
 
     updatePreflight(status);
 

@@ -126,6 +126,31 @@ Response send(QNetworkAccessManager& nam, const QUrl& url, bool post, const QByt
 
 }  // namespace
 
+TEST(WebStatusJson, VoiceRecognitionIsInTheStatusForTheMicrophoneIcon) {
+    app::CrewStatusView view = sampleStatus();
+    EXPECT_FALSE(infra::statusToJson(view)["voice"].toObject()["enabled"].toBool());  // button mode: no icon
+
+    view.voice.enabled = true;
+    view.voice.available = true;
+    view.voice.hardMuted = false;
+    view.voice.say = {"gear up"};
+    QJsonObject voice = infra::statusToJson(view)["voice"].toObject();
+    EXPECT_TRUE(voice["listening"].toBool());
+    EXPECT_FALSE(voice["muted"].toBool());
+    EXPECT_EQ(voice["say"].toArray().at(0).toString(), "gear up");
+
+    view.voice.softMuted = true;  // the push-to-talk is held
+    voice = infra::statusToJson(view)["voice"].toObject();
+    EXPECT_TRUE(voice["muted"].toBool());
+    EXPECT_FALSE(voice["listening"].toBool());
+
+    view.voice.available = false;
+    view.voice.unavailableReason = "no model";
+    voice = infra::statusToJson(view)["voice"].toObject();
+    EXPECT_FALSE(voice["available"].toBool());
+    EXPECT_EQ(voice["reason"].toString(), "no model");
+}
+
 TEST(WebStatusJson, SerialisesTheReadModel) {
     const QJsonObject json = infra::statusToJson(sampleStatus());
     EXPECT_EQ(json["connection"].toString(), "connected");

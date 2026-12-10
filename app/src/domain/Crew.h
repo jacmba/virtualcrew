@@ -63,6 +63,12 @@ public:
     // Queries
     [[nodiscard]] FlightPhase phase() const override { return phase_; }
     [[nodiscard]] PrimaryAction nextPrimaryAction(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
+    /**
+     * What the pilot flying says now to do what the primary button does (voice recognition): the request of the
+     * checklist, the order, the response to the item being read. Empty if there is nothing to say or the action has no
+     * phrase of its own (the label of the action stands for it).
+     */
+    [[nodiscard]] std::vector<PhraseId> primarySpeech(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
     [[nodiscard]] const ChecklistRunner& checklistRunner() const { return checklistRunner_; }
     [[nodiscard]] const FlowRunner& flowRunner() const { return flowRunner_; }
     [[nodiscard]] const std::set<std::string>& doneChecklists() const { return doneChecklists_; }

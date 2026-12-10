@@ -5,6 +5,7 @@
 #include <string>
 #include <vector>
 
+#include "application/VoiceStatus.h"
 #include "application/ports/SimulatorPort.h"
 #include "domain/ChecklistRunner.h"
 #include "domain/FlightPhase.h"
@@ -59,6 +60,9 @@ struct CrewStatusView {
     /** The dispatcher delivered the load sheet, and the captain has signed it */
     bool loadSheetAvailable = false;
     bool loadSheetSigned = false;
+
+    /** Voice recognition: the mute state and what can be said now */
+    VoiceStatus voice;
 
     /** Last entries of the log, the most recent last */
     std::deque<LogEntry> log;

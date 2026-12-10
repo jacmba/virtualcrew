@@ -47,8 +47,16 @@ private:
     QComboBox* makeVoiceCombo(const std::string& current);
     /** Refills a voice combo with the voices of the selected language, keeping the selection if possible */
     void fillVoiceCombo(QComboBox* combo, const QString& current);
+    /** `kinds`: the ways to press it offered; `observedOnly`: a key or button only observed (modifier keys allowed) */
     void buildBindingEditor(QLayout* parent, const QString& title, const app::ButtonBinding& binding,
-                            BindingEditor& editor);
+                            BindingEditor& editor,
+                            std::vector<app::ButtonBinding::Kind> kinds = {app::ButtonBinding::Kind::None,
+                                                                           app::ButtonBinding::Kind::SimEvent,
+                                                                           app::ButtonBinding::Kind::LocalVariable,
+                                                                           app::ButtonBinding::Kind::Keyboard,
+                                                                           app::ButtonBinding::Kind::Joystick},
+                            bool observedOnly = false);
+    void buildVoiceGroup(QLayout* parent);
     void buildAircraftOptions(QLayout* parent, const app::Settings& settings);
     void buildTestActions(QLayout* parent);
     [[nodiscard]] app::ButtonBinding bindingOf(const BindingEditor& editor) const;
@@ -74,6 +82,9 @@ private:
     QCheckBox* closeWithSimulator_ = nullptr;
     BindingEditor primary_;
     BindingEditor secondary_;
+    QComboBox* operationMode_ = nullptr;
+    BindingEditor softMute_;
+    QComboBox* audioInput_ = nullptr;
     /** module id → option key → combo */
     std::map<std::string, std::map<std::string, QComboBox*>> optionCombos_;
 };

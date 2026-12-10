@@ -3,6 +3,7 @@
 #include <QEvent>
 #include <QKeyEvent>
 #include <QKeySequence>
+#include <utility>
 
 namespace vc::ui {
 
@@ -104,6 +105,7 @@ void BindingCaptureButton::startListening() {
     }
     timeout_.start();
     listening_ = true;
+    pendingModifier_ = 0;
     refreshText();
 }
 
@@ -145,8 +147,12 @@ bool BindingCaptureButton::handleKey(QKeyEvent* event) {
         return true;  // listening to a controller: the keyboard is ignored
     }
     if (isModifierKey(event->key())) {
+        const int key = event->key();
+        const bool standalone = key == Qt::Key_Control || key == Qt::Key_Shift || key == Qt::Key_Alt || key == Qt::Key_Meta;
+        pendingModifier_ = allowModifierKeys_ && standalone ? key : 0;
         return true;
     }
+    pendingModifier_ = 0;
     const Qt::KeyboardModifiers modifiers =
         event->modifiers() & (Qt::ControlModifier | Qt::ShiftModifier | Qt::AltModifier | Qt::MetaModifier);
     finish(QKeySequence(QKeyCombination(modifiers, static_cast<Qt::Key>(event->key())))
@@ -161,7 +167,17 @@ bool BindingCaptureButton::event(QEvent* event) {
                 event->accept();  // the keys belong to the capture, not to the shortcuts of the window
                 return true;
             case QEvent::KeyPress: return handleKey(static_cast<QKeyEvent*>(event));
-            case QEvent::KeyRelease: return true;
+            case QEvent::KeyRelease: {
+                const auto* key = static_cast<QKeyEvent*>(event);
+                if (!key->isAutoRepeat() && pendingModifier_ != 0 && key->key() == pendingModifier_) {
+                    const int modifier = std::exchange(pendingModifier_, 0);
+                    finish(modifier == Qt::Key_Control ? QStringLiteral("Ctrl")
+                           : modifier == Qt::Key_Shift ? QStringLiteral("Shift")
+                           : modifier == Qt::Key_Alt   ? QStringLiteral("Alt")
+                                                       : QStringLiteral("Meta"));
+                }
+                return true;
+            }
             default: break;
         }
     }

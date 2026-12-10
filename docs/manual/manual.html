@@ -374,6 +374,55 @@ a number does not move the aircraft controls. Normal behaviour returns when you 
 reach the simulator.</p>
 </section>
 
+<!-- ============================================================ voice -->
+<section class="chapter" id="voice-recognition">
+<h1>Voice recognition (preview)</h1>
+<p>Version 0.5.0 adds a first, experimental way to drive the primary button with your voice. It works offline: the
+speech engine <a href="https://alphacephei.com/vosk">Vosk</a> runs on your computer and no audio leaves it. It is a preview:
+use it to evaluate, not yet as the only way to fly.</p>
+
+<h2 id="voice-modes">Operation modes</h2>
+<p>The setting <em>Operation mode</em> (Buttons group of the settings window) has two values.</p>
+<ul>
+<li><strong>Button</strong> (default): the application works as always.</li>
+<li><strong>Voice recognition</strong>: whatever the <span class="btn">PRIMARY</span> button would do now, you say instead.
+The captain's own recorded line is not played (you have just said it yourself), the rest of the crew answers as usual. The
+<span class="btn">SECONDARY</span> button does not change.</li>
+</ul>
+<p>The application only listens for what you can say at that moment: the phrase of the primary action (for example
+<em>line up</em>, <em>flaps five</em> or the response to the checklist item being read) plus <em>say again</em> and <em>stand by</em>.
+Anything else it hears is ignored, and every recognition (text, confidence, accepted or rejected) is written to the log file.</p>
+
+<h2 id="voice-mute">Hard mute and soft mute</h2>
+<p>In voice mode the <span class="btn">PRIMARY</span> button (screen, web panel, EFB, toolbar or your joystick button) no longer
+triggers the action: it switches the microphone off and on. This is the <strong>hard mute</strong>. It starts muted, so
+the application does not listen until you press it, and the microphone is closed while it is muted.</p>
+<p>The <strong>soft mute</strong> is temporary: while you hold the <em>Soft mute button/key</em> the application does not listen.
+Set it to the push-to-talk key or button you use with IVAO, VATSIM or any voice program, so that what you say to ATC is never taken
+as a command. The button is only observed: it still reaches the other program. A keyboard key can be a modifier on its own
+(Ctrl, Shift, Alt), and joystick buttons work too.</p>
+
+<h2 id="voice-icon">The microphone icon</h2>
+<p>Only in voice mode, the main window, the web panel, the EFB and the toolbar panel show a microphone: green when the
+application is listening, orange and crossed out when it is muted (hard or soft).</p>
+
+<h2 id="voice-settings">Settings</h2>
+<ul>
+<li><em>Operation mode</em>: Button or Voice recognition.</li>
+<li><em>Soft mute button/key</em>: none, a keyboard key or a joystick button.</li>
+<li><em>Audio input device</em>: the microphone; the first entry is the Windows default device.</li>
+</ul>
+
+<h2 id="voice-install">Getting the speech engine</h2>
+<p>The engine and its English model are not part of the source repository. The installer includes them. In a development copy, run
+<code>powershell -ExecutionPolicy Bypass -File scripts\fetch_vosk.ps1</code> once: it downloads the official Vosk
+release and the model <em>vosk-model-small-en-us-0.15</em> (both Apache License 2.0), verifies their SHA-256 and installs them under
+<code>third_party\vosk</code> and <code>models\vosk\en</code>. Without them the application works normally and the voice mode says
+<em>speech recognition not available</em>.</p>
+<p>To try it without the simulator, run <code>virtualcrew-testbench.exe --listen</code> (live microphone, add <code>--device "name"</code> to choose one,
+<code>--list-devices</code> to see them) or <code>--listen-file file.wav</code>.</p>
+</section>
+
 <!-- ============================================================ 6 -->
 <section class="chapter" id="flying">
 <h1>Flying with Virtual Crew</h1>

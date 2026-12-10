@@ -37,7 +37,7 @@ Voices (WAV files in voices\<language>\)
   - male:   en_US-joe-medium      - training data: CC0
   - female: en_US-kristin-medium  - training data: public domain
 
-Cabin crew audio (voices\<language>ttendant-female, attendant-male, and voices\effects)
+Cabin crew audio (voices\<language>\attendant-female, attendant-male, and voices\effects)
   The flight attendant voices and the cabin sound effects were generated with ElevenLabs (https://elevenlabs.io)
   text to speech and sound effects. Voices used, from the ElevenLabs voice library: "Alice" (female) and
   "Daniel" (male). They were created with a free ElevenLabs plan, which requires attribution and does not allow
@@ -49,6 +49,16 @@ Cabin crew audio (voices\<language>ttendant-female, attendant-male, and voices\
 Dispatcher audio (voices\<language>\dispatcher)
   The dispatcher lines were generated with ElevenLabs text to speech, voice "Brian" from the ElevenLabs voice library,
   under the same terms as the cabin crew audio above (not covered by the GPL).
+
+Vosk speech recognition (libvosk.dll, libstdc++-6.dll, libgcc_s_seh-1.dll, libwinpthread-1.dll) - Alpha Cephei Inc.
+  Offline speech recognition engine used by the voice recognition mode (https://alphacephei.com/vosk). Apache License 2.0
+  (https://www.apache.org/licenses/LICENSE-2.0). The runtime libraries of the MinGW toolchain that it ships with
+  (libstdc++, libgcc, winpthreads) are distributed under the GCC runtime library exception and the MIT/BSD-style licences
+  of their projects.
+
+Vosk model vosk-model-small-en-us-0.15 (models\en) - Alpha Cephei Inc.
+  Small English acoustic and language model for Vosk. Apache License 2.0. Downloaded by scripts/fetch_vosk.ps1 and
+  packaged by scripts/package.ps1; it is not part of the source repository.
 
 Kalam (toolbar\...\VirtualCrewLoadSheet\fonts\kalam-regular.ttf) - Indian Type Foundry
   Handwriting font of the load sheet window. SIL Open Font License 1.1 (fonts\OFL.txt next to the font).

@@ -118,6 +118,15 @@ QWidget* ControlPanel::buildScenarioGroup() {
         layout->addWidget(button);
     }
 
+    // the arrival as in the aircraft: stop at the gate with the engines running (the after landing flow, the arrival
+    // announcement and "Taxi lights off" come before it), then cut the engines off when the captain decides
+    auto* park = new QPushButton(tr("Park at the gate (engines running)"), box);
+    connect(park, &QPushButton::clicked, this, [this] { scenario_.parkWithEnginesRunning(); });
+    layout->addWidget(park);
+    auto* shutDown = new QPushButton(tr("Shut the engines down"), box);
+    connect(shutDown, &QPushButton::clicked, this, [this] { scenario_.shutDownEngines(); });
+    layout->addWidget(shutDown);
+
     auto* auto_ = new QCheckBox(tr("Go on with the next step"), box);
     auto_->setChecked(scenario_.autoAdvance());
     connect(auto_, &QCheckBox::toggled, this, [this](bool on) { scenario_.setAutoAdvance(on); });
