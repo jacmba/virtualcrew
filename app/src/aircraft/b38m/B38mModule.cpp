@@ -7,6 +7,7 @@
 #include "B38mSop.h"
 #include "B38mVariables.h"
 #include "briefing/B38mBriefing.h"
+#include "briefing/B38mSpokenBriefing.h"
 
 namespace vc::b38m {
 
@@ -262,6 +263,10 @@ std::vector<app::TestAction> B38mModule::testActions() const {
 std::vector<app::BriefingField> B38mModule::briefingFields(domain::BriefingKind kind,
                                                            const domain::VariableReader& aircraft) const {
     return b38m::briefingFields(kind, aircraft);
+}
+
+domain::BriefingValues B38mModule::parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript) const {
+    return b38m::parseSpokenBriefing(kind, transcript);
 }
 
 }  // namespace vc::b38m

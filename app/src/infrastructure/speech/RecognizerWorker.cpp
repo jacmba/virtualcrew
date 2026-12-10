@@ -32,7 +32,7 @@ void RecognizerWorker::start(const QAudioDevice& device, const QString& modelPat
         modelPath_ = modelPath;
         qInfo().noquote() << "Speech recognition: model loaded from" << modelPath;
     }
-    grammarChanged();
+    modeChanged();
 
     if (device.isNull()) {
         fail(QStringLiteral("no audio input device"));
@@ -85,7 +85,7 @@ void RecognizerWorker::stop() {
     resampler_.reset();
 }
 
-void RecognizerWorker::grammarChanged() {
+void RecognizerWorker::modeChanged() {
     if (!decoder_) {
         return;
     }
@@ -94,6 +94,7 @@ void RecognizerWorker::grammarChanged() {
         std::lock_guard lock(shared_->mutex);
         grammar = shared_->grammar;
     }
+    decoder_->setDictation(shared_->dictation.load());  // first: in dictation the grammar is only kept
     decoder_->setGrammar(grammar);
 }
 

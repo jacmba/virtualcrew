@@ -91,7 +91,14 @@ void VoskRecognizer::setGrammar(const std::vector<std::string>& phrases) {
         shared_->grammar = phrases;
     }
     if (worker_ != nullptr) {
-        QMetaObject::invokeMethod(worker_, &RecognizerWorker::grammarChanged, Qt::QueuedConnection);
+        QMetaObject::invokeMethod(worker_, &RecognizerWorker::modeChanged, Qt::QueuedConnection);
+    }
+}
+
+void VoskRecognizer::setDictation(bool dictation) {
+    shared_->dictation = dictation;
+    if (worker_ != nullptr) {
+        QMetaObject::invokeMethod(worker_, &RecognizerWorker::modeChanged, Qt::QueuedConnection);
     }
 }
 

@@ -21,6 +21,10 @@ public:
         grammar = phrases;
         ++grammarChanges;
     }
+    void setDictation(bool value) override {
+        dictation = value;
+        ++dictationChanges;
+    }
     void start(const std::string& inputDevice) override {
         isRunning = true;
         device = inputDevice;
@@ -53,6 +57,8 @@ public:
     int starts = 0;
     int stops = 0;
     int grammarChanges = 0;
+    bool dictation = false;
+    int dictationChanges = 0;
     std::string device;
     std::string language;
     std::vector<std::string> grammar;

@@ -185,6 +185,16 @@ public:
     /** The briefing said by the pilot flying, with the questions and answers */
     [[nodiscard]] virtual Utterances briefingSpeech(BriefingKind kind, const BriefingValues& values,
                                                     const SopContext& context) const = 0;
+
+    /**
+     * The answer of the pilot monitoring when the captain starts a briefing aloud ("Are you ready for the departure
+     * briefing?"): by default "Go ahead.", the module may add gestures (e.g. a page of the CDU to follow it)
+     */
+    [[nodiscard]] virtual Utterances spokenBriefingStart(BriefingKind kind, const SopContext& context) const {
+        (void)kind;
+        (void)context;
+        return {Utterance::pm("goAhead")};
+    }
 };
 
 }  // namespace vc::domain

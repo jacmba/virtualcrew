@@ -16,6 +16,9 @@ public:
     [[nodiscard]] std::vector<app::TestAction> testActions() const override;
     [[nodiscard]] std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind,
                                                                  const domain::VariableReader& aircraft) const override;
+    [[nodiscard]] bool understandsSpokenBriefing() const override { return true; }
+    [[nodiscard]] domain::BriefingValues parseSpokenBriefing(domain::BriefingKind kind,
+                                                             std::string_view transcript) const override;
 };
 
 }  // namespace vc::b38m

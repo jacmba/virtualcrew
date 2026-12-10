@@ -36,6 +36,7 @@ std::shared_ptr<VoskApi> VoskApi::load(const QStringList& directories, QString* 
             return target != nullptr;
         };
         const bool ok = resolve(api->modelNew, "vosk_model_new") && resolve(api->modelFree, "vosk_model_free") &&
+                        resolve(api->recognizerNew, "vosk_recognizer_new") &&
                         resolve(api->recognizerNewGrm, "vosk_recognizer_new_grm") &&
                         resolve(api->recognizerSetGrm, "vosk_recognizer_set_grm") &&
                         resolve(api->recognizerSetWords, "vosk_recognizer_set_words") &&

@@ -27,6 +27,10 @@ struct VoiceHeard {
         NoAction,
         /** Understood: it is what the primary button would do now */
         Primary,
+        /** Understood: the captain asks for a briefing ("are you ready for the departure briefing?") */
+        BriefingStart,
+        /** The captain speaks in free dictation (a briefing): every utterance, whatever the words */
+        Dictation,
     };
 
     std::string text;
@@ -35,7 +39,9 @@ struct VoiceHeard {
     int endpointDelayMs = 0;
     int decodeMs = 0;
 
-    [[nodiscard]] bool accepted() const { return outcome == Outcome::NoAction || outcome == Outcome::Primary; }
+    [[nodiscard]] bool accepted() const { return outcome == Outcome::NoAction || outcome == Outcome::Primary ||
+                                          outcome == Outcome::BriefingStart || outcome == Outcome::Dictation;
+    }
     /** One line for the logs: text (confidence), verdict */
     [[nodiscard]] std::string describe() const;
 };
@@ -66,8 +72,25 @@ public:
     /** The primary button in Voice recognition mode: mutes or unmutes the microphone */
     void toggleHardMute();
 
-    /** The phrases the captain can say now to do what the primary button does (any case, punctuation is dropped) */
-    void setPrimaryPhrases(const std::vector<std::string>& phrases);
+    /**
+     * The phrases the captain can say now to do what the primary button does (any case, punctuation is dropped).
+     * `say` is what the UIs show, the main phrase first; `alsoAccepted` are other forms that do the same ("flaps
+     * thirty" for "flaps three zero"): they are in the grammar but not shown, so that the hint stays readable.
+     */
+    void setPrimaryPhrases(const std::vector<std::string>& say, const std::vector<std::string>& alsoAccepted = {});
+
+    /**
+     * The phrases that ask for a briefing (any case, punctuation is dropped): in the grammar next to the primary
+     * ones, reported as VoiceHeard::Outcome::BriefingStart. Empty when no briefing can be started.
+     */
+    void setBriefingPhrases(const std::vector<std::string>& phrases);
+
+    /**
+     * Free dictation (the briefing said by the captain) instead of the grammar. What is heard is then reported as
+     * VoiceHeard::Outcome::Dictation, with the same mute and crew-speaking rules.
+     */
+    void setDictation(bool dictation);
+    [[nodiscard]] bool dictation() const { return dictation_; }
 
     /**
      * The crew (or the cabin) is speaking through the speakers: the microphone is deaf meanwhile, so that the crew does
@@ -100,8 +123,12 @@ private:
     std::string device_;
     std::string language_;
     ButtonBinding softMuteBinding_;
+    /** What is shown (say) and, after it, the forms that are only accepted */
     std::vector<std::string> primary_;
+    std::vector<std::string> shown_;
+    std::vector<std::string> briefing_;
     std::vector<std::string> grammar_;
+    bool dictation_ = false;
     bool crewSpeaking_ = false;
 };
 

@@ -41,6 +41,8 @@ public:
                                                            domain::BriefingValues values) const override;
     [[nodiscard]] domain::Utterances briefingSpeech(domain::BriefingKind kind, const domain::BriefingValues& values,
                                                     const domain::SopContext& context) const override;
+    [[nodiscard]] domain::Utterances spokenBriefingStart(domain::BriefingKind kind,
+                                                         const domain::SopContext& context) const override;
 
     /** The checklist the pilot flying can request now, empty if none */
     [[nodiscard]] static std::optional<std::string> availableChecklist(const domain::SopContext& context);

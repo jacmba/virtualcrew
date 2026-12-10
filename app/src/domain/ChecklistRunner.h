@@ -49,6 +49,9 @@ public:
      */
     [[nodiscard]] std::vector<PhraseId> expectedResponse(const VariableReader& aircraft) const;
 
+    /** The other ways the captain can say the response to the item being read (see ChecklistItem), may be empty */
+    [[nodiscard]] std::vector<std::string> expectedAlternatives(const VariableReader& aircraft) const;
+
     /** The checklist completed since the last call, if any */
     std::optional<std::string> takeCompleted();
 

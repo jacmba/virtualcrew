@@ -19,6 +19,17 @@ struct VoiceStatus {
     bool softMuted = false;
     /** What the captain can say now to do what the primary button would do, lowercase */
     std::vector<std::string> say;
+    /** A briefing said by the captain (voice recognition) */
+    enum class BriefingStage {
+        None,
+        /** The captain is briefing: free dictation until "any questions" */
+        Dictating,
+        /** "No questions" was said: the crew waits for "<departure|approach> briefing complete" */
+        AwaitingCompletion,
+    };
+    BriefingStage briefingStage = BriefingStage::None;
+    /** "departure" or "approach" while a briefing is in progress */
+    std::string briefingName;
     /** The last thing heard, with its verdict, e.g. "gear up (0.98)" */
     std::string lastHeard;
 

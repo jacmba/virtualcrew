@@ -40,6 +40,12 @@ public:
     /** The phrases the engine listens for (lowercase words); everything else is reported as unknown words */
     virtual void setGrammar(const std::vector<std::string>& phrases) = 0;
 
+    /**
+     * Free dictation instead of the grammar: the engine reports whatever it understands with its language model (the
+     * briefing said by the captain). The grammar is kept for when the dictation ends. Default: not supported.
+     */
+    virtual void setDictation(bool dictation) { (void)dictation; }
+
     /** Opens the microphone (empty name: the system default) and starts listening */
     virtual void start(const std::string& inputDevice) = 0;
     /** Closes the microphone */

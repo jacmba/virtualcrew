@@ -8,6 +8,7 @@
 #include <QAudioDevice>
 #include <QTimer>
 
+#include "aircraft/b38m/briefing/B38mSpokenBriefing.h"
 #include "application/VoiceControl.h"
 #include "application/voice/SpeechText.h"
 #include "application/voice/VoiceTestGrammar.h"
@@ -109,8 +110,13 @@ int runListenFile(const ListenOptions& options) {
         return 2;
     }
     const auto phrases = testPhrases(options.voicesDir, options.language);
-    decoder.setGrammar(phrases);
-    printGrammar(phrases);
+    if (options.dictation) {
+        decoder.setDictation(true);
+        print(QStringLiteral("Free dictation (no grammar)"));
+    } else {
+        decoder.setGrammar(phrases);
+        printGrammar(phrases);
+    }
     print(QStringLiteral("Model %1 loaded in %2 ms").arg(model).arg(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - loadStart).count()));
 
     const auto report = infra::feedOffline(decoder, *audio);
@@ -125,6 +131,22 @@ int runListenFile(const ListenOptions& options) {
                   .arg(result.confidence, 0, 'f', 2)
                   .arg(accepted ? QStringLiteral("ACCEPTED") : QStringLiteral("rejected"))
                   .arg(result.endpointDelayMs));
+    }
+    if (options.dictation) {
+        // what a spoken briefing would make of it
+        std::string transcript;
+        for (const auto& result : report.results) {
+            transcript += (transcript.empty() ? "" : " ") + result.text;
+        }
+        for (const auto kind : {domain::BriefingKind::Takeoff, domain::BriefingKind::Approach}) {
+            QString line;
+            for (const auto& [key, value] : b38m::parseSpokenBriefing(kind, transcript)) {
+                line += QStringLiteral(" %1=%2").arg(QString::fromStdString(key), QString::fromStdString(value));
+            }
+            print(QStringLiteral("%1 briefing understood:%2")
+                      .arg(kind == domain::BriefingKind::Takeoff ? QStringLiteral("Takeoff") : QStringLiteral("Approach"),
+                           line.isEmpty() ? QStringLiteral(" nothing") : line));
+        }
     }
     return 0;
 }

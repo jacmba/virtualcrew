@@ -17,6 +17,8 @@ std::string VoiceHeard::describe() const {
         case Outcome::LowConfidence: verdict = "rejected, low confidence"; break;
         case Outcome::NoAction: verdict = "accepted, no action now"; break;
         case Outcome::Primary: verdict = "accepted, primary action"; break;
+        case Outcome::BriefingStart: verdict = "accepted, briefing requested"; break;
+        case Outcome::Dictation: verdict = "dictation"; break;
     }
     char confidenceText[16];
     std::snprintf(confidenceText, sizeof confidenceText, "%.2f", confidence);
@@ -59,8 +61,11 @@ void VoiceControl::configure(const Settings& settings) {
         status_.hardMuted = true;  // the next time the mode is switched on, the app does not listen until asked to
         status_.softMuted = false;
         primary_.clear();
+        shown_.clear();
         grammar_.clear();
+        briefing_.clear();
         status_.say.clear();
+        setDictation(false);
     }
     status_.enabled = enabled;
     device_ = settings.audioInputDevice;
@@ -116,6 +121,7 @@ void VoiceControl::apply() {
     if (wanted && !recognizer_->running()) {
         rebuildGrammar();
         recognizer_->setSuspended(status_.softMuted || crewSpeaking_);
+        recognizer_->setDictation(dictation_);
         recognizer_->start(device_);
         info("Voice: listening on " + (device_.empty() ? std::string("the default input device") : device_));
     } else if (!wanted && recognizer_->running()) {
@@ -124,7 +130,35 @@ void VoiceControl::apply() {
     }
 }
 
-void VoiceControl::setPrimaryPhrases(const std::vector<std::string>& phrases) {
+void VoiceControl::setPrimaryPhrases(const std::vector<std::string>& say, const std::vector<std::string>& alsoAccepted) {
+    std::vector<std::string> shown;
+    std::vector<std::string> normalized;
+    const auto add = [&normalized](const std::vector<std::string>& phrases, std::vector<std::string>* shownList) {
+        for (const auto& phrase : phrases) {
+            auto text = normalizeSpeech(phrase);
+            if (text.empty()) {
+                continue;
+            }
+            if (std::find(normalized.begin(), normalized.end(), text) == normalized.end()) {
+                normalized.push_back(text);
+                if (shownList != nullptr) {
+                    shownList->push_back(std::move(text));
+                }
+            }
+        }
+    };
+    add(say, &shown);
+    add(alsoAccepted, nullptr);
+    if (normalized == primary_ && shown == shown_) {
+        return;
+    }
+    primary_ = std::move(normalized);
+    shown_ = shown;
+    status_.say = std::move(shown);
+    rebuildGrammar();
+}
+
+void VoiceControl::setBriefingPhrases(const std::vector<std::string>& phrases) {
     std::vector<std::string> normalized;
     for (const auto& phrase : phrases) {
         auto text = normalizeSpeech(phrase);
@@ -132,16 +166,30 @@ void VoiceControl::setPrimaryPhrases(const std::vector<std::string>& phrases) {
             normalized.push_back(std::move(text));
         }
     }
-    if (normalized == primary_) {
+    if (normalized == briefing_) {
         return;
     }
-    primary_ = std::move(normalized);
-    status_.say = primary_;
+    briefing_ = std::move(normalized);
     rebuildGrammar();
+}
+
+void VoiceControl::setDictation(bool dictation) {
+    if (dictation == dictation_) {
+        return;
+    }
+    dictation_ = dictation;
+    if (recognizer_ != nullptr) {
+        recognizer_->setDictation(dictation);
+    }
 }
 
 void VoiceControl::rebuildGrammar() {
     std::vector<std::string> grammar = primary_;
+    for (const auto& phrase : briefing_) {
+        if (std::find(grammar.begin(), grammar.end(), phrase) == grammar.end()) {
+            grammar.push_back(phrase);
+        }
+    }
     for (const auto& phrase : globalVoicePhrases()) {
         if (std::find(grammar.begin(), grammar.end(), phrase) == grammar.end()) {
             grammar.push_back(phrase);
@@ -171,12 +219,16 @@ std::vector<VoiceHeard> VoiceControl::poll() {
             item.outcome = VoiceHeard::Outcome::Muted;
         } else if (crewSpeaking_) {
             item.outcome = VoiceHeard::Outcome::CrewSpeaking;  // decoded just before the audio was cut off
+        } else if (dictation_) {
+            item.outcome = VoiceHeard::Outcome::Dictation;  // free speech: the words and their confidence do not matter
         } else if (result.unknownWords) {
             item.outcome = VoiceHeard::Outcome::Unknown;
         } else if (item.confidence < MIN_CONFIDENCE) {
             item.outcome = VoiceHeard::Outcome::LowConfidence;
         } else if (std::find(primary_.begin(), primary_.end(), item.text) != primary_.end()) {
             item.outcome = VoiceHeard::Outcome::Primary;
+        } else if (std::find(briefing_.begin(), briefing_.end(), item.text) != briefing_.end()) {
+            item.outcome = VoiceHeard::Outcome::BriefingStart;
         } else if (std::find(globalVoicePhrases().begin(), globalVoicePhrases().end(), item.text) !=
                    globalVoicePhrases().end()) {
             item.outcome = VoiceHeard::Outcome::NoAction;

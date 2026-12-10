@@ -28,6 +28,8 @@ struct RecognizerShared {
     std::vector<std::string> grammar;
     /** The audio is dropped (soft mute) */
     std::atomic<bool> suspended{false};
+    /** Free dictation instead of the grammar */
+    std::atomic<bool> dictation{false};
     /** Last problem of the worker (model, microphone), empty if none */
     std::string error;
 };
@@ -46,7 +48,8 @@ public slots:
     /** Loads the model if it is not (or another one is) loaded and opens the device */
     void start(const QAudioDevice& device, const QString& modelPath);
     void stop();
-    void grammarChanged();
+    /** Applies the grammar and the dictation mode of the shared state */
+    void modeChanged();
     void suspendedChanged();
 
 private:

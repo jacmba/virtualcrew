@@ -170,6 +170,34 @@ TEST_F(CrewSessionVoiceTest, AChecklistResponseCanAlwaysBeGivenAsChecked) {
     EXPECT_NE(session->status().checklistItem, item);  // answered: the reading went on
 }
 
+TEST_F(CrewSessionVoiceTest, AChecklistResponseCanBeGivenInTheShortFormOfTheItem) {
+    voices.texts["respIdleDetent"] = "Idle detent.";
+    session->pressPrimary();
+    tick();
+    recognizer.hear("before taxi checklist");
+    tick();
+    tick();
+    tickUntilQuiet();
+    // the items before the engine start levers are answered as "checked"
+    for (int i = 0; i < 12 && session->status().voice.say.front() != "idle detent"; ++i) {
+        recognizer.hear("checked");
+        tick();
+        tick();
+        tick(100);
+        tickUntilQuiet();
+    }
+    ASSERT_EQ(session->status().voice.say, (std::vector<std::string>{"idle detent", "checked"}));
+    // the hint stays short: the short form is in the grammar only
+    EXPECT_TRUE(std::find(recognizer.grammar.begin(), recognizer.grammar.end(), "idle") != recognizer.grammar.end());
+    const auto item = session->status().checklistItem;
+
+    recognizer.hear("idle");
+    tick();
+    tick();
+    tick(100);
+    EXPECT_NE(session->status().checklistItem, item);  // answered: the reading went on
+}
+
 TEST_F(CrewSessionVoiceTest, WhatIsHeardWhileTheCrewSpeaksIsIgnored) {
     // the first officer reads the challenge through the speakers: the microphone hears it (or the captain answers
     // before the end), it is no response, and the item is still waiting for the captain once he is done

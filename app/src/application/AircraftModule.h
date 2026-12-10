@@ -2,6 +2,7 @@
 
 #include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "application/ports/SimulatorPort.h"
@@ -70,6 +71,19 @@ public:
                                                                     const domain::VariableReader& aircraft) const {
         (void)kind;
         (void)aircraft;
+        return {};
+    }
+    /** The module can understand a briefing said aloud (see parseSpokenBriefing) */
+    [[nodiscard]] virtual bool understandsSpokenBriefing() const { return false; }
+    /**
+     * The values of the briefing form that a briefing said by the captain contains (key of the field -> value as the
+     * form writes it); `transcript` is what the recognizer heard in free dictation. Everything it does not recognize
+     * is ignored.
+     */
+    [[nodiscard]] virtual domain::BriefingValues parseSpokenBriefing(domain::BriefingKind kind,
+                                                                     std::string_view transcript) const {
+        (void)kind;
+        (void)transcript;
         return {};
     }
 };

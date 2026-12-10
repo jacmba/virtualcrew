@@ -51,7 +51,8 @@ void VoskDecoder::createRecognizer() {
     if (recognizer_ != nullptr) {
         api_->recognizerFree(recognizer_);
     }
-    recognizer_ = api_->recognizerNewGrm(model_, static_cast<float>(SAMPLE_RATE), grammarJson().c_str());
+    recognizer_ = dictation_ ? api_->recognizerNew(model_, static_cast<float>(SAMPLE_RATE))
+                             : api_->recognizerNewGrm(model_, static_cast<float>(SAMPLE_RATE), grammarJson().c_str());
     if (recognizer_ != nullptr) {
         api_->recognizerSetWords(recognizer_, 1);  // per-word confidence and end time
     }
@@ -63,10 +64,21 @@ void VoskDecoder::setGrammar(const std::vector<std::string>& phrases) {
         return;
     }
     grammar_ = phrases;
+    if (dictation_) {
+        return;  // used when the dictation ends
+    }
     // always a new recognizer: vosk_recognizer_set_grm on a recognizer that is decoding (audio already fed, e.g. the
     // first officer heard through the speakers while the checklist moves to the next item) throws inside the library
     // and aborts the process. Creating one takes under 1 ms; the utterance in progress was for the old grammar anyway.
     createRecognizer();
+}
+
+void VoskDecoder::setDictation(bool dictation) {
+    if (dictation == dictation_ && recognizer_ != nullptr) {
+        return;
+    }
+    dictation_ = dictation;
+    createRecognizer();  // a new one, as for the grammar: the mode of a running recognizer is not changed
 }
 
 std::optional<app::SpeechResult> VoskDecoder::accept(const std::int16_t* samples, std::size_t count) {

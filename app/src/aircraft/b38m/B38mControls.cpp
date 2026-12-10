@@ -29,7 +29,7 @@ constexpr double RUNNING_N2 = 50.0;
 constexpr double APU_RUNNING_RPM = 95.0;
 
 /** Pause between the fasten belts OFF and ON of the chime signal, in milliseconds */
-constexpr int BELTS_CHIME_PAUSE_MS = 400;
+constexpr int BELTS_CHIME_PAUSE_MS = 1000;  // two chimes heard, not one
 
 constexpr int FLAPS_DEGREES[] = {0, 1, 2, 5, 10, 15, 25, 30, 40};
 

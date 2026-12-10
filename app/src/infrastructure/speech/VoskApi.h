@@ -20,6 +20,7 @@ struct VoskApi {
 
     Model* (*modelNew)(const char* path) = nullptr;
     void (*modelFree)(Model*) = nullptr;
+    Recognizer* (*recognizerNew)(Model*, float sampleRate) = nullptr;
     Recognizer* (*recognizerNewGrm)(Model*, float sampleRate, const char* grammar) = nullptr;
     void (*recognizerSetGrm)(Recognizer*, const char* grammar) = nullptr;
     void (*recognizerSetWords)(Recognizer*, int words) = nullptr;

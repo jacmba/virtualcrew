@@ -42,6 +42,7 @@ public:
     [[nodiscard]] std::vector<std::string> inputDevices() const override;
     void setLanguage(const std::string& language) override { language_ = language; }
     void setGrammar(const std::vector<std::string>& phrases) override;
+    void setDictation(bool dictation) override;
     void start(const std::string& inputDevice) override;
     void stop() override;
     [[nodiscard]] bool running() const override { return running_; }

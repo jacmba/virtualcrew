@@ -22,6 +22,12 @@ struct ChecklistItem {
     std::function<std::vector<PhraseId>(const VariableReader&)> response;
     /** Verification by the pilot monitoring looking at the cockpit. The item is accepted if not defined. */
     Condition verify;
+    /**
+     * Other ways to say the response (voice recognition only, never spoken by the crew), e.g. {"down three green",
+     * "gear down"} for "Down": what a captain really says. Given as English text, like the speech recognition model
+     * (English only for now), so no phrase and no audio is needed. Optional.
+     */
+    std::function<std::vector<std::string>(const VariableReader&)> spokenAlternatives;
 };
 
 /** A normal checklist */
@@ -39,6 +45,11 @@ struct Checklist {
 /** A fixed response, e.g. "Set" */
 inline std::function<std::vector<PhraseId>(const VariableReader&)> respond(PhraseId phrase) {
     return [phrase = std::move(phrase)](const VariableReader&) { return std::vector<PhraseId>{phrase}; };
+}
+
+/** Fixed spoken alternatives of a response, see ChecklistItem::spokenAlternatives */
+inline std::function<std::vector<std::string>(const VariableReader&)> alsoSaid(std::vector<std::string> texts) {
+    return [texts = std::move(texts)](const VariableReader&) { return texts; };
 }
 
 }  // namespace vc::domain

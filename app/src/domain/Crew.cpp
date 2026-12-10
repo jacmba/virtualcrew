@@ -127,7 +127,13 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtua
     collectCompletedChecklist();
 
     for (auto& monitor : monitors_) {
-        output.append(monitor->update(ctx));
+        auto said = monitor->update(ctx);
+        if (!said.speech.empty()) {
+            // something happens (the flight attendant at the door, the dispatcher with the load sheet): the time of the
+            // preflight is no longer accelerated, the captain must not miss it
+            preflightAccelerated_ = false;
+        }
+        output.append(std::move(said));
     }
     return output;
 }
@@ -194,15 +200,22 @@ bool Crew::togglePreflightAcceleration() {
     return true;
 }
 
+Utterances Crew::spokenBriefingStart(BriefingKind kind, TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    return sop_->spokenBriefingStart(kind, context(now, aircraft, virtualSeat));
+}
+
 std::optional<CrewOutput> Crew::performBriefing(BriefingKind kind, const BriefingValues& values, TimeMs now,
-                                                const VariableReader& simulator, Seat virtualSeat) {
+                                                const VariableReader& simulator, Seat virtualSeat, bool spokenByUser) {
     if (phase_ == FlightPhase::Idle) {
         return std::nullopt;
     }
     briefings_[kind] = sop_->briefingVariables(kind, values);
     const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     CrewOutput output;
-    output.speech = sop_->briefingSpeech(kind, values, context(now, aircraft, virtualSeat));
+    if (!spokenByUser) {
+        output.speech = sop_->briefingSpeech(kind, values, context(now, aircraft, virtualSeat));
+    }
     doneBriefings_.insert(kind);
     log(now, CrewEvent::Type::Briefing, kind == BriefingKind::Takeoff ? "Takeoff briefing" : "Approach briefing");
     return output;
@@ -307,6 +320,11 @@ std::vector<PhraseId> Crew::primarySpeech(TimeMs now, const VariableReader& simu
         case PrimaryAction::Kind::None: break;
     }
     return {};
+}
+
+std::vector<std::string> Crew::primarySpeechAlternatives(const VariableReader& simulator) const {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    return checklistRunner_.expectedAlternatives(aircraft);
 }
 
 std::optional<std::string> Crew::runningCheckId() const {

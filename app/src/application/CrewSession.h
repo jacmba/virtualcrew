@@ -45,6 +45,8 @@ public:
     /** The microphone stays deaf this long after the speakers fall silent (echo of the room, end of the phrase) */
     static constexpr domain::TimeMs ECHO_TAIL_MS = 300;
     static constexpr std::size_t MAX_CAPTAIN_NAME = 40;
+    /** A spoken briefing is dropped after this long without a word of the captain */
+    static constexpr domain::TimeMs BRIEFING_TIMEOUT_MS = 180000;
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
                 const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons = nullptr);
@@ -113,13 +115,39 @@ private:
     void process(domain::CrewOutput output, bool spokenByUser = false);
     void updateVoice(domain::TimeMs now);
     void pressPrimaryByVoice();
+
+    /** A briefing said aloud by the captain (voice recognition mode), from "are you ready for ..." to "briefing complete" */
+    struct SpokenBriefing {
+        domain::BriefingKind kind = domain::BriefingKind::Takeoff;
+        VoiceStatus::BriefingStage stage = VoiceStatus::BriefingStage::Dictating;
+        /** Last time the captain said something or the stage changed: the briefing is dropped after a quiet spell */
+        domain::TimeMs lastActivityMs = 0;
+        /** Everything heard during the dictation, utterances separated by a space */
+        std::string transcript;
+    };
+    [[nodiscard]] bool spokenBriefingPossible() const;
+    /** The phrases that start a briefing now, empty if none can */
+    [[nodiscard]] std::vector<std::string> briefingStartPhrases() const;
+    void startSpokenBriefing(domain::BriefingKind kind, domain::TimeMs now);
+    void hearBriefing(const std::string& text, domain::TimeMs now);
+    /** "Any questions": the crew answers, the briefing waits for "briefing complete" */
+    void endBriefingDictation(domain::TimeMs now);
+    /** "Briefing complete": the briefing is done with the values understood and the defaults of the aircraft */
+    void completeSpokenBriefing(domain::TimeMs now);
+    void cancelSpokenBriefing(domain::TimeMs now, const std::string& reason);
     /**
      * A response to a checklist given while the cockpit is still speaking (the challenge being read, the previous
      * response): too early, it would answer the next item. Logged and ignored.
      */
     [[nodiscard]] bool tooEarlyForChecklist(domain::TimeMs now);
-    /** What the captain can say now to do what the primary button does, as the text of the phrases */
-    [[nodiscard]] std::vector<std::string> voicePrimaryPhrases(domain::TimeMs now) const;
+    /** What the captain can say now to do what the primary button does, as text */
+    struct VoicePhrases {
+        /** The phrases of the crew and "checked": shown as the hint, the main phrase first */
+        std::vector<std::string> say;
+        /** Other forms with the same effect (number forms, short forms of the item): only in the grammar */
+        std::vector<std::string> alsoAccepted;
+    };
+    [[nodiscard]] VoicePhrases voicePrimaryPhrases(domain::TimeMs now) const;
     void stepPhase(int direction);
     void updateStatus(domain::TimeMs now);
     void log(domain::TimeMs now, LogEntry::Kind kind, std::string text);
@@ -139,6 +167,7 @@ private:
     Settings settings_;
     SpeechQueue speech_;
     VoiceControl voice_;
+    std::optional<SpokenBriefing> spokenBriefing_;
     DiagnosticLog* diagnostics_ = nullptr;
     AircraftReader reader_;
 

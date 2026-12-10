@@ -5,6 +5,7 @@
 #include <limits>
 
 #include "application/voice/SpeechText.h"
+#include "application/voice/SpokenBriefing.h"
 #include "domain/SessionVariables.h"
 
 namespace vc::app {
@@ -201,6 +202,10 @@ void CrewSession::pressPrimaryByVoice() {
 
 void CrewSession::pressSecondary() {
     pendingCommands_.emplace_back([this](TimeMs now) {
+        if (spokenBriefing_) {
+            cancelSpokenBriefing(now, "secondary button");  // the secondary button gives up the briefing, nothing else
+            return;
+        }
         if (crew_) {
             process(crew_->handle(domain::CrewInput::Secondary, now, reader_, settings_.virtualSeat()));
         }
@@ -232,6 +237,9 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
 
 void CrewSession::resetFlight() {
     pendingCommands_.emplace_back([this](TimeMs now) {
+        if (spokenBriefing_) {
+            cancelSpokenBriefing(now, "flight reset");
+        }
         speech_.clear();
         clearLoadSheet();
         writeInputFocus(0, now);
@@ -515,9 +523,18 @@ void CrewSession::process(domain::CrewOutput output, bool spokenByUser) {
     speech_.enqueue(std::move(output.speech));
 }
 
-std::vector<std::string> CrewSession::voicePrimaryPhrases(TimeMs now) const {
-    std::vector<std::string> phrases;
+CrewSession::VoicePhrases CrewSession::voicePrimaryPhrases(TimeMs now) const {
+    VoicePhrases phrases;
     if (!crew_) {
+        return phrases;
+    }
+    if (spokenBriefing_) {
+        // the captain is briefing: nothing else can be said, except to close it once the crew has answered
+        if (spokenBriefing_->stage == VoiceStatus::BriefingStage::AwaitingCompletion) {
+            const bool takeoff = spokenBriefing_->kind == domain::BriefingKind::Takeoff;
+            phrases.say.push_back(takeoff ? "departure briefing complete" : "approach briefing complete");
+            phrases.alsoAccepted.push_back(takeoff ? "departure briefing completed" : "approach briefing completed");
+        }
         return phrases;
     }
     std::string text;
@@ -525,40 +542,175 @@ std::vector<std::string> CrewSession::voicePrimaryPhrases(TimeMs now) const {
         text += (text.empty() ? "" : " ") + voices_.text(phrase).value_or(phrase);
     }
     if (!text.empty()) {
-        phrases.push_back(std::move(text));
-        if (crew_->checklistRunner().running() && normalizeSpeech(phrases.front()) != "checked") {
+        // what the captain really says: "thirty" for "three zero", then the short forms of the item
+        // ("down three green" for "Down"), each with its own number forms. The hint shows the main phrase only
+        auto forms = spokenVariants(text);
+        if (forms.size() > 1) {
+            phrases.alsoAccepted.assign(forms.begin() + 1, forms.end());
+        }
+        if (crew_->checklistRunner().running()) {
+            for (const auto& alternative : crew_->primarySpeechAlternatives(reader_)) {
+                for (auto& form : spokenVariants(alternative)) {
+                    phrases.alsoAccepted.push_back(std::move(form));
+                }
+            }
+        }
+        phrases.say.push_back(std::move(text));
+        if (crew_->checklistRunner().running() && normalizeSpeech(phrases.say.front()) != "checked") {
             // a checklist response can always be given as "checked": the long ones with values ("twelve thousand
             // four hundred kilograms, pumps on", "heading two seven zero, altimeter ...") are hard to say exactly
-            phrases.emplace_back("checked");
+            phrases.say.emplace_back("checked");
         }
     } else if (const auto action = crew_->nextPrimaryAction(now, reader_, settings_.virtualSeat());
                !action.label.empty()) {
-        phrases.push_back(action.label);  // an action without phrase of its own: "Line-up", "Flight control check"
+        phrases.say.push_back(action.label);  // an action without phrase of its own: "Line-up", "Flight control check"
     }
     return phrases;
 }
 
-void CrewSession::updateVoice(TimeMs now) {
-    if (!voice_.enabled()) {
+bool CrewSession::spokenBriefingPossible() const {
+    // not while a checklist is being read: the challenges and responses are the conversation of the moment
+    return crew_ && module_ != nullptr && module_->understandsSpokenBriefing() && !spokenBriefing_ &&
+           !crew_->checklistRunner().running();
+}
+
+std::vector<std::string> CrewSession::briefingStartPhrases() const {
+    std::vector<std::string> phrases;
+    if (!spokenBriefingPossible()) {
+        return phrases;
+    }
+    const std::pair<domain::BriefingKind, const char*> kinds[] = {{domain::BriefingKind::Takeoff, "departure"},
+                                                                  {domain::BriefingKind::Approach, "approach"}};
+    for (const auto& [kind, name] : kinds) {
+        if (crew_->briefingAvailable(kind)) {
+            phrases.push_back(std::string("are you ready for the ") + name + " briefing");
+            phrases.push_back(std::string("ready for the ") + name + " briefing");
+        }
+    }
+    return phrases;
+}
+
+void CrewSession::startSpokenBriefing(domain::BriefingKind kind, TimeMs now) {
+    if (!spokenBriefingPossible() || !crew_->briefingAvailable(kind)) {
         return;
     }
-    voice_.setPrimaryPhrases(voicePrimaryPhrases(now));
-    // deaf while the speakers play (and a moment after, for the echo of the room): the crew must not hear itself, and
-    // what the captain says over a challenge is not a response to it
-    if (speech_.speaking(now) || speech_.pending() > 0 || speech_.cabinBusy(now)) {
+    spokenBriefing_ = SpokenBriefing{kind, VoiceStatus::BriefingStage::Dictating, now, {}};
+    voice_.setDictation(true);
+    speech_.enqueue(crew_->spokenBriefingStart(kind, now, reader_, settings_.virtualSeat()));
+    log(now, LogEntry::Kind::Info,
+        std::string(kind == domain::BriefingKind::Takeoff ? "Departure" : "Approach") +
+            " briefing: listening, say \"any questions\" to finish");
+}
+
+void CrewSession::hearBriefing(const std::string& text, TimeMs now) {
+    auto& briefing = *spokenBriefing_;
+    briefing.lastActivityMs = now;
+    if (cancelsBriefingDictation(text)) {
+        cancelSpokenBriefing(now, "cancelled by the captain");
+        return;
+    }
+    briefing.transcript += (briefing.transcript.empty() ? "" : " ") + text;
+    if (endsBriefingDictation(text)) {
+        endBriefingDictation(now);
+    }
+}
+
+void CrewSession::endBriefingDictation(TimeMs now) {
+    auto& briefing = *spokenBriefing_;
+    voice_.setDictation(false);
+    briefing.stage = VoiceStatus::BriefingStage::AwaitingCompletion;
+    briefing.lastActivityMs = now;
+    speech_.enqueue({domain::Utterance::pm("noQuestions")});
+
+    const auto parsed = module_->parseSpokenBriefing(briefing.kind, briefing.transcript);
+    std::string understood;
+    for (const auto& [key, value] : parsed) {
+        understood += (understood.empty() ? "" : ", ") + key + " " + value;
+    }
+    std::string missing;
+    for (const auto& field : module_->briefingFields(briefing.kind, reader_)) {
+        // the free text items are not expected; the others keep the default of the form when not said
+        if (field.type != BriefingField::Type::Text && parsed.find(field.key) == parsed.end()) {
+            missing += (missing.empty() ? "" : ", ") + field.key;
+        }
+    }
+    log(now, LogEntry::Kind::Info,
+        "Briefing understood: " + (understood.empty() ? std::string("nothing") : understood) +
+            (missing.empty() ? "" : " (not said, default used: " + missing + ")"));
+}
+
+void CrewSession::completeSpokenBriefing(TimeMs now) {
+    const auto briefing = *spokenBriefing_;
+    spokenBriefing_.reset();
+    // the defaults of the form (V-speeds of the FMC ...), then what the captain said
+    domain::BriefingValues values;
+    for (const auto& field : module_->briefingFields(briefing.kind, reader_)) {
+        values[field.key] = field.defaultValue;
+    }
+    for (auto& [key, value] : module_->parseSpokenBriefing(briefing.kind, briefing.transcript)) {
+        values[key] = std::move(value);
+    }
+    // what the captain said is not read again, and the crew says nothing after "briefing complete"
+    if (!crew_->performBriefing(briefing.kind, values, now, reader_, settings_.virtualSeat(), true)) {
+        log(now, LogEntry::Kind::Info, "Start the flight before the briefing");
+    }
+}
+
+void CrewSession::cancelSpokenBriefing(TimeMs now, const std::string& reason) {
+    if (!spokenBriefing_) {
+        return;
+    }
+    spokenBriefing_.reset();
+    voice_.setDictation(false);
+    log(now, LogEntry::Kind::Info, "Briefing cancelled (" + reason + "), nothing stored");
+}
+
+void CrewSession::updateVoice(TimeMs now) {
+    if (!voice_.enabled() || !crew_) {
+        spokenBriefing_.reset();  // the mode was switched off or the aircraft changed
+        voice_.setDictation(false);
+        if (!voice_.enabled()) {
+            return;
+        }
+    }
+    if (spokenBriefing_ && now - spokenBriefing_->lastActivityMs >= BRIEFING_TIMEOUT_MS) {
+        cancelSpokenBriefing(now, "timeout");
+    }
+    voice_.setBriefingPhrases(briefingStartPhrases());
+    const auto phrases = voicePrimaryPhrases(now);
+    voice_.setPrimaryPhrases(phrases.say, phrases.alsoAccepted);
+    // deaf while somebody in the cockpit speaks (and a moment after, for the echo of the room): the crew must not hear
+    // itself, and what the captain says over a challenge is not a response to it. The cabin PA is not for the pilots:
+    // the captain can speak over it
+    if (speech_.speaking(now) || speech_.pending() > 0) {
         lastAudibleMs_ = now;
     }
     voice_.setCrewSpeaking(lastAudibleMs_ && now - *lastAudibleMs_ < ECHO_TAIL_MS);
     for (const auto& heard : voice_.poll()) {
         log(now, LogEntry::Kind::Info, "Heard: " + heard.describe());
         if (heard.outcome == VoiceHeard::Outcome::Primary) {
-            pressPrimaryByVoice();
+            if (spokenBriefing_) {
+                completeSpokenBriefing(now);  // the only primary phrase while briefing is "briefing complete"
+            } else {
+                pressPrimaryByVoice();
+            }
+        } else if (heard.outcome == VoiceHeard::Outcome::BriefingStart) {
+            startSpokenBriefing(heard.text.find("departure") != std::string::npos ? domain::BriefingKind::Takeoff
+                                                                                  : domain::BriefingKind::Approach,
+                                now);
+        } else if (heard.outcome == VoiceHeard::Outcome::Dictation && spokenBriefing_ &&
+                   spokenBriefing_->stage == VoiceStatus::BriefingStage::Dictating) {
+            hearBriefing(heard.text, now);
         }
     }
 }
 
 void CrewSession::updateStatus(TimeMs now) {
     status_.voice = voice_.status();
+    if (spokenBriefing_) {
+        status_.voice.briefingStage = spokenBriefing_->stage;
+        status_.voice.briefingName = spokenBriefing_->kind == domain::BriefingKind::Takeoff ? "departure" : "approach";
+    }
     status_.connection = simulator_.connectionState();
     status_.aircraftTitle = aircraft_ ? aircraft_->title : "";
     status_.moduleId = module_ != nullptr ? module_->id() : "";

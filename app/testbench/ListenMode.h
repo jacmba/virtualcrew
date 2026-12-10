@@ -13,6 +13,8 @@ struct ListenOptions {
     /** WAV file for `--listen-file`; empty for the microphone (`--listen`) */
     QString file;
     QString language = QStringLiteral("en");
+    /** `--listen-file`: free dictation (the briefing mode) instead of the grammar; prints what the briefing parsers understand */
+    bool dictation = false;
 };
 
 /** `--listen`: opens the microphone and prints every recognition until Ctrl+C. Needs a QApplication */

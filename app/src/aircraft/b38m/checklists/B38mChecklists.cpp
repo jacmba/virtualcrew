@@ -1,6 +1,7 @@
 #include "B38mChecklists.h"
 
 #include <cmath>
+#include <map>
 #include <string>
 
 #include "aircraft/b38m/B38mControls.h"
@@ -21,17 +22,65 @@ namespace phrases = domain::phrases;
 namespace {
 
 using Response = std::function<std::vector<PhraseId>(const VariableReader&)>;
+using Alternatives = std::function<std::vector<std::string>(const VariableReader&)>;
 
 /** Rounding of the fuel quantity read out, in kilograms */
 constexpr double FUEL_ROUNDING_KG = 100.0;
 
 ChecklistItem item(std::string name, PhraseId challenge, Responder responder, Response response,
-                   domain::Condition verify = {}) {
-    return ChecklistItem{std::move(name), std::move(challenge), responder, std::move(response), std::move(verify)};
+                   domain::Condition verify = {}, Alternatives alternatives = {}) {
+    return ChecklistItem{std::move(name), std::move(challenge), responder,
+                         std::move(response), std::move(verify), std::move(alternatives)};
 }
 
 void append(std::vector<PhraseId>& target, const std::vector<PhraseId>& parts) {
     target.insert(target.end(), parts.begin(), parts.end());
+}
+
+/** The word of a number phrase, as the captain says it ("Niner" of the voices is "nine") */
+std::string wordOf(const PhraseId& phrase) {
+    static const std::map<PhraseId, std::string> WORDS = {
+        {"numZero", "zero"}, {"numOne", "one"},     {"numTwo", "two"},       {"numThree", "three"},
+        {"numFour", "four"}, {"numFive", "five"},   {"numSix", "six"},       {"numSeven", "seven"},
+        {"numEight", "eight"}, {"numNine", "nine"}, {"numHundred", "hundred"}, {"numThousand", "thousand"}};
+    const auto found = WORDS.find(phrase);
+    return found != WORDS.end() ? found->second : phrase;
+}
+
+/** A number as the crew reads it, in words for the speech recognition: "one two thousand four hundred" */
+std::string spokenNumber(double value) {
+    std::string text;
+    for (const auto& phrase : phrases::number(value)) {
+        text += (text.empty() ? "" : " ") + wordOf(phrase);
+    }
+    return text;
+}
+
+/** Digits one by one in words: "270" -> "two seven zero" */
+std::string spokenDigits(const std::string& digits) {
+    std::string text;
+    for (const auto& phrase : phrases::digits(digits)) {
+        text += (text.empty() ? "" : " ") + wordOf(phrase);
+    }
+    return text;
+}
+
+/** The fuel quantity read out, empty if unknown */
+std::string fuelQuantityWords(const VariableReader& aircraft) {
+    const double kg = aircraft.read(var::FuelQuantity);
+    if (std::isnan(kg) || kg <= 0.0) {
+        return {};
+    }
+    return spokenNumber(std::round(kg / FUEL_ROUNDING_KG) * FUEL_ROUNDING_KG);
+}
+
+/** "Twelve thousand four hundred, pumps on" or just "pumps on": the unit is left out in the cockpit */
+std::vector<std::string> fuelAlternatives(const VariableReader& aircraft) {
+    const auto quantity = fuelQuantityWords(aircraft);
+    if (quantity.empty()) {
+        return {};
+    }
+    return {quantity + " pumps on", quantity + " kilograms", quantity, "pumps on"};
 }
 
 /** "Twelve thousand four hundred kilograms, pumps on" */
@@ -46,22 +95,47 @@ std::vector<PhraseId> fuelResponse(const VariableReader& aircraft) {
     return result;
 }
 
+/** The heading read out as three digits ("270", "005", "360"), empty if unknown */
+std::string headingDigits(const VariableReader& aircraft) {
+    const double heading = aircraft.read(var::Heading);
+    if (std::isnan(heading)) {
+        return {};
+    }
+    const int value = static_cast<int>(std::lround(heading)) % 360;
+    char text[4];
+    std::snprintf(text, sizeof(text), "%03d", value == 0 ? 360 : value);
+    return text;
+}
+
 /** "Heading two seven zero, altimeter one zero one three" */
 std::vector<PhraseId> flightInstrumentsResponse(const VariableReader& aircraft) {
     std::vector<PhraseId> result{"heading"};
-    const double heading = aircraft.read(var::Heading);
-    if (!std::isnan(heading)) {
-        const int value = static_cast<int>(std::lround(heading)) % 360;
-        char text[4];
-        std::snprintf(text, sizeof(text), "%03d", value == 0 ? 360 : value);
-        append(result, phrases::digits(text));
-    }
+    append(result, phrases::digits(headingDigits(aircraft)));
     result.emplace_back("altimeter");
     const double qnh = aircraft.read(var::Qnh);
     if (!std::isnan(qnh) && qnh > 0.0) {
         append(result, phrases::digits(std::to_string(std::lround(qnh))));
     } else {
         result.emplace_back("respSet");
+    }
+    return result;
+}
+
+/** "Two seven zero" for the heading and "two seven zero, one zero one three": the labels are left out */
+std::vector<std::string> flightInstrumentsAlternatives(const VariableReader& aircraft) {
+    const auto heading = headingDigits(aircraft);
+    if (heading.empty()) {
+        return {};
+    }
+    const auto words = spokenDigits(heading);
+    std::vector<std::string> result{"heading " + words};
+    const double qnh = aircraft.read(var::Qnh);
+    if (!std::isnan(qnh) && qnh > 0.0) {
+        const auto altimeter = spokenDigits(std::to_string(std::lround(qnh)));
+        result.push_back(words + " altimeter " + altimeter);
+        result.push_back(words + " " + altimeter);
+    } else {
+        result.push_back(words);
     }
     return result;
 }
@@ -76,6 +150,12 @@ Response flapsResponse(bool greenLight) {
         }
         return result;
     };
+}
+
+/** "Flaps thirty", "thirty green light": the value alone, or the light alone after it */
+std::vector<std::string> flapsAlternatives(const VariableReader& aircraft) {
+    const auto value = spokenNumber(flaps::degreesOf(state::flapsIndex(aircraft)));
+    return {"flaps " + value, value + " green light", "flaps " + value + " green"};
 }
 
 /** The position of the engine start switches: CONT or OFF */
@@ -117,6 +197,27 @@ std::vector<PhraseId> landingDataResponse(const VariableReader& aircraft) {
     return result;
 }
 
+/** "Vee ref one four two", "one four two minimums two hundred": the labels may be left out */
+std::vector<std::string> landingDataAlternatives(const VariableReader& aircraft) {
+    const double vref = aircraft.read(domain::briefingVariable(BriefingKind::Approach, "vref"));
+    const double minimums = aircraft.read(domain::briefingVariable(BriefingKind::Approach, "minimums"));
+    const bool hasVref = !std::isnan(vref) && vref > 0.0;
+    const bool hasMinimums = !std::isnan(minimums) && minimums > 0.0;
+    std::vector<std::string> result;
+    const auto vrefWords = hasVref ? spokenDigits(std::to_string(std::lround(vref))) : std::string();
+    const auto minimumsWords = hasMinimums ? spokenNumber(minimums) : std::string();
+    if (hasVref) {
+        result.push_back("vee ref " + vrefWords);
+    }
+    if (hasVref && hasMinimums) {
+        result.push_back(vrefWords + " minimums " + minimumsWords);
+        result.push_back(vrefWords + " " + minimumsWords);
+    } else if (hasMinimums) {
+        result.push_back("minimums " + minimumsWords);
+    }
+    return result;
+}
+
 /** "One zero one three" */
 std::vector<PhraseId> altimetersResponse(const VariableReader& aircraft) {
     const double qnh = aircraft.read(var::Qnh);
@@ -142,16 +243,16 @@ std::vector<domain::Checklist> normalChecklists() {
         "beforeStartChecklistComplete",
         {
             item("Flight deck door ... Closed and locked", "clFlightDeckDoor", Responder::FirstOfficer,
-                 respond("respClosedAndLocked")),
-            item("Fuel ... ___ KGS, pumps ON", "clFuel", Responder::Captain, fuelResponse),
+                 respond("respClosedAndLocked"), {}, domain::alsoSaid({"closed"})),
+            item("Fuel ... ___ KGS, pumps ON", "clFuel", Responder::Captain, fuelResponse, {}, fuelAlternatives),
             item("Pressurization mode selector ... AUTO", "clPressurizationModeSelector", Responder::FirstOfficer,
                  respond("respAuto")),
             item("Flight instruments ... Heading ___, Altimeter ___", "clFlightInstruments", Responder::Both,
-                 flightInstrumentsResponse),
+                 flightInstrumentsResponse, {}, flightInstrumentsAlternatives),
             item("Parking brake ... Set", "clParkingBrake", Responder::Captain, respond("respSet"),
                  [](const VariableReader& a) { return a.isOn(var::ParkingBrake); }),
             item("Fuel control switches ... CUTOFF", "clFuelControlSwitches", Responder::Captain,
-                 respond("respCutoff"), state::enginesShutDown),
+                 respond("respCutoff"), state::enginesShutDown, domain::alsoSaid({"cut off"})),
         },
     });
 
@@ -173,7 +274,7 @@ std::vector<domain::Checklist> normalChecklists() {
             item("Recall ... Checked", "clRecall", Responder::Both, respond("respChecked")),
             item("Autobrake ... RTO", "clAutobrake", Responder::Captain, respond("respRto")),
             item("Engine start levers ... IDLE detent", "clEngineStartLevers", Responder::Captain,
-                 respond("respIdleDetent"), state::bothEnginesRunning),
+                 respond("respIdleDetent"), state::bothEnginesRunning, domain::alsoSaid({"idle"})),
             item("Flight controls ... Checked", "clFlightControls", Responder::Captain, respond("respChecked"),
                  [](const VariableReader& a) { return a.isOn(FLIGHT_CONTROLS_CHECKED); }),
             item("Ground equipment ... Clear", "clGroundEquipment", Responder::Both, respond("respClear")),
@@ -187,7 +288,7 @@ std::vector<domain::Checklist> normalChecklists() {
         "beforeTakeoffChecklistComplete",
         {
             item("Flaps ... ___, green light", "clFlaps", Responder::PilotFlying, flapsResponse(true),
-                 [](const VariableReader& a) { return flapsAt(a, state::briefedTakeoffFlaps(a)); }),
+                 [](const VariableReader& a) { return flapsAt(a, state::briefedTakeoffFlaps(a)); }, flapsAlternatives),
             item("Stabilizer trim ... ___ units", "clStabilizerTrim", Responder::PilotFlying, respond("respSet")),
         },
     });
@@ -217,7 +318,8 @@ std::vector<domain::Checklist> normalChecklists() {
                  respond("respSet")),
             item("Recall ... Checked", "clRecall", Responder::Both, respond("respChecked")),
             item("Autobrake ... ___", "clAutobrake", Responder::PilotMonitoring, autobrakeResponse),
-            item("Landing data ... VREF ___, Minimums ___", "clLandingData", Responder::Both, landingDataResponse),
+            item("Landing data ... VREF ___, Minimums ___", "clLandingData", Responder::Both, landingDataResponse, {},
+                 landingDataAlternatives),
             item("Approach briefing ... Completed", "clApproachBriefing", Responder::PilotFlying,
                  respond("respCompleted")),
         },
@@ -229,7 +331,8 @@ std::vector<domain::Checklist> normalChecklists() {
         "approachChecklist",
         "approachChecklistComplete",
         {
-            item("Altimeters ... ___", "clAltimeters", Responder::Both, altimetersResponse),
+            item("Altimeters ... ___", "clAltimeters", Responder::Both, altimetersResponse, {},
+                 domain::alsoSaid({"set"})),
         },
     });
 
@@ -244,9 +347,12 @@ std::vector<domain::Checklist> normalChecklists() {
             item("Speedbrake ... ARMED", "clSpeedbrake", Responder::PilotFlying, respond("respArmed"),
                  [](const VariableReader& a) { return a.isOn(var::SpeedbrakeArmed); }),
             item("Landing gear ... Down", "clLandingGear", Responder::PilotFlying, respond("respDown"),
-                 state::gearDown),
+                 state::gearDown,
+                 // "down, three green" is what is really said: the three green gear lights
+                 domain::alsoSaid({"down three green", "gear down three green", "gear down", "three green"})),
             item("Flaps ... ___, green light", "clFlaps", Responder::PilotFlying, flapsResponse(true),
-                 [](const VariableReader& a) { return state::flapsIndex(a) >= state::briefedLandingFlaps(a); }),
+                 [](const VariableReader& a) { return state::flapsIndex(a) >= state::briefedLandingFlaps(a); },
+                 flapsAlternatives),
         },
     });
 
@@ -267,7 +373,7 @@ std::vector<domain::Checklist> normalChecklists() {
                      return std::vector<PhraseId>{a.isOn(var::ParkingBrake) ? "respSet" : "respReleased"};
                  }),
             item("Engine start levers ... CUTOFF", "clEngineStartLevers", Responder::Captain, respond("respCutoff"),
-                 state::enginesShutDown),
+                 state::enginesShutDown, domain::alsoSaid({"cut off"})),
             item("Weather radar ... Off", "clWeatherRadar", Responder::Both, respond("respOff")),
         },
     });

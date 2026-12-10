@@ -622,4 +622,12 @@ domain::Utterances B38mSop::briefingSpeech(domain::BriefingKind kind, const doma
     return speech;
 }
 
+domain::Utterances B38mSop::spokenBriefingStart(domain::BriefingKind kind, const SopContext& context) const {
+    (void)kind;
+    // as in the briefing read by the crew: the virtual crew member opens the LEGS page of his CDU to follow it
+    auto goAhead = domain::Utterance::pm("goAhead");
+    goAhead.actions.push_back(domain::Gesture{controls::fmcLegsPage(context.virtualSeat), std::nullopt});
+    return {std::move(goAhead)};
+}
+
 }  // namespace vc::b38m

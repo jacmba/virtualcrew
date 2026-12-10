@@ -40,9 +40,17 @@ public:
     /** Starts a flight with the cockpit preparation (Idle → Preflight); false if a flight is in progress */
     bool startFlight(TimeMs now);
 
-    /** The pilot flying performs the briefing; false if not expected now */
+    /**
+     * The pilot flying performs the briefing; nullopt if not expected now. `spokenByUser`: the captain said the
+     * briefing aloud (voice recognition), so the crew does not read it again: the values are stored and the briefing
+     * is done, the output has no speech.
+     */
     std::optional<CrewOutput> performBriefing(BriefingKind kind, const BriefingValues& values, TimeMs now,
-                                              const VariableReader& aircraft, Seat virtualSeat);
+                                              const VariableReader& aircraft, Seat virtualSeat,
+                                              bool spokenByUser = false);
+    /** The answer of the pilot monitoring when the captain starts a briefing aloud, with its gestures */
+    [[nodiscard]] Utterances spokenBriefingStart(BriefingKind kind, TimeMs now, const VariableReader& simulator,
+                                                 Seat virtualSeat);
 
     /**
      * Forces the phase one step back (-1) or forward (+1) in the SOP phase sequence: cancels what the crew is doing and
@@ -69,6 +77,11 @@ public:
      * phrase of its own (the label of the action stands for it).
      */
     [[nodiscard]] std::vector<PhraseId> primarySpeech(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
+    /**
+     * Other ways to say the response to the checklist item being read (voice recognition): "down three green" for
+     * "Down". English text, empty if there are none or no checklist waits for a response.
+     */
+    [[nodiscard]] std::vector<std::string> primarySpeechAlternatives(const VariableReader& aircraft) const;
     [[nodiscard]] const ChecklistRunner& checklistRunner() const { return checklistRunner_; }
     [[nodiscard]] const FlowRunner& flowRunner() const { return flowRunner_; }
     [[nodiscard]] const std::set<std::string>& doneChecklists() const { return doneChecklists_; }

@@ -354,7 +354,11 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
         for (const auto& phrase : voice.say) {
             say << QStringLiteral("“%1”").arg(fromStd(phrase));
         }
-        setText(sayText_, voice.listening() && !say.isEmpty() ? tr("Say: %1").arg(say.join(tr(" or "))) : QString());
+        QString hint = voice.listening() && !say.isEmpty() ? tr("Say: %1").arg(say.join(tr(" or "))) : QString();
+        if (voice.listening() && voice.briefingStage == app::VoiceStatus::BriefingStage::Dictating) {
+            hint = tr("%1 briefing: say “any questions” to finish").arg(fromStd(voice.briefingName));
+        }
+        setText(sayText_, hint);
         sayText_->setVisible(!sayText_->text().isEmpty());
     } else {
         setText(primaryText_, hasAction ? fromStd(action) : QStringLiteral("-"));

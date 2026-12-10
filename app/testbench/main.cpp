@@ -96,6 +96,7 @@ int main(int argc, char* argv[]) {
     parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
     parser.addOption({"listen", "Speech recognition: listens to the microphone and prints every recognition (Ctrl+C quits)."});
     parser.addOption({"listen-file", "Speech recognition: recognizes a WAV file and prints the result and timing.", "wav"});
+    parser.addOption({"dictation", "Speech recognition: with --listen-file, free dictation as in a spoken briefing, and what the briefing parser understands."});
     parser.addOption({"device", "Speech recognition: audio input device by name (default: the system default).", "name"});
     parser.addOption({"list-devices", "Speech recognition: lists the audio input devices."});
     parser.process(application);
@@ -110,6 +111,7 @@ int main(int argc, char* argv[]) {
         options.device = parser.value("device");
         if (parser.isSet("listen-file")) {
             options.file = parser.value("listen-file");
+            options.dictation = parser.isSet("dictation");
             return vc::testbench::runListenFile(options);
         }
         return vc::testbench::runListen(options);

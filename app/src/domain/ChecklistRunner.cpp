@@ -97,6 +97,14 @@ std::vector<PhraseId> ChecklistRunner::expectedResponse(const VariableReader& ai
     return item.response(aircraft);
 }
 
+std::vector<std::string> ChecklistRunner::expectedAlternatives(const VariableReader& aircraft) const {
+    if (expectedResponse(aircraft).empty()) {
+        return {};
+    }
+    const auto& item = checklist_->items[itemIndex_];
+    return item.spokenAlternatives ? item.spokenAlternatives(aircraft) : std::vector<std::string>{};
+}
+
 std::optional<std::string> ChecklistRunner::takeCompleted() {
     auto completed = std::move(completed_);
     completed_.reset();

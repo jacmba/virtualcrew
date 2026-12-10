@@ -2310,6 +2310,20 @@ TEST(B38mFlight, TakeoffBriefingOffersTheStartSequenceChoiceWithTwoThenOneByDefa
     FAIL() << "no start sequence field";
 }
 
+TEST(B38mFlight, ACabinCrewEventStopsTheAcceleratedPreflight) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    // accelerated whenever the first officer is idle, until the flight attendant knocks at the door
+    for (int i = 0; i < 4000 && !flight.said("FX:doorKnock"); ++i) {
+        if (!flight.crew().preflightAccelerated()) {
+            flight.crew().togglePreflightAcceleration();
+        }
+        flight.run(1000);
+    }
+    ASSERT_TRUE(flight.said("FX:doorKnock"));
+    EXPECT_FALSE(flight.crew().preflightAccelerated());
+}
+
 TEST(B38mFlight, CabinCrewEventsOfThePreflightHappenOnceAtTheirTime) {
     Flight flight;
     ASSERT_TRUE(flight.crew().startFlight(0));

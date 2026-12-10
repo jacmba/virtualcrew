@@ -230,7 +230,8 @@ constexpr const char* kScript = R"HTML(<script>
         setText('hint', 'Push-to-talk held');
       } else {
         setText('act', 'Listening');
-        setText('hint', v.say && v.say.length ? 'Say: "' + v.say.join('" or "') + '"' : 'Press to mute');
+        setText('hint', v.briefing === 'dictating' ? (v.briefingName || '') + ' briefing: say "any questions" to finish'
+                        : v.say && v.say.length ? 'Say: "' + v.say.join('" or "') + '"' : 'Press to mute');
       }
     }
     var info = '', lbl = 'Checklist', disc = false;

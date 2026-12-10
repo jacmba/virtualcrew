@@ -34,6 +34,13 @@ public:
     /** The phrases to listen for (lowercase words); "[unk]" is added so that other words do not become a phrase */
     void setGrammar(const std::vector<std::string>& phrases);
 
+    /**
+     * Free dictation: no grammar, the engine reports whatever it understands (the grammar is kept for when the
+     * dictation ends). A new recognizer is made when the mode changes.
+     */
+    void setDictation(bool dictation);
+    [[nodiscard]] bool dictation() const { return dictation_; }
+
     /** Feeds audio; returns what was said when the engine decides the utterance is over (silence after speech) */
     std::optional<app::SpeechResult> accept(const std::int16_t* samples, std::size_t count);
     /** Ends the stream and returns what was being said, if anything */
@@ -55,6 +62,7 @@ private:
     VoskApi::Model* model_ = nullptr;
     VoskApi::Recognizer* recognizer_ = nullptr;
     std::vector<std::string> grammar_;
+    bool dictation_ = false;
     std::uint64_t fed_ = 0;
     int lastDecodeMs_ = 0;
 };
