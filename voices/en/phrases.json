@@ -838,30 +838,6 @@
     "fullDown": {
       "text": "Full down."
     },
-    "beforeStartDownToLine": {
-      "text": "Before start checklist, down to the line."
-    },
-    "beforeStartBelowLine": {
-      "text": "Before start checklist, below the line."
-    },
-    "beforeStartDownToLineComplete": {
-      "text": "Before start, down to the line, complete."
-    },
-    "beforeTakeoffDownToLine": {
-      "text": "Before takeoff checklist, down to the line."
-    },
-    "beforeTakeoffBelowLine": {
-      "text": "Before takeoff checklist, below the line."
-    },
-    "beforeTakeoffDownToLineComplete": {
-      "text": "Before takeoff, down to the line, complete."
-    },
-    "clCockpitPrep": {
-      "text": "Cockpit preparation?"
-    },
-    "clSigns": {
-      "text": "Signs?"
-    },
     "clAdirs": {
       "text": "ADIRS?"
     },
@@ -874,47 +850,20 @@
     "clBaroRef": {
       "text": "Baro reference?"
     },
-    "clWindowsDoors": {
-      "text": "Windows and doors?"
-    },
     "clBeacon": {
       "text": "Beacon?"
-    },
-    "clThrustLevers": {
-      "text": "Thrust levers?"
-    },
-    "clBriefing": {
-      "text": "Briefing?"
     },
     "clFlapSetting": {
       "text": "Flap setting?"
     },
-    "clTakeoffSpeeds": {
-      "text": "Takeoff speeds and thrust?"
-    },
-    "clAtc": {
-      "text": "ATC?"
-    },
     "clEcamMemo": {
       "text": "ECAM memo?"
-    },
-    "clCabinCrew": {
-      "text": "Cabin crew?"
     },
     "clTakeoffRunway": {
       "text": "Takeoff runway?"
     },
-    "clSpoilers": {
-      "text": "Spoilers?"
-    },
-    "clToConfig": {
-      "text": "T.O. config?"
-    },
     "clTcas": {
       "text": "TCAS?"
-    },
-    "clEngineMode": {
-      "text": "Engine mode selector?"
     },
     "clEcamStatus": {
       "text": "ECAM status?"
@@ -925,32 +874,17 @@
     "clMinimum": {
       "text": "Minimum?"
     },
-    "clAthr": {
-      "text": "Autothrust?"
-    },
-    "clApuBleed": {
-      "text": "APU bleed?"
-    },
     "clEngines": {
       "text": "Engines?"
     },
     "clExtLights": {
       "text": "Exterior lights?"
     },
-    "clParkBrakeChocks": {
-      "text": "Parking brake and chocks?"
-    },
     "clOxygen": {
       "text": "Oxygen?"
     },
-    "clApuBattery": {
-      "text": "APU and batteries?"
-    },
     "respNav": {
       "text": "Nav."
-    },
-    "respIdle": {
-      "text": "Idle."
     },
     "respAsRequired": {
       "text": "As required."
@@ -964,17 +898,11 @@
     "respTakeoffNoBlue": {
       "text": "Takeoff no blue."
     },
-    "respAdvised": {
-      "text": "Advised."
-    },
     "respNormal": {
       "text": "Normal."
     },
     "respTaRa": {
       "text": "TA RA."
-    },
-    "respRetracted": {
-      "text": "Retracted."
     },
     "respLandingNoBlue": {
       "text": "Landing no blue."
@@ -984,9 +912,6 @@
     },
     "respMedium": {
       "text": "Medium."
-    },
-    "respSpeed": {
-      "text": "Speed."
     },
     "confOnePlusF": {
       "text": "Config one plus F."
@@ -1099,6 +1024,127 @@
     },
     "brTransitionLevel": {
       "text": "Transition level"
+    },
+    "cockpitPreparationChecklist": {
+      "text": "Cockpit preparation checklist."
+    },
+    "cockpitPreparationChecklistComplete": {
+      "text": "Cockpit preparation checklist complete."
+    },
+    "afterStartChecklist": {
+      "text": "After start checklist."
+    },
+    "afterStartChecklistComplete": {
+      "text": "After start checklist complete."
+    },
+    "taxiChecklist": {
+      "text": "Taxi checklist."
+    },
+    "taxiChecklistComplete": {
+      "text": "Taxi checklist complete."
+    },
+    "lineUpChecklist": {
+      "text": "Line-up checklist.",
+      "speak": "Line up checklist."
+    },
+    "lineUpChecklistComplete": {
+      "text": "Line-up checklist complete.",
+      "speak": "Line up checklist complete."
+    },
+    "afterLandingChecklist": {
+      "text": "After landing checklist."
+    },
+    "afterLandingChecklistComplete": {
+      "text": "After landing checklist complete."
+    },
+    "securingTheAircraftChecklist": {
+      "text": "Securing the aircraft checklist."
+    },
+    "securingTheAircraftChecklistComplete": {
+      "text": "Securing the aircraft checklist complete."
+    },
+    "clAcceptance": {
+      "text": "Aircraft acceptance?"
+    },
+    "clWindows": {
+      "text": "Windows?"
+    },
+    "clPed": {
+      "text": "PED?",
+      "speak": "P E D?"
+    },
+    "clDoors": {
+      "text": "Doors?"
+    },
+    "clPitchTrim": {
+      "text": "Pitch trim?"
+    },
+    "clRudderTrim": {
+      "text": "Rudder trim?"
+    },
+    "clFma": {
+      "text": "FMA?",
+      "speak": "F M A?"
+    },
+    "clRadarPredWs": {
+      "text": "Radar and predictive windshear?"
+    },
+    "clEfb": {
+      "text": "EFB?",
+      "speak": "E F B?"
+    },
+    "clCabin": {
+      "text": "Cabin?"
+    },
+    "clGoAroundAltitude": {
+      "text": "Go around altitude?"
+    },
+    "clYElecPump": {
+      "text": "Y elec pump?",
+      "speak": "Yellow electric pump?"
+    },
+    "clBatteries": {
+      "text": "Batteries?"
+    },
+    "respFlightMode": {
+      "text": "Flight mode."
+    },
+    "respClosedAndArmed": {
+      "text": "Closed and armed."
+    },
+    "respBalanced": {
+      "text": "Balanced."
+    },
+    "respQnh": {
+      "text": "QNH.",
+      "speak": "Q N H."
+    },
+    "respEnginesOn": {
+      "text": "Engines on."
+    },
+    "respEnginesAndWingsOn": {
+      "text": "Engines on, wings on."
+    },
+    "respSecuredForTakeoff": {
+      "text": "Secured for takeoff."
+    },
+    "respSecuredForLanding": {
+      "text": "Secured for landing."
+    },
+    "respStowedDisconnected": {
+      "text": "Stowed and disconnected."
+    },
+    "respWingLightsOn": {
+      "text": "Wing lights on."
+    },
+    "brakeCheck": {
+      "text": "Brake check."
+    },
+    "pressureZero": {
+      "text": "Pressure zero."
+    },
+    "unitPercent": {
+      "text": "percent"
     }
   }
 }

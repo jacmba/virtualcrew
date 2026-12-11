@@ -417,3 +417,48 @@ New lines of the first officer when the aircraft passes the transition altitude 
 | transitionQnh | Transition. QNH | Transición. QNH | Transición. Cu ene ache |
 | transitionAltimeter | Transition. Altimeter | Transición. Altímetro |  |
 | brTransitionLevel | Transition level | Nivel de transición |  |
+
+## 14. SOP checklists, brake check (Fenix A32X, Airbus SOP of the operator)
+
+New checklist titles, challenges and responses of the restructured checklists (COCKPIT PREPARATION, BEFORE START, AFTER START, TAXI, LINE-UP, AFTER LANDING, SECURING THE AIRCRAFT) and the brake check callouts. As with the other checklists the Spanish text is the English phrase and "speak" is its respelling with a Spanish accent (the checklists are said in English with Spanish voices); "Brake check" and "Pressure zero" are English with accent too. "unitPercent" is the only Spanish-language unit ("por ciento"), said after the pitch trim value read with the Spanish numbers. Removed (no module uses them any more): beforeStartDownToLine, beforeStartBelowLine, beforeTakeoffDownToLine, beforeTakeoffBelowLine (and their complete lines), clApuBattery, clApuBleed, clAtc, clAthr, clBriefing, clCabinCrew, clCockpitPrep, clEngineMode, clParkBrakeChocks, clSigns, clSpoilers, clTakeoffSpeeds, clThrustLevers, clToConfig, clWindowsDoors, respAdvised, respIdle, respRetracted, respSpeed.
+
+| id | English | Spanish text | speak |
+| --- | --- | --- | --- |
+| cockpitPreparationChecklist | Cockpit preparation checklist. | Cockpit preparation checklist. | Cókpit preparéishon chéklist. |
+| cockpitPreparationChecklistComplete | Cockpit preparation checklist complete. | Cockpit preparation checklist complete. | Cókpit preparéishon chéklist complít. |
+| afterStartChecklist | After start checklist. | After start checklist. | Áfter estárt chéklist. |
+| afterStartChecklistComplete | After start checklist complete. | After start checklist complete. | Áfter estárt chéklist complít. |
+| taxiChecklist | Taxi checklist. | Taxi checklist. | Táxi chéklist. |
+| taxiChecklistComplete | Taxi checklist complete. | Taxi checklist complete. | Táxi chéklist complít. |
+| lineUpChecklist | Line-up checklist. | Line-up checklist. | Láin-ap chéklist. |
+| lineUpChecklistComplete | Line-up checklist complete. | Line-up checklist complete. | Láin-ap chéklist complít. |
+| afterLandingChecklist | After landing checklist. | After landing checklist. | Áfter lándin chéklist. |
+| afterLandingChecklistComplete | After landing checklist complete. | After landing checklist complete. | Áfter lándin chéklist complít. |
+| securingTheAircraftChecklist | Securing the aircraft checklist. | Securing the aircraft checklist. | Sekiúrin di érkraft chéklist. |
+| securingTheAircraftChecklistComplete | Securing the aircraft checklist complete. | Securing the aircraft checklist complete. | Sekiúrin di érkraft chéklist complít. |
+| clAcceptance | Aircraft acceptance? | Aircraft acceptance? | ¿Érkraft akséptans? |
+| clWindows | Windows? | Windows? | ¿Uíndous? |
+| clPed | PED? | PED? | ¿Pi í di? |
+| clDoors | Doors? | Doors? | ¿Dors? |
+| clPitchTrim | Pitch trim? | Pitch trim? | ¿Pich trim? |
+| clRudderTrim | Rudder trim? | Rudder trim? | ¿Ráder trim? |
+| clFma | FMA? | FMA? | ¿Ef em éi? |
+| clRadarPredWs | Radar and predictive windshear? | Radar and predictive windshear? | ¿Réidar an predíctiv uíndshir? |
+| clEfb | EFB? | EFB? | ¿I ef bi? |
+| clCabin | Cabin? | Cabin? | ¿Cábin? |
+| clGoAroundAltitude | Go around altitude? | Go around altitude? | ¿Gou aráund áltitiud? |
+| clYElecPump | Y elec pump? | Y elec pump? | ¿Yélou eléctrik pamp? |
+| clBatteries | Batteries? | Batteries? | ¿Báteris? |
+| respFlightMode | Flight mode. | Flight mode. | Fláit moud. |
+| respClosedAndArmed | Closed and armed. | Closed and armed. | Clóusd and ármd. |
+| respBalanced | Balanced. | Balanced. | Bálanst. |
+| respQnh | QNH. | QNH. | Kiú en éich. |
+| respEnginesOn | Engines on. | Engines on. | Énchins on. |
+| respEnginesAndWingsOn | Engines on, wings on. | Engines on, wings on. | Énchins on, uíns on. |
+| respSecuredForTakeoff | Secured for takeoff. | Secured for takeoff. | Sekiúrd for téikof. |
+| respSecuredForLanding | Secured for landing. | Secured for landing. | Sekiúrd for lándin. |
+| respStowedDisconnected | Stowed and disconnected. | Stowed and disconnected. | Stóud and discunéctid. |
+| respWingLightsOn | Wing lights on. | Wing lights on. | Uín láits on. |
+| brakeCheck | Brake check. | Brake check. | Bréik chek. |
+| pressureZero | Pressure zero. | Pressure zero. | Préchur síro. |
+| unitPercent | percent | por ciento |  |

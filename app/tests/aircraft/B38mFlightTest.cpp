@@ -392,6 +392,7 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::LandingAltitude), 1200.0);
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
     EXPECT_EQ(flight.value(var::TcasOrientation), b38m::xpdr::Normal);
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);  // the TCAS is left off
     // overhead panel: yaw damper, signs, air conditioning panel
     EXPECT_EQ(flight.value(var::YawDamper), 0.0);
     EXPECT_EQ(flight.value(var::NoSmoking), b38m::passengerSign::Auto);
@@ -425,11 +426,11 @@ static void completeFlight(bool lastFlight) {
     // the fuel is read out by the captain (user)
     EXPECT_TRUE(flight.said("PF:kilograms"));
 
-    // before start flow with the beacon on: transponder TA/RA (VATSIM policy by default)
+    // before start flow with the beacon on: transponder ON with the altitude reporting, no TCAS (VATSIM policy by default)
     flight.set(var::BeaconLight, 1);
     flight.settle();
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::On);
-    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::TaRa);
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);
     EXPECT_EQ(flight.value(var::HydElectric1Pump), 0.0);
     EXPECT_EQ(flight.value(var::HydElectric2Pump), 0.0);
     // fuel pumps: the center tank holds 400 gallons
@@ -517,6 +518,9 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.phase(), FlightPhase::BeforeTakeoff);
     flight.settle();
     EXPECT_EQ(flight.value(var::PositionLight), b38m::positionLight::StrobeAndSteady);
+    // the TCAS goes to TA/RA at the line-up, the transponder stays ON
+    EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::On);
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::TaRa);
     // the landing and runway turnoff lights are switched on by the line-up flow (0 = ON), not by the takeoff announcement
     EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
     EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
@@ -726,6 +730,9 @@ static void completeFlight(bool lastFlight) {
     ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
     flight.settle();
     EXPECT_EQ(flight.value(var::FlapsHandleIndex), 0.0);
+    // the TCAS back to standby (XPNDR), the transponder stays ON with the VATSIM policy
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);
+    EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::On);
     // the cabin crew, once each and in the order of the flight
     {
         const std::vector<std::string> cabin = {
@@ -743,7 +750,7 @@ static void completeFlight(bool lastFlight) {
     }
     EXPECT_EQ(flight.value(var::PositionLight), b38m::positionLight::Steady);
     EXPECT_EQ(flight.value(var::Autobrake), b38m::autobrake::Off);
-    // landing lights off, weather radar to TEST (OFF), ignition OFF, transponder STBY with ALT OFF (IVAO policy only)
+    // landing lights off, weather radar to TEST (OFF), ignition OFF
     EXPECT_EQ(flight.value(var::LandingLightLeft), 1.0);
     EXPECT_EQ(flight.value(var::LandingLightRight), 1.0);
     EXPECT_EQ(flight.value(var::WeatherRadarTest), b38m::weatherRadar::Test);
@@ -789,8 +796,8 @@ static void completeFlight(bool lastFlight) {
     flight.set(var::Engine1Combustion, 0);
     flight.set(var::Engine2Combustion, 0);
     flight.settle();
-    EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
-    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::AltOff);
+    EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);  // VATSIM policy: STBY at the parking
+    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr);
     EXPECT_EQ(flight.value(var::HydElectric1Pump), 1.0);
     EXPECT_EQ(flight.value(var::FuelPumpForward1), 1.0);
     EXPECT_EQ(flight.value(var::FuelPumpAft2), 1.0);
@@ -1664,17 +1671,41 @@ TEST(B38mFlight, LineUpSetsTheWeatherRadarToNormAfterTheRunwayTurnoffLights) {
               flight.eventTime(var::RunwayTurnoffRight, LIGHT_ON));
 }
 
-TEST(B38mFlight, TransponderGoesToStandbyWithTheOperatingModeAltOffAfterLandingWithTheIvaoPolicy) {
-    Flight flight;
-    flight.set(var::SsrPolicy, 1);
-    stepToPhase(flight, FlightPhase::AfterLanding);
-    flight.set(var::XpdrMode, b38m::xpdr::On);
-    flight.set(var::XpdrOperatingMode, b38m::xpdr::TaRa);
-    flight.set(var::ParkingBrake, 0);
-    flight.set(var::GroundSpeed, 15);
-    flight.settle();
-    EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::Standby);
-    EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::AltOff);
+TEST(B38mFlight, AfterLandingTheTcasGoesToXpndrAndTheTransponderToStandbyOnlyWithTheIvaoPolicy) {
+    for (const bool ivao : {false, true}) {
+        Flight flight;
+        flight.set(var::SsrPolicy, ivao ? 1 : 0);
+        stepToPhase(flight, FlightPhase::AfterLanding);
+        flight.set(var::XpdrMode, b38m::xpdr::On);
+        flight.set(var::XpdrOperatingMode, b38m::xpdr::TaRa);
+        flight.set(var::ParkingBrake, 0);
+        flight.set(var::GroundSpeed, 15);
+        flight.settle();
+        EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::Xpndr) << (ivao ? "IVAO" : "VATSIM");
+        EXPECT_EQ(flight.value(var::XpdrMode), ivao ? b38m::xpdr::Standby : b38m::xpdr::On);
+    }
+}
+
+TEST(B38mFlight, TheTcasGoesToTaRaAndTheTransponderOnAtTheLineUpWithBothPolicies) {
+    for (const bool ivao : {false, true}) {
+        Flight flight;
+        flight.set(var::SsrPolicy, ivao ? 1 : 0);
+        // as left by the before start flow: ON with VATSIM, STBY with IVAO, the TCAS off
+        flight.set(var::XpdrMode, ivao ? b38m::xpdr::Standby : b38m::xpdr::On);
+        flight.set(var::XpdrOperatingMode, b38m::xpdr::Xpndr);
+        ASSERT_TRUE(flight.crew().startFlight(0));
+        flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}});
+        for (int i = 0; i < 20 && flight.phase() != FlightPhase::Taxi; ++i) {
+            ASSERT_TRUE(flight.step(1));
+        }
+        flight.set(var::FlapsHandleIndex, b38m::flaps::Five);
+        flight.readChecklist();
+        ASSERT_EQ(flight.nextAction(), "Line-up");
+        flight.press();
+        flight.settle();
+        EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::On);
+        EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::TaRa);
+    }
 }
 
 namespace {

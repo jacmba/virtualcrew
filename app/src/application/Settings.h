@@ -46,11 +46,11 @@ enum class OperationMode {
 /** Name under which the SOP reads the SSR policy: 0 VATSIM, 1 IVAO (the index of the enumerator) */
 inline constexpr std::string_view SSR_POLICY_VARIABLE = "VC:OPTION:ssrPolicy";
 
-/** When the TCAS and the transponder are set: the practice of the online network the user flies on */
+/** When the transponder is switched on and to standby (the TCAS follows the same rule for everybody: TA/RA at the line-up, STBY after landing): the practice of the online network the user flies on */
 enum class SsrPolicy {
-    /** TA/RA before start, STBY at the parking */
+    /** Transponder ON before start, STBY at the parking */
     Vatsim,
-    /** TA/RA at the line-up, STBY after landing */
+    /** Transponder ON at the line-up, STBY after landing */
     Ivao,
 };
 

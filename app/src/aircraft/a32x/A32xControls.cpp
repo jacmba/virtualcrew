@@ -1,5 +1,6 @@
 #include "A32xControls.h"
 
+#include <algorithm>
 #include <cmath>
 
 #include "A32xVariables.h"
@@ -28,8 +29,8 @@ constexpr double LEVER_TOLERANCE = 0.1;
 constexpr double REVERSER_DEPLOYED = 50.0;
 constexpr double SPOILERS_DEPLOYED = 50.0;
 constexpr double SPEEDBRAKE_DEPLOYED = 1.5;
-/** Delay between the master and the START pushbutton of the APU, in milliseconds */
-constexpr int APU_START_AFTER_MASTER_MS = 1500;
+/** Wing tanks in gallons -> kilograms, only to compare the imbalance with the tolerance of the SOP (jet fuel, 3.03 kg/gal) */
+constexpr double KG_PER_GALLON = 3.03;
 /** Transition altitude when the departure briefing has none, in feet (the cruise fallback altitude of the SOP) */
 constexpr double DEFAULT_TRANSITION_ALTITUDE = 18000.0;
 /** Gear position of a gear down and locked */
@@ -145,10 +146,18 @@ Gestures engineModeNormal() {
     return set(var::EngineMode, position::EngineModeNormal);
 }
 
-Gestures apuStart() {
-    auto start = press(var::ApuStart);
-    start.front().pauseBeforeMs = APU_START_AFTER_MASTER_MS;
-    return separately({set(var::ApuMaster, position::On), start});
+Gestures apuStartClick() {
+    auto start = click(var::ApuStart);
+    start.front().pauseBeforeMs = APU_START_WAIT_MS;
+    return start;
+}
+
+Gestures apuMasterAndStart() {
+    auto gestures = apuMaster(true);
+    for (auto& gesture : apuStartClick()) {
+        gestures.push_back(std::move(gesture));
+    }
+    return gestures;
 }
 
 Gestures apuMaster(bool on) {
@@ -178,6 +187,10 @@ Gestures fuelPumps(bool on) {
         gestures.insert(gestures.end(), one.begin(), one.end());
     }
     return gestures;
+}
+
+Gestures yellowElecPump(bool on) {
+    return set(var::YellowElecPump, on ? position::On : position::Off);
 }
 
 Gestures packs(bool on) {
@@ -293,6 +306,79 @@ bool enginesShutDown(const VariableReader& aircraft) {
 bool starting(const VariableReader& aircraft) {
     return (aircraft.isOn(var::EngineMaster1) && !engineRunning(aircraft, 1)) ||
            (aircraft.isOn(var::EngineMaster2) && !engineRunning(aircraft, 2));
+}
+
+namespace {
+
+/** A pedal reading as a fraction: the stock simvar is 0..1, a Fenix input could be a percentage (0..100) or 0..32767 */
+std::optional<double> pedal(const VariableReader& aircraft, std::string_view stock, std::string_view fenix) {
+    std::optional<double> result;
+    for (const auto name : {stock, fenix}) {
+        double read = aircraft.read(name);
+        if (std::isnan(read)) {
+            continue;
+        }
+        if (read > 100.0) {
+            read /= 32767.0;
+        } else if (read > 1.5) {
+            read /= 100.0;
+        }
+        result = std::max(result.value_or(0.0), read);
+    }
+    return result;
+}
+
+}  // namespace
+
+std::optional<double> brakeLeft(const VariableReader& aircraft) {
+    return pedal(aircraft, var::BrakeLeft, var::FenixBrakeLeft);
+}
+
+std::optional<double> brakeRight(const VariableReader& aircraft) {
+    return pedal(aircraft, var::BrakeRight, var::FenixBrakeRight);
+}
+
+bool apuAvailable(const VariableReader& aircraft) {
+    const double lamp = aircraft.read(var::ApuAvail);
+    return std::isnan(lamp) ? switchedOn(aircraft, var::ApuMaster) : lamp > 0.5;
+}
+
+bool engineAntiIceOn(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::Engine1AntiIce) && switchedOn(aircraft, var::Engine2AntiIce);
+}
+
+bool wingAntiIceOn(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::WingAntiIce);
+}
+
+std::optional<bool> fuelBalanced(const VariableReader& aircraft) {
+    const double left = aircraft.read(var::FuelLeftMain);
+    const double right = aircraft.read(var::FuelRightMain);
+    if (std::isnan(left) || std::isnan(right)) {
+        return std::nullopt;
+    }
+    const double total = aircraft.read(var::FuelQuantity);
+    // maximum tolerated discrepancy: 400 kg up to 6000 kg on board, 500 kg up to 12000 kg, 600 kg above
+    const double tolerance = total <= 6000.0 ? 400.0 : (total < 12000.0 ? 500.0 : 600.0);
+    return std::abs(left - right) * KG_PER_GALLON <= tolerance;
+}
+
+bool weatherRadarOn(const VariableReader& aircraft) {
+    const int sys = weatherRadarSys(aircraft);
+    return sys >= 0 && sys != position::RadarOff;
+}
+
+bool predictiveWindshearOn(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::PredictiveWindshear);
+}
+
+bool fuelPumpsOff(const VariableReader& aircraft) {
+    for (const auto pump : var::FuelPumps) {
+        if (switchedOn(aircraft, pump)) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool takeoffThrust(const VariableReader& aircraft) {
@@ -495,6 +581,11 @@ int briefedAutobrake(const VariableReader& aircraft) {
     const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::Autobrake));
     const int level = std::isnan(read) ? 0 : static_cast<int>(std::lround(read));
     return level >= 1 && level <= 3 ? level : 0;
+}
+
+std::optional<double> briefedMinimums(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, "minimums"));
+    return std::isnan(read) || read <= 0.0 ? std::nullopt : std::optional(read);
 }
 
 bool briefedPacksOff(const VariableReader& aircraft) {

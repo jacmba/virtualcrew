@@ -303,15 +303,17 @@ defecto): ese control no tiene override y sigue el ajuste general. <em>None</em>
 <em>Use general bindings for this aircraft</em> borra los tres overrides de una vez. Pulsa <em>OK</em> en esa ventana y después <em>OK</em> o <em>Apply</em> en la ventana de ajustes.</p>
 <p>Los botones cambian solos cuando cambia el avión detectado: al cargar el Fenix rigen sus botones; con el 737 MAX 8, o con cualquier avión sin overrides, los generales.
 El log lo indica, por ejemplo <span class="mono">Controller button primary bound to device &hellip; (aircraft override a32x)</span>.</p>
+<figure id="fig-settings-aircraft-controls" class="fig-w90"><img src="images/screens/settings-aircraft-controls.png" alt="Ventana de controles por avión"><figcaption>Figura #. Los controles por avión del Fenix: cada control sigue el ajuste general que se muestra debajo.</figcaption></figure>
 <figure id="fig-settings-buttons" class="fig-w100"><img src="images/screens/settings-buttons.png" alt="Grupo Buttons de los ajustes"><figcaption>Figura #. El grupo Buttons: aquí los dos botones usan los eventos del simulador por defecto.</figcaption></figure>
 <h3 id="ssr">Transpondedor: política de SSR</h3>
-<p>El grupo <em>Transponder</em> de la ventana de ajustes tiene una opción, la <strong>SSR policy</strong>, que indica cuándo gestiona
-el FO el transpondedor, según la red online en la que vueles. Es un único ajuste, el mismo para todos los aviones (el 737 MAX 8 y el Fenix):</p>
+<p>El grupo <em>Transponder</em> de la ventana de ajustes tiene una opción, la <strong>SSR policy</strong>, que indica cuándo conecta
+y pone en espera el FO el transpondedor, según la red online en la que vueles. Es un único ajuste, el mismo para todos los aviones (el 737 MAX 8 y el Fenix).
+Solo afecta al transpondedor: el <strong>TCAS</strong> pasa a TA/RA en el flow de entrada en pista y a STBY en el flow After landing con cualquiera de las dos políticas:</p>
 <table>
 <thead><tr><th class="w20">Política</th><th>Comportamiento</th></tr></thead>
 <tbody>
-<tr><td>VATSIM (por defecto)</td><td>Transpondedor a TA/RA en el flow Before start; a STBY (selector de modo TCAS en ALT OFF) en el flow Shutdown, en el estacionamiento.</td></tr>
-<tr><td>IVAO</td><td>Transpondedor a TA/RA en el flow de entrada en pista (Before takeoff); a STBY (selector de modo TCAS en ALT OFF) en el flow After landing.</td></tr>
+<tr><td>VATSIM (por defecto)</td><td>Transpondedor en ON con notificación de altitud en el flow Before start; a STBY en el flow Shutdown, en el estacionamiento.</td></tr>
+<tr><td>IVAO</td><td>Transpondedor en ON con notificación de altitud en el flow de entrada en pista (Before takeoff); a STBY en el flow After landing.</td></tr>
 </tbody>
 </table>
 
@@ -454,6 +456,47 @@ rellenado el formulario; tu voz grabada no se reproduce.</li>
 <em>flight level three fifty</em>).</li>
 <li>Si un valor se dice dos veces, cuenta el último.</li>
 </ul>
+<h3 id="voice-briefing-examples">Ejemplos completos de briefing</h3>
+<p>Un ejemplo completo de cada briefing, tal como lo dictaría un comandante, y los valores que conserva la tripulación. Di la palabra clave justo antes de su valor; el orden de los campos es libre
+y las palabras intermedias (<em>es</em>, <em>a</em>, <em>pies</em>&hellip;) no importan. Los números se dicen dígito a dígito o enteros (<em>uno cuatro dos</em>, <em>ciento cuarenta y dos</em>), los lados de la pista
+son <em>izquierda</em>, <em>derecha</em> y <em>centro</em>, y las altitudes son pies (<em>cinco mil pies</em>) o niveles de vuelo (<em>nivel de crucero trescientos cincuenta</em>).</p>
+<ul>
+<li><strong>Salida:</strong> <em>pista</em>; <em>flaps</em> (1, 5, 10, 15, 25); <em>uve uno</em>, <em>rotación</em> (o <em>uve erre</em>), <em>uve dos</em>; <em>altitud inicial</em> (o <em>subimos a</em>, <em>autorizados a</em>); <em>crucero</em> (altitud de crucero);
+<em>QNH</em> en hectopascales (<em>mil trece</em>, <em>uno cero uno tres</em>); <em>packs apagados</em> o <em>encendidos</em>; <em>secuencia de arranque motor dos y luego uno</em>; <em>antihielo apagado</em>, <em>motores</em> o <em>motores y alas</em>; <em>elevación del destino</em> (<em>menos</em> bajo el nivel del mar).</li>
+<li><strong>Aproximación:</strong> el tipo (<em>ILS</em>, <em>RNAV</em>, <em>aproximación VOR</em>, <em>localizador</em>, <em>NDB</em>, <em>aproximación visual</em>); <em>pista</em>; <em>mínimos</em> (o <em>altitud de decisión</em>, <em>DA</em>, <em>MDA</em>);
+<em>flaps</em> treinta o cuarenta; <em>autobrake</em> uno, dos, tres o máximo; <em>uve ref</em> (VREF); <em>motor y al aire</em> (o <em>aproximación frustrada</em>) con su altitud; <em>último vuelo</em> seguido de <em>no</em> o <em>sí</em>.</li>
+<li>No se dictan: la SID, el empuje de despegue, el procedimiento de fallo de motor y las amenazas (campos de texto); puedes decirlos, se ignoran y quedan vacíos. Los campos que no digas conservan el valor por defecto del formulario.</li>
+<li>No uses las palabras clave en el resto de tu charla: <em>subimos a</em>, <em>crucero</em>, <em>flaps</em> o <em>arranque</em> seguidos de un número o de una palabra válida se toman como valor.</li>
+<li>Los ejemplos en español son para las voces en español. Con las voces en inglés se usa el analizador inglés, que no entiende los números en español: usa los ejemplos en inglés de más abajo.</li>
+</ul>
+<table>
+<thead><tr><th class="w15">Briefing de salida (voces en español)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Briefing de salida. Pista dos cinco derecha, la SID es la Alfa Bravo uno Delta. Flaps cinco, empuje TO uno con temperatura asumida. Uve uno ciento cuarenta y dos, rotación ciento cuarenta y cinco, uve dos ciento cincuenta y uno. Altitud inicial cinco mil pies, nivel de crucero trescientos cincuenta, QNH mil trece. Packs apagados, secuencia de arranque motor dos y luego uno, antihielo apagado, elevación del destino ciento veinte pies. En caso de fallo de motor antes de uve uno abortamos, después de uve uno seguimos en línea recta y limpiamos en la altitud de aceleración. Las amenazas son pájaros y el viento cruzado.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Runway <strong>25R</strong> &middot; Flaps <strong>5</strong> &middot; V1 <strong>142</strong> &middot; VR <strong>145</strong> &middot; V2 <strong>151</strong> &middot; Initial altitude <strong>5000</strong> &middot; Cruise altitude <strong>FL350</strong> &middot; QNH <strong>1013</strong> &middot; Packs for takeoff <strong>OFF</strong> &middot; Start sequence <strong>2 then 1</strong> &middot; Anti-ice after start <strong>OFF</strong> &middot; Landing elevation <strong>120</strong></td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th class="w15">Briefing de aproximación (voces en español)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Briefing de aproximación. ILS, pista tres dos izquierda. Mínimos doscientos pies, flaps de aterrizaje treinta, autobrake dos, uve ref ciento cuarenta y uno. Altitud de motor y al aire tres mil pies, aproximación frustrada estándar. Último vuelo no. Las amenazas son el techo bajo y la pista mojada.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Approach <strong>ILS</strong> &middot; Runway <strong>32L</strong> &middot; Minimums <strong>200</strong> &middot; Landing flaps <strong>30</strong> &middot; Autobrake <strong>2</strong> &middot; VREF <strong>141</strong> &middot; Go-around altitude <strong>3000</strong> &middot; Last flight of the day <strong>NO</strong></td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th class="w15">Briefing de salida (voces en inglés)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Departure briefing. Runway two five right, SID is the Alpha Bravo one Delta departure. Flaps five, thrust TO one with assumed temperature. V one one four two, rotate one four five, V two one five one. Initial altitude five thousand feet, cruise flight level three five zero, QNH one zero one three. Packs off, start sequence engine two then one, anti ice off, landing elevation one two zero. In case of engine failure before V one we reject, after V one we continue straight ahead and clean up at acceleration altitude. Threats are birds and the crosswind.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Runway <strong>25R</strong> &middot; Flaps <strong>5</strong> &middot; V1 <strong>142</strong> &middot; VR <strong>145</strong> &middot; V2 <strong>151</strong> &middot; Initial altitude <strong>5000</strong> &middot; Cruise altitude <strong>FL350</strong> &middot; QNH <strong>1013</strong> &middot; Packs for takeoff <strong>OFF</strong> &middot; Start sequence <strong>2 then 1</strong> &middot; Anti-ice after start <strong>OFF</strong> &middot; Landing elevation <strong>120</strong></td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th class="w15">Briefing de aproximación (voces en inglés)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Approach briefing. ILS approach, runway three two left. Minimums two hundred feet, landing flaps thirty, autobrake two, VREF one four one. Go around altitude three thousand feet, standard missed approach. Last flight no. Threats are the low ceiling and the wet runway.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Approach <strong>ILS</strong> &middot; Runway <strong>32L</strong> &middot; Minimums <strong>200</strong> &middot; Landing flaps <strong>30</strong> &middot; Autobrake <strong>2</strong> &middot; VREF <strong>141</strong> &middot; Go-around altitude <strong>3000</strong> &middot; Last flight of the day <strong>NO</strong></td></tr>
+</tbody>
+</table>
 <div class="warn">
 <p>El modelo inglés incluido es pequeño. Reconoce bien las órdenes cortas, pero en dictado libre puede perder o entender mal palabras clave
 (<em>runway</em>, <em>flaps</em>, <em>V1</em>). Revisa la línea <em>Briefing understood</em> del registro; si faltan valores,
@@ -619,7 +662,7 @@ cancelar u omitir. Lo que hace cada uno depende del momento:</p>
 <ul>
 <li><strong>0:00</strong> preflight preliminar: IRS a NAV, batería conectada, energía externa conectada, comprobación de la energía eléctrica, luces de posición fijas, luces de salida de emergencia armadas, puerta de la cabina de vuelo, oxígeno y equipo de emergencia.</li>
 <li><strong>4:00</strong> anuncia la inspección exterior (<em>&ldquo;Salgo a hacer la inspección exterior.&rdquo;</em>) y sale; <strong>12:00</strong> vuelve (<em>&ldquo;Ya estoy por aquí. Inspección completa y sin novedades.&rdquo;</em>).</li>
-<li><strong>13:00</strong> panel superior (overhead), <strong>19:00</strong> panel frontal (incluida la prueba de luces), <strong>24:00</strong> pedestal (transpondedor en STBY, TCAS, radios, comprobación del FMC).</li>
+<li><strong>13:00</strong> panel superior (overhead), <strong>19:00</strong> panel frontal (incluida la prueba de luces), <strong>24:00</strong> pedestal (transpondedor en STBY, pantalla TCAS en N y TCAS apagado, radios, comprobación del FMC).</li>
 </ul>
 </dd>
 <dt>Consejos</dt>
@@ -639,7 +682,7 @@ va con prisas. Cuando la cuenta atrás llega a cero y el último flow ha termina
 </ul></dd>
 <dt>El FO</dt>
 <dd>Lee el checklist. Una vez hecho el checklist y con la baliza conectada, ejecuta el <strong>flow Before start</strong>: puertas cerradas, bombas hidráulicas eléctricas conectadas, presurización,
-altitud del MCP, heading bug y altímetros (del briefing de despegue) y, con la política VATSIM, el transpondedor a TA/RA.</dd>
+altitud del MCP, heading bug y altímetros (del briefing de despegue) y, con la política VATSIM, el transpondedor en ON (notificación de altitud, sin TCAS).</dd>
 </dl></div>
 </div>
 
@@ -681,7 +724,7 @@ y no se ofrece si esas luces ya están encendidas. Nunca retiene el checklist BE
 <li>En el punto de espera, <span class="btn">PRIMARY</span> (<em>Line-up</em>).</li>
 </ul></dd>
 <dt>El FO</dt>
-<dd>Ejecuta el <strong>flow Before takeoff</strong>: luces de posición STROBE &amp; STEADY, radar meteorológico en ON (NORM), transpondedor a TA/RA (con la política IVAO) y el anuncio a la cabina,
+<dd>Ejecuta el <strong>flow Before takeoff</strong>: luces de posición STROBE &amp; STEADY, radar meteorológico en ON (NORM), transpondedor en ON (con la política IVAO), TCAS a TA/RA y el anuncio a la cabina,
 <em>&ldquo;Tripulación de cabina, entrando en pista para despegue.&rdquo;</em></dd>
 </dl></div>
 </div>
@@ -749,7 +792,7 @@ Con <em>Gear down, flaps 15</em> arma además el aerofreno, y una vez que el tre
 <div class="body"><dl>
 <dt>El FO</dt>
 <dd>Cuando el avión está por debajo de 30 kt con el aerofreno recogido ejecuta el <strong>flow After landing</strong>: luces de posición fijas, luces de aterrizaje apagadas, luz de rodaje encendida, calefacción de sondas apagada, luces de ala apagadas,
-<strong>arranque del APU</strong>, radar meteorológico apagado (TEST), interruptores de arranque de motor apagados, flaps arriba, autobrake apagado, transpondedor en STBY con el selector de modo TCAS en ALT OFF (política IVAO), flight directors, autothrottle y punteros VOR/ADF apagados.</dd>
+<strong>arranque del APU</strong>, radar meteorológico apagado (TEST), interruptores de arranque de motor apagados, flaps arriba, autobrake apagado, TCAS a STBY (selector de modo de vuelta a XPNDR), transpondedor en STBY (política IVAO), flight directors, autothrottle y punteros VOR/ADF apagados.</dd>
 <dt>Tú</dt>
 <dd>Pulsa <span class="btn">PRIMARY</span> (<em>Taxi lights off</em>) cuando quieras que el FO apague las luces de salida de pista y de rodaje, y dice <em>&ldquo;Luces de rodaje fuera.&rdquo;</em> Se puede hacer hasta el apagado de motores.</dd>
 </dl></div>
@@ -762,7 +805,7 @@ Con <em>Gear down, flaps 15</em> arma además el aerofreno, y una vez que el tre
 <dd>Pon el freno de estacionamiento y apaga los motores (lo haces tú, como comandante). La fase pasa a Parking cuando el avión está parado con el freno puesto.
 Después <span class="btn">PRIMARY</span> (<em>SHUTDOWN checklist</em>).</dd>
 <dt>El FO</dt>
-<dd>Con los motores apagados ejecuta el <strong>flow Shutdown</strong>: luces de salida de pista, de rodaje y del pozo del tren apagadas, transpondedor en STBY con el selector de modo TCAS en ALT OFF (política VATSIM), bombas hidráulicas eléctricas apagadas, calefacción de ventanas, comprobación de packs y sangrado del APU.</dd>
+<dd>Con los motores apagados ejecuta el <strong>flow Shutdown</strong>: luces de salida de pista, de rodaje y del pozo del tren apagadas, transpondedor en STBY (política VATSIM), bombas hidráulicas eléctricas apagadas, calefacción de ventanas, comprobación de packs y sangrado del APU.</dd>
 <dt>Fin del vuelo</dt>
 <dd>Tras el checklist SHUTDOWN el vuelo termina (la fase vuelve a Idle), salvo que se marcara como <strong>último vuelo del día</strong> en el briefing de aproximación. En ese caso continúa con el aseguramiento del avión.</dd>
 </dl></div>
@@ -854,6 +897,7 @@ En la ventana principal usa los botones <em>Takeoff briefing</em> y <em>Approach
 </table>
 <div class="note">
 <p>Las puertas y la pasarela solo se gestionan con <em>Cabin crew enabled</em> activado; desactivado, no se cierra ni se retira nada por ti. Las escaleras de embarque no se retiran automáticamente (el simulador no dice si están ahí), y la pasarela tampoco cuando todas las puertas ya están cerradas. Retíralas tú mismo desde el menú de servicios en tierra si hace falta.</p>
+<p>Con el Fenix, el Virtual Purser del avión hace el mismo trabajo (anuncios, puertas, FAP y llamada de cabina lista), por lo que se <strong>desactiva temporalmente</strong> mientras <em>Cabin crew enabled</em> está activado y el Fenix está cargado, para no hacerlo todo dos veces. Se vuelve a activar tal como estaba cuando desactivas el ajuste, cambias de avión o cierras Virtual Crew. No se guarda nada en los ajustes del Fenix: si Virtual Crew se cierra de golpe, la próxima vez el Fenix arranca con tus propios ajustes. Las luces de cabina siguen a cargo del Fenix: las atenúa y las enciende él mismo.</p>
 <p>Si arrancas los motores y ruedas más rápido de lo que dura la demostración de seguridad, la llamada de <em>cabina asegurada</em> espera al final de la demostración, como en la realidad. Despega después de oírla. Si las grabaciones de la tripulación de cabina no están instaladas, las frases son silenciosas pero duran lo que durarían habladas, de modo que los tiempos del vuelo son los mismos.</p>
 </div>
 
@@ -918,11 +962,11 @@ hacen solo si el interruptor no está ya en la posición correcta.</p>
 <tr><td>Exterior inspection</td><td>4:00 y 12:00</td><td>Te dice que sale; más tarde, que ha vuelto y que no hay novedades.</td></tr>
 <tr><td>Overhead panel</td><td>13:00</td><td>Yaw damper ON; paneles de combustible y eléctrico (check); CAB/UTIL e IFE/PASS SEATS ON; calefacción de sondas OFF; calefacción de ventanas ON; antihielo de ala y de motor OFF; bombas hidráulicas de motor ON; bombas hidráulicas eléctricas OFF; no smoking AUTO, fasten belts OFF; panel de aire acondicionado (packs AUTO, ventiladores de recirculación ON, válvula de aislamiento AUTO, sangrados de motor y de APU ON); las pruebas del panel (grabadora de voz, aviso de Mach/velocidad, aviso de pérdida, sobrecalentamiento de conductos, calefacción de ventanas, TAT, detección de incendios, extintores e incendio de bodega); interruptores de iluminación, de encendido y de arranque (check).</td></tr>
 <tr><td>Forward panel</td><td>19:00</td><td>Luces maestras TEST y después BRT; altitud del MCP, heading bug y altímetros (si el briefing de despegue está hecho); oxígeno y reloj (check); reinicio de mínimos del EFIS y punteros VOR/ADF a VOR; rumbo del MCP copiado del tuyo, los dos flight directors ON (el suyo primero, después el tuyo); instrumentos de vuelo, panel del tren de aterrizaje y panel de proximidad al suelo (check).</td></tr>
-<tr><td>Pedestal</td><td>24:00</td><td>Radar meteorológico OFF (TEST); sintonía de radios y paneles de audio (check); transpondedor STBY, TCAS N, TA/RA; comprobación y crosscheck del CDU del FMC.</td></tr>
-<tr><td>Before start</td><td>Checklist BEFORE START hecho y baliza conectada</td><td>Puertas (check); bombas hidráulicas eléctricas ON; bombas de combustible ON (las centrales solo si el depósito central contiene más de 453 kg); presurización FLT ALT y LAND ALT; altitud del MCP, heading bug, altímetros (del briefing); transpondedor TA/RA (política VATSIM).</td></tr>
+<tr><td>Pedestal</td><td>24:00</td><td>Radar meteorológico OFF (TEST); sintonía de radios y paneles de audio (check); transpondedor STBY, TCAS N, selector de modo XPNDR (TCAS apagado); comprobación y crosscheck del CDU del FMC.</td></tr>
+<tr><td>Before start</td><td>Checklist BEFORE START hecho y baliza conectada</td><td>Puertas (check); bombas hidráulicas eléctricas ON; bombas de combustible ON (las centrales solo si el depósito central contiene más de 453 kg); presurización FLT ALT y LAND ALT; altitud del MCP, heading bug, altímetros (del briefing); transpondedor ON, selector de modo XPNDR (política VATSIM).</td></tr>
 <tr><td>Taxi lights (Clear on the left)</td><td>Pulsas PRIMARY después del checklist BEFORE TAXI, estando parado</td><td>&ldquo;Libre por la derecha.&rdquo;; luces de salida de pista ON; luz de rodaje ON (cada una solo si no estaba ya ON).</td></tr>
 <tr><td>Before taxi</td><td>Los dos motores en marcha</td><td>Generadores 1 y 2 ON; calefacción de sondas ON; interruptores de arranque de motor en CONT; antihielo según el briefing; packs y válvula de aislamiento AUTO; sangrado del APU OFF; interruptor del APU OFF; flaps de despegue (del briefing); autobrake RTO; recall pulsado.</td></tr>
-<tr><td>Before takeoff (line-up)</td><td>Pulsas PRIMARY (Line-up)</td><td>Luces de posición STROBE &amp; STEADY; luces de aterrizaje y de salida de pista ON; radar meteorológico ON (NORM); packs OFF (si así se indicó); autothrottle armado; LNAV; transpondedor TA/RA (política IVAO); fasten belts OFF y luego ON (timbre); anuncio a la cabina.</td></tr>
+<tr><td>Before takeoff (line-up)</td><td>Pulsas PRIMARY (Line-up)</td><td>Luces de posición STROBE &amp; STEADY; luces de aterrizaje y de salida de pista ON; radar meteorológico ON (NORM); packs OFF (si así se indicó); autothrottle armado; LNAV; transpondedor ON (política IVAO); TCAS TA/RA; fasten belts OFF y luego ON (timbre); anuncio a la cabina.</td></tr>
 <tr><td>After takeoff</td><td>Flaps arriba tras el despegue</td><td>Autobrake OFF; interruptores de arranque de motor en OFF, salvo que el antihielo de motor esté en ON.</td></tr>
 <tr><td>Gear up lights</td><td>En el aire, tren arriba (despegue o ascenso de motor y al aire)</td><td>Luces de salida de pista OFF; luz de rodaje OFF; luces del pozo del tren OFF.</td></tr>
 <tr><td>Packs on</td><td>Gear up lights hecho, packs indicados en OFF</td><td>Pack izquierdo en AUTO, un segundo después el pack derecho en AUTO, &ldquo;Packs a on.&rdquo;</td></tr>
@@ -932,10 +976,10 @@ hacen solo si el interruptor no está ya en la posición correcta.</p>
 <tr><td>Descent preparation</td><td>Briefing de aproximación hecho</td><td>Autobrake según el briefing.</td></tr>
 <tr><td>Descent through 10000 ft</td><td>Descenso o aproximación, por debajo de 10000 ft</td><td>Luces de aterrizaje ON; luces de ala ON (de noche); fasten belts ON; anuncio a la cabina.</td></tr>
 <tr><td>Gear down lights</td><td>Descenso o aproximación, tren abajo</td><td>Luces de salida de pista ON; luz de rodaje ON; luces del pozo del tren ON (de noche).</td></tr>
-<tr><td>After landing</td><td>Fase After landing</td><td>Luces de posición STEADY; luces de aterrizaje OFF; luz de rodaje ON; calefacción de sondas OFF; luces de ala OFF; APU START (mantenido 3 s, después ON); radar meteorológico OFF (TEST); interruptores de arranque de motor OFF; flaps UP; autobrake OFF; transpondedor STBY, selector de modo TCAS en ALT OFF (política IVAO); flight directors OFF (el suyo, después el tuyo); autothrottle OFF; los cuatro punteros VOR/ADF OFF.</td></tr>
+<tr><td>After landing</td><td>Fase After landing</td><td>Luces de posición STEADY; luces de aterrizaje OFF; luz de rodaje ON; calefacción de sondas OFF; luces de ala OFF; APU START (mantenido 3 s, después ON); radar meteorológico OFF (TEST); interruptores de arranque de motor OFF; flaps UP; autobrake OFF; TCAS STBY (selector de modo XPNDR); transpondedor STBY (política IVAO); flight directors OFF (el suyo, después el tuyo); autothrottle OFF; los cuatro punteros VOR/ADF OFF.</td></tr>
 <tr><td>Parking arrival</td><td>Freno de estacionamiento puesto con los motores en marcha, una vez disponible el APU (interruptor ON, APU en marcha o flow After landing hecho)</td><td>Generadores 1 y 2 del APU ON; sangrado del APU ON; sangrados de motor 1 y 2 OFF.</td></tr>
 <tr><td>Taxi lights off</td><td>Pulsas PRIMARY</td><td>Luces de salida de pista OFF; luz de rodaje OFF.</td></tr>
-<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>Luces de salida de pista, de rodaje y del pozo del tren OFF; transpondedor STBY, selector de modo TCAS en ALT OFF (política VATSIM); bombas de combustible OFF; fasten belts OFF; bombas hidráulicas eléctricas OFF; calefacción de ventanas (check); packs AUTO; sangrado del APU ON.</td></tr>
+<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>Luces de salida de pista, de rodaje y del pozo del tren OFF; transpondedor STBY (política VATSIM); bombas de combustible OFF; fasten belts OFF; bombas hidráulicas eléctricas OFF; calefacción de ventanas (check); packs AUTO; sangrado del APU ON.</td></tr>
 <tr><td>Secure</td><td>Fase Securing</td><td>IRS OFF; luces de salida de emergencia OFF; calefacción de ventanas OFF; packs OFF.</td></tr>
 </tbody>
 </table>
@@ -1064,17 +1108,21 @@ la <a href="#cabin-crew">tripulación de cabina</a> y el <a href="#dispatcher">d
 En este capítulo &ldquo;el PM&rdquo; es el miembro de la tripulación virtual.</li>
 <li><strong>Los motores los arrancas tú.</strong> En el Fenix el arranque es cosa tuya (selector ENG MODE e interruptores ENG MASTER). El PM no dice nada durante el arranque
 y sigue con su flow cuando los dos motores están en marcha.</li>
-<li><strong>Los flows se hacen de memoria</strong> y los checklists se leen después, como en el SOP de Airbus. Los checklists BEFORE START y BEFORE TAKEOFF están
-partidos en dos, <em>down to the line</em> y <em>below the line</em>; cada mitad es una petición de PRIMARY.</li>
-<li><strong>El flight control check</strong> se hace con el sidestick y los pedales mientras ruedas, y el PM canta las deflexiones.</li>
+<li><strong>Los flows se hacen de memoria</strong> y los checklists se leen después, como en el SOP de Airbus. Los checklists son los nueve del
+SOP de Airbus (COCKPIT PREPARATION, BEFORE START, AFTER START, TAXI, LINE-UP, APPROACH, LANDING, PARKING, SECURING THE AIRCRAFT) más uno corto AFTER LANDING;
+cada uno es una petición de PRIMARY. No hay checklist después del despegue.</li>
+<li><strong>El brake check y el flight control check</strong> se hacen rodando: el brake check con los pedales, el flight control check con el sidestick y
+los pedales, y el PM canta lo que ve.</li>
 <li><strong>Los callouts del SOP de Airbus</strong> (<em>Empuje ajustado</em>, <em>Cien nudos</em>, <em>Ascenso positivo</em>, <em>Spoilers</em>,
 <em>Reverse green</em>, <em>Decel</em>&hellip;), más abajo.</li>
 <li>Los briefings, la tripulación de cabina, el despachador y la hoja de carga (con SimBrief, ver <a href="#dispatcher">Despachador y hoja de carga</a>)
 son los mismos que en el 737, con los campos y las frases de Airbus.</li>
 </ul>
 <div class="note">
-<p>La <a href="#ssr">SSR policy</a> (un único ajuste para todos los aviones) vale también para el Fenix. VATSIM (por defecto): TCAS en TA/RA en el flow Before start y en STBY en el flow Shutdown.
-IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
+<p>La <a href="#ssr">SSR policy</a> (un único ajuste para todos los aviones) vale también para el Fenix. VATSIM (por defecto): ALT RPTG ON y transpondedor en <strong>ON</strong> (no AUTO) en el flow Before start
+(cuando enciendes el beacon), y transpondedor en STBY en el flow Shutdown.
+IVAO: ALT RPTG ON y transpondedor ON en el flow Line-up, y STBY en el flow After landing.
+Con cualquiera de las dos políticas el TCAS pasa a TA/RA en el flow Line-up y a STBY en el flow After landing.</p>
 </div>
 
 <h2 id="fenix-flight">El vuelo de un vistazo</h2>
@@ -1082,23 +1130,23 @@ IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
 <thead><tr><th class="w20">Fase</th><th class="w30">Empieza cuando&hellip;</th><th>Qué hace el PM / qué ofrece PRIMARY</th></tr></thead>
 <tbody>
 <tr><td>Preflight</td><td>Pulsas <em>Start flight</em>.</td><td>Flow Cockpit preparation. Haz el briefing de salida.</td></tr>
-<tr><td>Before start</td><td>La preparación de 20 minutos está completa.</td><td>Checklist BEFORE START down to the line. Después el flow Before start (beacon) y el checklist BEFORE START below the line.</td></tr>
+<tr><td>Before start</td><td>La preparación de 20 minutos está completa.</td><td>Checklist COCKPIT PREPARATION. Después enciendes el <strong>beacon</strong> (autorización de push y arranque): el PM hace el flow Before start y ofrece el checklist BEFORE START.</td></tr>
 <tr><td>Engine start</td><td>Un ENG MASTER está en ON y su motor aún no está en marcha.</td><td>Nada: los motores los arrancas tú.</td></tr>
-<tr><td>After start</td><td>Los dos motores en marcha y estables.</td><td>Flow After start. Después <em>Flight control check</em>.</td></tr>
-<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno suelto, motores en marcha).</td><td>Flow de luces de rodaje (con tu <em>Clear on the left</em>), flight control check, checklist BEFORE TAKEOFF down to the line y luego <em>Line-up</em>.</td></tr>
-<tr><td>Before takeoff</td><td>Has pedido el line-up.</td><td>Flow Line-up, checklist BEFORE TAKEOFF below the line y luego <em>Takeoff</em>.</td></tr>
+<tr><td>After start</td><td>Los dos motores en marcha y estables.</td><td>Flow After start, <em>Clear on the left</em> (luces de rodaje), checklist AFTER START.</td></tr>
+<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno suelto, motores en marcha).</td><td><em>Brake check</em> en cuanto se mueve, después <em>Flight control check</em>, checklist TAXI y <em>Line-up</em>.</td></tr>
+<tr><td>Before takeoff</td><td>Has pedido el line-up.</td><td>Flow Line-up, checklist LINE-UP y luego <em>Takeoff</em>.</td></tr>
 <tr><td>Takeoff</td><td>Empuje en FLX/MCT o TOGA y más de 40 kt (o la orden <em>Takeoff</em>).</td><td>Llamada del FMA, callouts, <em>Gear up</em>, <em>Flaps one</em>, <em>Flaps zero</em>.</td></tr>
-<tr><td>After takeoff</td><td>En el aire, tren arriba y flaps retraídos.</td><td>Checklist AFTER TAKEOFF.</td></tr>
-<tr><td>Climb</td><td>Checklist AFTER TAKEOFF hecho.</td><td>Flow y callouts de diez mil pies.</td></tr>
+<tr><td>After takeoff</td><td>En el aire.</td><td>Flow Gear up lights y flow Flaps zero. No hay checklist después del despegue.</td></tr>
+<tr><td>Climb</td><td>Tren arriba y flaps retraídos (flow de configuración limpia hecho).</td><td>Flow y callouts de diez mil pies.</td></tr>
 <tr><td>Cruise</td><td>Por encima de 10000 ft, nivelado en la altitud seleccionada en el FCU.</td><td>Briefing de llegada.</td></tr>
 <tr><td>Descent preparation</td><td>El briefing de llegada está hecho.</td><td>Checklist APPROACH.</td></tr>
 <tr><td>Descent</td><td>Descendiendo a más de 1000 ft/min.</td><td>Flow y callouts de diez mil pies.</td></tr>
 <tr><td>Approach</td><td>Por debajo de 10000 ft, descendiendo.</td><td>Órdenes <em>Flaps one / two</em>, <em>Gear down</em>, <em>Flaps three / full</em>; flow Gear down; checklist LANDING.</td></tr>
 <tr><td>Landing</td><td>Por debajo de 50 ft de radioaltímetro o en tierra.</td><td>Callouts de aterrizaje.</td></tr>
 <tr><td>Go-around</td><td>Ascendiendo con empuje FLX/MCT o TOGA en la aproximación.</td><td>Órdenes de motor y al aire.</td></tr>
-<tr><td>After landing</td><td>En tierra, por debajo de 30 kt, spoilers de tierra desarmados (palanca del speedbrake replegada).</td><td>Flow After landing.</td></tr>
-<tr><td>Parking</td><td>Freno de estacionamiento puesto y parado.</td><td>Flow Shutdown y checklist PARKING (con los motores apagados).</td></tr>
-<tr><td>Securing</td><td>Solo en el último vuelo del día, después del checklist PARKING.</td><td>Flow Secure y checklist SECURE.</td></tr>
+<tr><td>After landing</td><td>En tierra, por debajo de 30 kt, spoilers de tierra desarmados (palanca del speedbrake replegada).</td><td>Flow After landing, checklist AFTER LANDING y luego <em>Taxi lights off</em>.</td></tr>
+<tr><td>Parking</td><td>Freno de estacionamiento puesto y parado.</td><td>APU bleed ON (si el APU está disponible). Cuando apagas los motores <strong>y</strong> el beacon: flow Shutdown y checklist PARKING.</td></tr>
+<tr><td>Securing</td><td>Solo en el último vuelo del día, después del checklist PARKING.</td><td>Flow Secure y checklist SECURING THE AIRCRAFT.</td></tr>
 </tbody>
 </table>
 
@@ -1106,30 +1154,35 @@ IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
 <table>
 <thead><tr><th class="w20">Flow</th><th class="w25">Empieza</th><th>Acciones del PM</th></tr></thead>
 <tbody>
-<tr><td>Cockpit preparation</td><td>Al pulsar <em>Start flight</em></td><td>BAT 1 y 2 AUTO; EXT PWR ON (solo si la alimentación exterior está conectada y aún no alimenta el avión: luz AVAIL encendida, luz ON apagada); ENG MODE NORM; IRS 1, 2 y 3 NAV; NO SMOKING AUTO; las seis bombas de combustible ON; paneles ADIRS, ELEC e HYD (comprueba). <strong>El APU y los cinturones son tuyos</strong>: él no arranca el APU ni toca los cinturones.</td></tr>
-<tr><td>Before start</td><td>Checklist BEFORE START down to the line hecho</td><td>BEACON ON; TCAS TA/RA (política VATSIM); ALT RPTG ON; XPDR AUTO (si está en STBY).</td></tr>
-<tr><td>After start</td><td>Los dos motores en marcha y estables</td><td>ENG MODE NORM; APU BLEED OFF; ENG y WING ANTI ICE (comprueba, según necesidad); APU MASTER OFF; GROUND SPOILERS ARM; compensador de timón neutral (comprueba); flaps en el CONF de despegue del briefing de salida; compensador de cabeceo (comprueba); memo STATUS y N/W STEER DISC (comprueba); AUTOBRAKE MAX (un clic, solo si no está armado); TERRAIN ON ND del primer oficial (solo si su luz está apagada).</td></tr>
+<tr><td>Cockpit preparation</td><td>Al pulsar <em>Start flight</em></td><td>BAT 1 y 2 AUTO; EXT PWR ON (solo si la alimentación exterior está conectada y aún no alimenta el avión: luz AVAIL encendida, luz ON apagada); ENG MODE NORM; IRS 1, 2 y 3 NAV; NO SMOKING AUTO; paneles ADIRS, ELEC e HYD (comprueba). <strong>El APU, los cinturones y las bombas de combustible son tuyos</strong>: él no arranca el APU, no toca los cinturones y no enciende las bombas (el combustible de salida es decisión del comandante).</td></tr>
+<tr><td>Before start</td><td>Enciendes el BEACON, con el checklist COCKPIT PREPARATION hecho</td><td>ALT RPTG ON y XPDR ON (política VATSIM; con IVAO el transpondedor espera al line-up); memo N/W STEER DISC (comprueba). <strong>Nunca toca el beacon.</strong></td></tr>
+<tr><td>After start</td><td>Los dos motores en marcha y estables</td><td>ENG MODE NORM; APU BLEED OFF; ENG y WING ANTI ICE (comprueba, según necesidad); APU MASTER OFF; GROUND SPOILERS ARM; compensador de timón neutral (comprueba); flaps en el CONF de despegue del briefing de salida; AUTOBRAKE MAX (un clic, solo si no está armado); radar meteorológico SYS 1, PRED W/S AUTO, MULTISCAN AUTO, GCS AUTO; TERRAIN ON ND del primer oficial (solo si su luz está apagada); prueba T.O. CONFIG; compensador de cabeceo (comprueba); memo STATUS y N/W STEER DISC (comprueba).</td></tr>
 <tr><td>Taxi lights</td><td>Pulsas PRIMARY (<em>Clear on the left</em>), parado tras el flow After start</td><td>Responde <em>&ldquo;Clear on the right&rdquo;</em>; NOSE LIGHT TAXI; RWY TURN OFF ON. Sin tu llamada las luces de rodaje siguen apagadas, como en el 737.</td></tr>
-<tr><td>Line-up</td><td>Pulsas PRIMARY (<em>Line-up</em>)</td><td>TCAS TA/RA; XPDR ON; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; radar meteorológico SYS 1, PRED W/S AUTO, MULTISCAN AUTO, GCS AUTO; PACKS OFF (si está en el briefing); prueba T.O. CONFIG (el PM pulsa el botón).</td></tr>
+<tr><td>Line-up</td><td>Pulsas PRIMARY (<em>Line-up</em>)</td><td>ALT RPTG ON y XPDR ON (si aún no); TCAS TA/RA; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; PACKS OFF (si está en el briefing).</td></tr>
 <tr><td>Gear up</td><td>En el aire, tren arriba (despegue o motor y al aire)</td><td>PACKS ON (si el briefing era OFF). Las luces de nariz y de rodaje siguen encendidas hasta que los flaps están en cero.</td></tr>
 <tr><td>Flaps zero</td><td>En el aire, tren arriba, flaps retraídos</td><td>GROUND SPOILERS DISARM (palanca del speedbrake replegada, solo si están armados); NOSE LIGHT OFF; RWY TURN OFF OFF.</td></tr>
 <tr><td>Subiendo por 10000 ft</td><td>Ascendiendo por 10000 ft</td><td>LANDING LIGHTS RETRACT; WING LIGHTS OFF; SEAT BELTS (comprueba, según necesidad).</td></tr>
 <tr><td>Bajando por 10000 ft</td><td>Descendiendo por debajo de 10000 ft</td><td>LANDING LIGHTS ON; WING LIGHTS ON (solo de noche); SEAT BELTS ON.</td></tr>
 <tr><td>Gear down</td><td>Aproximación, tren abajo</td><td>NOSE LIGHT T.O.; RWY TURN OFF ON; GROUND SPOILERS ARM; AUTOBRAKE según el briefing.</td></tr>
-<tr><td>After landing</td><td>Desarmas los spoilers de tierra (palanca del speedbrake replegada) fuera de la pista</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; radar meteorológico SYS OFF; PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retraídos; TCAS STBY (política IVAO); XPDR AUTO (política VATSIM) o STBY (política IVAO); APU MASTER ON y APU START; ANTI ICE (comprueba); temperatura de frenos (comprueba).</td></tr>
-<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>APU BLEED ON (si el APU está en marcha); BEACON OFF; WING LIGHTS OFF; NOSE LIGHT OFF; RWY TURN OFF OFF; SEAT BELTS OFF; FUEL PUMPS OFF; TCAS STBY (política VATSIM); XPDR STBY.</td></tr>
-<tr><td>Secure</td><td>Fase Securing</td><td>Slats y flaps (comprueba); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; NO SMOKING OFF; APU BLEED OFF; APU MASTER OFF; oxígeno y luces de salidas de emergencia (comprueba). Las baterías se quedan encendidas: las apagas tú después del checklist SECURE.</td></tr>
+<tr><td>After landing</td><td>Desarmas los spoilers de tierra (palanca del speedbrake replegada) fuera de la pista</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; radar meteorológico SYS OFF; PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retraídos; TCAS STBY; XPDR STBY (solo política IVAO); ANTI ICE (comprueba); temperatura de frenos (comprueba); APU MASTER ON y, <strong>20 segundos después</strong>, APU START (el APU necesita ese tiempo; nada si ya lo has arrancado tú). Las luces de rodaje siguen encendidas.</td></tr>
+<tr><td>Taxi lights off</td><td>Pulsas PRIMARY (<em>Taxi lights off</em>), con el checklist AFTER LANDING hecho</td><td>Responde; NOSE LIGHT OFF; RWY TURN OFF OFF.</td></tr>
+<tr><td>APU bleed</td><td>Pones el freno de estacionamiento en el stand y el APU está disponible (AVAIL)</td><td>APU BLEED ON.</td></tr>
+<tr><td>Shutdown</td><td>Parking, has apagado los motores <strong>y</strong> el BEACON</td><td>FUEL PUMPS OFF; SEAT BELTS OFF; Y ELEC PUMP OFF; NOSE LIGHT y RWY TURN OFF OFF (si siguen encendidas); XPDR STBY (si aún no, política VATSIM). No toca el beacon ni las luces de ala.</td></tr>
+<tr><td>Secure</td><td>Fase Securing</td><td>Slats y flaps (comprueba); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; NO SMOKING OFF; APU BLEED OFF; APU MASTER OFF; oxígeno y luces de salidas de emergencia (comprueba). Las baterías se quedan encendidas: las apagas tú después del checklist SECURING THE AIRCRAFT.</td></tr>
 </tbody>
 </table>
-<p class="small">Los puntos marcados <em>comprueba</em> solo se verifican. Los demás se hacen únicamente si el interruptor no está ya en la posición correcta.</p>
+<p class="small">Los puntos marcados <em>comprueba</em> solo se verifican. Los demás se hacen únicamente si el interruptor no está ya en la posición correcta.
+<strong>Luces de ala:</strong> la tripulación nunca las apaga en tierra de noche (son útiles en el stand y durante el rodaje); solo se apagan subiendo por 10000 ft y en el flow Secure.</p>
 
 <h2 id="fenix-preparation">La preparación de 20 minutos</h2>
 <p>En el Fenix la cuenta atrás de la preparación dura <strong>20 minutos</strong> (30 en el 737). El PM hace su flow Cockpit preparation en el primer medio minuto
 y después espera: el resto del tiempo es para ti. Lo que te deja a ti en la preparación:</p>
 <ul>
-<li><strong>El APU.</strong> Arráncalo tú cuando quieras (APU MASTER, APU START y APU BLEED). El PM nunca lo arranca en la preparación;
+<li><strong>El APU.</strong> Arráncalo tú cuando quieras (APU MASTER, unos 20 segundos después APU START, y APU BLEED). El PM nunca lo arranca en la preparación;
 si está en marcha, el flow After start lo para como siempre, y después de aterrizar lo arranca de nuevo.</li>
-<li><strong>Los cinturones.</strong> Ponlos en ON tú antes de arrancar motores: el checklist BEFORE START pide <em>Signs</em>.</li>
+<li><strong>Las bombas de combustible.</strong> Enciéndelas tú: la cantidad y el reparto son decisión tuya. El PM no las toca hasta el flow Shutdown.</li>
+<li><strong>Los cinturones.</strong> Ponlos en ON tú antes de arrancar motores: el checklist COCKPIT PREPARATION los pide.</li>
+<li><strong>El beacon.</strong> Con el checklist COCKPIT PREPARATION hecho y la autorización de push y arranque, enciende el beacon: el PM empieza el flow Before start.</li>
 <li>El briefing de salida, la hoja de carga y el resto de tu propia preparación del cockpit.</li>
 </ul>
 <p>La tripulación de cabina y el despachador mantienen las proporciones de la preparación de 30 minutos, así que en el Fenix todo llega a dos tercios del
@@ -1137,20 +1190,28 @@ tiempo: la cabina está lista a los 3:20, el despachador llega con la hoja de ca
 cierran y se arman <strong>al final de la preparación</strong>, cuando queda menos de un minuto de la cuenta atrás (ver <a href="#cabin-crew">Tripulación de cabina</a>).</p>
 
 <h2 id="fenix-start">Arranque de motores (el tuyo)</h2>
-<p>Después del checklist BEFORE START below the line, arranca tú los motores: pon el selector ENG MODE en IGN/START y el interruptor ENG MASTER del motor en ON
+<p>Después del checklist BEFORE START, arranca tú los motores: pon el selector ENG MODE en IGN/START y el interruptor ENG MASTER del motor en ON
 (el segundo motor cuando el primero esté estable). La fase pasa a <em>Engine start</em> en cuanto un master está en ON y el motor aún no está en marcha. El PM no dice
 ningún callout. Cuando los dos motores están en marcha y estables, la fase pasa a <em>After start</em> y el PM hace el flow After start, que devuelve el selector ENG MODE a NORM,
 para el APU y arma los spoilers de tierra.</p>
 
+<h2 id="fenix-brake">Brake check</h2>
+<p>Cuando empieza el rodaje (freno de estacionamiento suelto y el avión moviéndose a más de unos 2 kt, tras el flow After start) el botón ofrece <em>Brake check</em>.
+Pulsa PRIMARY (o di &ldquo;Brake check&rdquo;): dices <em>&ldquo;Brake check.&rdquo;</em> y pisas los dos pedales de freno. Cuando el PM ve que <strong>los dos pedales se han pisado
+al menos un 30 por ciento</strong> responde <em>&ldquo;Pressure zero.&rdquo;</em> (la presión del indicador de frenos). El checklist TAXI no se ofrece hasta que están hechos el brake check
+y el flight control check. <span class="btn sec">SECONDARY</span> termina el check antes de tiempo. Las variables de los pedales no están verificadas en el simulador (ver las notas
+de la interfaz del Fenix).</p>
+
 <h2 id="fenix-fcc">Flight control check</h2>
-<p>Cuando el flow After start termina, el botón ofrece <em>Flight control check</em>. Se hace normalmente rodando. Pulsa PRIMARY: dices &ldquo;Flight control check.&rdquo;
-y mueves el sidestick y los pedales del timón, cada eje hasta el tope a los dos lados y de vuelta al neutro. El PM canta <em>Todo arriba / Todo abajo</em> (cabeceo),
-<em>Todo a la izquierda / Todo a la derecha</em> (alabeo y timón) y <em>Neutral</em> cuando cada eje vuelve al centro. Cuando los tres ejes están en neutro el check está hecho y se ofrece
-el checklist BEFORE TAKEOFF, down to the line. <span class="btn sec">SECONDARY</span> termina el check antes de tiempo.</p>
+<p>Después del brake check el botón ofrece <em>Flight control check</em>. Pulsa PRIMARY: dices &ldquo;Flight control check.&rdquo;
+y mueves el sidestick y los pedales del timón: sidestick todo atrás y todo adelante, todo a la izquierda y todo a la derecha, y el timón todo a la izquierda y todo a la derecha,
+cada eje de vuelta al neutro. El PM canta <em>Todo arriba / Todo abajo</em> (cabeceo, el elevador), <em>Todo a la izquierda / Todo a la derecha</em> (alabeo, y el timón en su turno)
+y <em>Neutral</em> cuando cada eje vuelve al centro. Cuando los tres ejes están en neutro el check está hecho y se ofrece el checklist TAXI.
+<span class="btn sec">SECONDARY</span> termina el check antes de tiempo.</p>
 
 <h2 id="fenix-takeoff">Despegue y llamada del FMA</h2>
 <ol>
-<li>En el punto de espera pulsa PRIMARY (<em>Line-up</em>). El PM hace el flow Line-up y ofrece el checklist BEFORE TAKEOFF below the line.
+<li>En el punto de espera pulsa PRIMARY (<em>Line-up</em>). El PM hace el flow Line-up y ofrece el checklist LINE-UP.
 Espera el &ldquo;cabina asegurada&rdquo; de la auxiliar, como en el 737.</li>
 <li>Pulsa PRIMARY (<em>Takeoff</em>): dices &ldquo;Despegue.&rdquo; Pon las palancas de gases en FLX/MCT o TOGA.</li>
 <li><strong>Anuncia el FMA.</strong> El botón ofrece ahora <em>FMA call (MAN FLEX)</em> o <em>FMA call (MAN TOGA)</em>, según el detent de las palancas
@@ -1161,7 +1222,7 @@ se omite, y la llamada del FMA deja de ofrecerse cuando el avión pasa de 80 kt.
 <li>El PM sigue con <em>Cien nudos</em>, <em>Uve uno</em>, <em>Rotaci&oacute;n</em> (un solo <em>Uve uno, rotaci&oacute;n</em> si VR está a menos de 3 kt de V1 o no se conoce)
 y <em>Ascenso positivo</em>. Después de <em>Ascenso positivo</em> ordena el tren (<em>Gear up</em>). Pulsa SECONDARY por debajo de V1 para abortar el despegue (&ldquo;&iexcl;Stop!&rdquo;).</li>
 <li>Por encima de 400 ft el botón ofrece las órdenes de retracción de flaps: <em>Flaps two</em> (solo tras un despegue con CONF 3), <em>Flaps one</em> y <em>Flaps zero</em>.
-Con <em>Flaps zero</em> el PM hace el flow Flaps zero: desarma los spoilers de tierra y apaga las luces de nariz y de rodaje. Después se ofrece el checklist AFTER TAKEOFF.</li>
+Con <em>Flaps zero</em> el PM hace el flow Flaps zero: desarma los spoilers de tierra y apaga las luces de nariz y de rodaje. Entonces empieza la fase de ascenso (no hay checklist AFTER TAKEOFF).</li>
 </ol>
 
 <h2 id="fenix-callouts">Callouts</h2>
@@ -1169,6 +1230,8 @@ Con <em>Flaps zero</em> el PM hace el flow Flaps zero: desarma los spoilers de t
 <table>
 <thead><tr><th class="w30">Frase</th><th class="w15">La dice</th><th>Cuándo</th></tr></thead>
 <tbody>
+<tr><td>Brake check. / Pressure zero.</td><td>PF, después PM</td><td>Al empezar el rodaje: lo dices tú (botón o voz, en inglés); él responde cuando los dos pedales de freno se han pisado un 30 por ciento.</td></tr>
+<tr><td>Taxi lights off.</td><td>PF (tú)</td><td>Después del checklist AFTER LANDING, para pedirle que apague las luces de nariz y de rodaje.</td></tr>
 <tr><td>Flight control check. / Todo arriba, todo abajo, todo a la izquierda, todo a la derecha, neutral.</td><td>PF, después PM</td><td>Durante el flight control check, en cada deflexión del sidestick y de los pedales.</td></tr>
 <tr><td>Despegue.</td><td>PF (tú)</td><td>Cuando pulsas PRIMARY (<em>Takeoff</em>).</td></tr>
 <tr><td>Man flex, SRS, runway, autothrust blue. / Man toga, SRS, runway, autothrust blue.</td><td>PF (tú)</td><td>Después de poner las palancas en FLX/MCT o TOGA (botón <em>FMA call</em> o voz, en inglés).</td></tr>
@@ -1204,58 +1267,55 @@ con acento español, como en el resto de checklists.</p>
 <table class="plain">
 <thead><tr><th class="w25">Checklist</th><th class="w40">Punto</th><th class="w15">Responde</th><th>Se verifica con</th></tr></thead>
 <tbody>
-<tr><td rowspan="6">BEFORE START, down to the line<br><span class="small">Fase Before start</span></td><td>Cockpit preparation ... Completed</td><td>Both</td><td></td></tr>
-<tr><td>Signs ... On</td><td>PF</td><td>Signs en ON</td></tr>
-<tr><td>ADIRS ... Nav</td><td>PF</td><td>Los tres IRS en NAV</td></tr>
-<tr><td>Fuel quantity ... kg</td><td>PF</td><td>Dices la cantidad (leída del avión)</td></tr>
-<tr><td>Takeoff data ... Set</td><td>PF</td><td></td></tr>
-<tr><td>Baro ref ... Set</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
-<tr><td rowspan="4">BEFORE START, below the line<br><span class="small">Después del flow Before start</span></td><td>Windows and doors ... Closed</td><td>Both</td><td></td></tr>
-<tr><td>Beacon ... On</td><td>PF</td><td>Beacon en ON</td></tr>
-<tr><td>Thrust levers ... Idle</td><td>PF</td><td>Palancas en idle</td></tr>
-<tr><td>Parking brake ... As required</td><td>PF</td><td>Responde &ldquo;Set&rdquo; u &ldquo;Off&rdquo; según el freno</td></tr>
-<tr><td rowspan="7">BEFORE TAKEOFF, down to the line<br><span class="small">Después del flight control check</span></td><td>Flight controls ... Checked</td><td>Both</td><td></td></tr>
-<tr><td>Flight instruments ... Checked</td><td>Both</td><td></td></tr>
-<tr><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
-<tr><td>Flap setting ... Config</td><td>Both</td><td>Flaps fuera; dices el config puesto (config one plus F, two, three)</td></tr>
-<tr><td>Takeoff speeds and thrust ... Confirmed</td><td>Both</td><td></td></tr>
-<tr><td>ATC ... Set</td><td>PF</td><td></td></tr>
-<tr><td>ECAM memo ... Takeoff no blue</td><td>PF</td><td></td></tr>
-<tr><td rowspan="7">BEFORE TAKEOFF, below the line<br><span class="small">Después del flow Line-up</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
-<tr><td>Takeoff runway ... Confirmed</td><td>Both</td><td></td></tr>
-<tr><td>Spoilers ... Armed</td><td>PF</td><td>Spoilers de tierra armados</td></tr>
-<tr><td>T.O. config ... Normal</td><td>PF</td><td>Sin master warning ni caution encendidos</td></tr>
-<tr><td>TCAS ... TA/RA</td><td>PF</td><td>TCAS en TA o TA/RA</td></tr>
-<tr><td>Engine mode selector ... As required</td><td>PF</td><td>Responde &ldquo;Normal&rdquo; con el selector en NORM, si no &ldquo;Set&rdquo;</td></tr>
-<tr><td>Packs ... As required</td><td>PF</td><td>Responde &ldquo;On&rdquo; u &ldquo;Off&rdquo; según los packs (los del briefing si el avión no lo dice)</td></tr>
-<tr><td rowspan="3">AFTER TAKEOFF<br><span class="small">Flaps retraídos</span></td><td>Landing gear ... Up</td><td>PM</td><td>Tren arriba</td></tr>
-<tr><td>Flaps ... Retracted</td><td>PM</td><td>Flaps arriba</td></tr>
-<tr><td>Packs ... On</td><td>PM</td><td></td></tr>
-<tr><td rowspan="6">APPROACH<br><span class="small">Briefing de llegada hecho</span></td><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
-<tr><td>ECAM status ... Checked</td><td>PF</td><td></td></tr>
+<tr><td rowspan="5">COCKPIT PREPARATION<br><span class="small">Fase Before start</span></td><td>Aircraft acceptance ... Completed</td><td>Both</td><td></td></tr>
+<tr><td>Fuel quantity ... kg, balanced</td><td>PF</td><td>Dices la cantidad (leída del avión) y &ldquo;Balanced&rdquo; si los depósitos lo están</td></tr>
 <tr><td>Seat belts ... On</td><td>PF</td><td>Signs en ON</td></tr>
-<tr><td>Baro ref ... Set</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
-<tr><td>Minimum ... Set</td><td>Both</td><td></td></tr>
-<tr><td>Engine mode selector ... As required</td><td>PF</td><td>Responde &ldquo;Normal&rdquo; con el selector en NORM, si no &ldquo;Set&rdquo;</td></tr>
-<tr><td rowspan="4">LANDING<br><span class="small">Tren abajo y CONF de aterrizaje</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
-<tr><td>A/THR ... Speed</td><td>PF</td><td>Se acepta &ldquo;Speed&rdquo; u &ldquo;Off&rdquo;</td></tr>
+<tr><td>ADIRS ... Nav</td><td>PF</td><td>Los tres IRS en NAV</td></tr>
+<tr><td>Baro ref ... QNH</td><td>Both</td><td>Dices QNH y los dígitos</td></tr>
+<tr><td rowspan="6">BEFORE START<br><span class="small">Después del flow Before start (beacon encendido)</span></td><td>Parking brake ... On</td><td>PF</td><td>Responde &ldquo;On&rdquo; u &ldquo;Off&rdquo; según el freno; verifica que está puesto</td></tr>
+<tr><td>T.O. data ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>Windows ... Closed</td><td>Both</td><td></td></tr>
+<tr><td>PED ... Flight mode</td><td>Both</td><td></td></tr>
+<tr><td>Doors ... Closed and armed</td><td>PF</td><td></td></tr>
+<tr><td>Beacon ... On</td><td>PF</td><td>Beacon en ON</td></tr>
+<tr><td rowspan="4">AFTER START<br><span class="small">Después del flow After start</span></td><td>Anti ice ... Off / Engines on / Engines and wings on</td><td>PF</td><td>Dices lo que está puesto (leído del avión)</td></tr>
+<tr><td>ECAM status ... Checked</td><td>PF</td><td></td></tr>
+<tr><td>Pitch trim ... percent</td><td>PF</td><td>Dices el valor (leído del avión, variable no verificada)</td></tr>
+<tr><td>Rudder trim ... Neutral</td><td>PF</td><td></td></tr>
+<tr><td rowspan="6">TAXI<br><span class="small">Después del brake check y del flight control check</span></td><td>Flight controls ... Checked</td><td>Both</td><td></td></tr>
+<tr><td>Flap setting ... Config</td><td>Both</td><td>Flaps fuera; dices el config puesto</td></tr>
+<tr><td>FMA ... Checked</td><td>PF</td><td></td></tr>
+<tr><td>Radar and predictive windshear ... On</td><td>PF</td><td>Radar meteorológico y predictive windshear en ON</td></tr>
+<tr><td>ECAM memo ... Takeoff no blue</td><td>PF</td><td></td></tr>
+<tr><td>EFB ... Stowed and disconnected</td><td>Both</td><td></td></tr>
+<tr><td rowspan="4">LINE-UP<br><span class="small">Después del flow Line-up</span></td><td>Cabin ... Secured for takeoff</td><td>PF</td><td></td></tr>
+<tr><td>Takeoff runway ... Confirmed</td><td>Both</td><td></td></tr>
+<tr><td>TCAS ... TA/RA</td><td>PF</td><td>TCAS en TA/RA</td></tr>
+<tr><td>Packs ... On / Off</td><td>PF</td><td>Responde como están los packs (los del briefing si el avión no lo dice)</td></tr>
+<tr><td rowspan="5">APPROACH<br><span class="small">Briefing de llegada hecho</span></td><td>Baro ref ... QNH</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
+<tr><td>Seat belts ... On</td><td>PF</td><td>Signs en ON</td></tr>
+<tr><td>Minimum ... feet</td><td>Both</td><td>El mínimo del briefing</td></tr>
 <tr><td>Autobrake ... Low / Medium / Max</td><td>PF</td><td>Dices el autobrake seleccionado (leído del avión)</td></tr>
+<tr><td>EFB ... Stowed and disconnected</td><td>Both</td><td></td></tr>
+<tr><td rowspan="3">LANDING<br><span class="small">Tren abajo y CONF de aterrizaje</span></td><td>Cabin ... Secured for landing</td><td>PF</td><td></td></tr>
+<tr><td>Go around altitude ... feet, set</td><td>PF</td><td>Dices la altitud seleccionada en el FCU</td></tr>
 <tr><td>ECAM memo ... Landing no blue</td><td>PF</td><td></td></tr>
-<tr><td rowspan="6">PARKING<br><span class="small">Motores apagados</span></td><td>APU bleed ... On</td><td>PF</td><td></td></tr>
+<tr><td rowspan="1">AFTER LANDING<br><span class="small">Después del flow After landing</span></td><td>Radar and predictive windshear ... Off</td><td>PF</td><td>Radar meteorológico y predictive windshear en OFF</td></tr>
+<tr><td rowspan="7">PARKING<br><span class="small">Motores y beacon apagados, flow Shutdown hecho</span></td><td>Radar and predictive windshear ... Off</td><td>PF</td><td>Radar meteorológico y predictive windshear en OFF</td></tr>
+<tr><td>Parking brake ... On</td><td>PF</td><td>Freno de estacionamiento puesto</td></tr>
 <tr><td>Engines ... Off</td><td>PF</td><td>Motores apagados</td></tr>
-<tr><td>Seat belts ... Off</td><td>PF</td><td>Signs en OFF</td></tr>
-<tr><td>Exterior lights ... As required</td><td>PF</td><td>Responde &ldquo;On&rdquo; si alguna luz exterior está encendida, si no &ldquo;Off&rdquo;</td></tr>
-<tr><td>Fuel pumps ... Off</td><td>PF</td><td></td></tr>
-<tr><td>Parking brake and chocks ... As required</td><td>PF</td><td>Responde &ldquo;Set&rdquo; u &ldquo;Off&rdquo; según el freno</td></tr>
-<tr><td rowspan="6">SECURE<br><span class="small">Después del flow Secure</span></td><td>ADIRS ... Off</td><td>PF</td><td>Los tres IRS en OFF</td></tr>
+<tr><td>Exterior lights ... On / Wing lights on / Off</td><td>PF</td><td>Dices lo que está encendido (leído del avión)</td></tr>
+<tr><td>Fuel pumps ... Off</td><td>PF</td><td>Bombas de combustible en OFF</td></tr>
+<tr><td>Y elec pump ... Off</td><td>PF</td><td>Bomba eléctrica amarilla en OFF</td></tr>
+<tr><td>PED ... Normal</td><td>PF</td><td></td></tr>
+<tr><td rowspan="5">SECURING THE AIRCRAFT<br><span class="small">Después del flow Secure</span></td><td>ADIRS ... Off</td><td>PF</td><td>Los tres IRS en OFF</td></tr>
 <tr><td>Oxygen ... Off</td><td>PF</td><td></td></tr>
-<tr><td>APU bleed ... Off</td><td>PF</td><td>APU BLEED en OFF</td></tr>
 <tr><td>Emergency exit lights ... Off</td><td>PF</td><td></td></tr>
-<tr><td>Signs ... Off</td><td>PF</td><td>Signs en OFF</td></tr>
-<tr><td>APU and batteries ... Off</td><td>PF</td><td></td></tr>
+<tr><td>EFB ... Stowed and disconnected</td><td>Both</td><td></td></tr>
+<tr><td>Batteries ... Off</td><td>PF</td><td></td></tr>
 </tbody>
 </table>
-<p class="small">PF eres tú, PM el miembro de la tripulación virtual. Un <em>Se verifica con</em> vacío significa que la respuesta se da sin comprobar el avión.</p>
+<p class="small">PF eres tú, PM el miembro de la tripulación virtual. Un <em>Se verifica con</em> vacío significa que la respuesta se da sin comprobar el avión. Lo que depende de la configuración se responde con la configuración real (nunca &ldquo;as required&rdquo;). Tras el último punto el PM dice &ldquo;&lt;nombre&gt; checklist complete&rdquo;.</p>
 
 <h2 id="fenix-briefings">Briefings</h2>
 <p>Los dos briefings (<em>Takeoff briefing</em> y <em>Approach briefing</em> en la ventana principal, <em>Briefing</em> en el panel web y en el EFB) se hacen como en
@@ -1268,7 +1328,7 @@ el 737 (ver <a href="#briefings">Briefings</a>), con los campos de Airbus.</p>
 <tr><td>SID</td><td>Texto</td><td>Se dice en voz alta.</td></tr>
 <tr><td>Initial altitude</td><td>Pies o FLxxx</td><td>Se dice en voz alta.</td></tr>
 <tr><td>Transition altitude (ft)</td><td>Número</td><td>Se dice en voz alta.</td></tr>
-<tr><td>Takeoff CONF</td><td>1+F, 2, 3 (por defecto 1+F)</td><td>Se dice; el PM pone la palanca de flaps en el flow After start, el checklist BEFORE TAKEOFF lo lee y las órdenes de retracción de flaps lo siguen.</td></tr>
+<tr><td>Takeoff CONF</td><td>1+F, 2, 3 (por defecto 1+F)</td><td>Se dice; el PM pone la palanca de flaps en el flow After start, el checklist TAXI lo lee y las órdenes de retracción de flaps lo siguen.</td></tr>
 <tr><td>FLEX temperature o TOGA</td><td>Texto (p. ej. 58)</td><td>Se dice (&ldquo;Flex cincuenta y ocho&rdquo; o &ldquo;Empuje de despegue TOGA&rdquo;).</td></tr>
 <tr><td>V1, VR, V2</td><td>Números</td><td>Se dicen; se usan para los callouts (los valores del briefing; los del MCDU si no se dan). Se rellenan desde el MCDU cuando el Fenix los facilita.</td></tr>
 <tr><td>Packs for takeoff</td><td>ON, OFF (por defecto ON)</td><td>Con OFF el PM apaga los packs en el line-up y los vuelve a encender tras el tren arriba.</td></tr>
@@ -1294,16 +1354,46 @@ el 737 (ver <a href="#briefings">Briefings</a>), con los campos de Airbus.</p>
 <p>Los campos que dejes vacíos o que no se entiendan no se dicen.</p>
 
 <h3>Briefings hablados</h3>
-<p>Con el reconocimiento de voz (ver <a href="#voice-briefings">Briefings hablados</a>) el briefing del Fenix entiende el CONF, la temperatura FLEX (o TOGA), V1, VR (<em>rotaci&oacute;n</em>), V2,
-los packs, el autobrake, VAPP y el resto de campos anteriores. Ejemplos con las voces en español (ver <a href="#voice-spanish">Reconocimiento de voz en español</a>):</p>
+<p>Con el reconocimiento de voz (ver <a href="#voice-briefings">Briefings hablados</a>) el briefing del Fenix entiende el CONF, la temperatura FLEX (o TOGA), V1, VR (<em>rotación</em>), V2, los packs, la altitud y el nivel de transición, el autobrake, VAPP y el resto de campos anteriores.</p>
+<h4 id="fenix-briefing-examples">Ejemplos completos de briefing</h4>
+<p>Un ejemplo completo de cada briefing del Fenix, tal como lo dictaría un comandante, y los valores que conserva la tripulación. Las reglas son las del 737 (ver <a href="#voice-briefings">Briefings hablados</a>): la palabra clave
+justo antes de su valor, orden libre, números dígito a dígito o enteros, altitudes en pies o niveles de vuelo.</p>
+<ul>
+<li><strong>Salida:</strong> <em>pista</em>; <em>config</em> (o <em>conf</em>, <em>flaps</em>): <em>uno más efe</em>, <em>dos</em> o <em>tres</em>; <em>flex</em> y la temperatura (<em>flex cincuenta y ocho</em>) o <em>TOGA</em>;
+<em>uve uno</em>, <em>rotación</em> (o <em>uve erre</em>), <em>uve dos</em>; <em>packs apagados</em> o <em>encendidos</em>; <em>altitud inicial</em> (o <em>subimos a</em>, <em>autorizados a</em>); <em>altitud de transición</em> en pies.</li>
+<li><strong>Aproximación:</strong> el tipo (<em>ILS</em>, <em>RNAV</em>, <em>aproximación VOR</em>&hellip;); <em>pista</em>; <em>nivel de transición</em> (<em>siete cero</em> o <em>nivel de vuelo siete cero</em> para FL070);
+<em>mínimos</em>; <em>config tres</em> o <em>config full</em>; <em>autobrake bajo</em>, <em>medio</em> o <em>máximo</em>; <em>vapp</em>; <em>motor y al aire</em> con su altitud; <em>último vuelo</em> seguido de <em>no</em> o <em>sí</em>.</li>
+<li>No se dictan: la SID, el procedimiento de fallo de motor y las amenazas; puedes decirlos, se ignoran. La altitud de crucero, el QNH y la elevación del destino no existen en el briefing del Airbus.</li>
+<li>Los ejemplos en español son para las voces en español; con las voces en inglés usa los ejemplos en inglés de más abajo.</li>
+</ul>
 <table>
-<thead><tr><th class="w15">Briefing</th><th>Ejemplo</th></tr></thead>
+<thead><tr><th class="w15">Briefing de salida (voces en español)</th><th></th></tr></thead>
 <tbody>
-<tr><td>Salida</td><td><em>Pista dos siete izquierda, config dos, flex cincuenta y ocho, uve uno ciento cuarenta, rotaci&oacute;n ciento cuarenta y cinco, uve dos ciento cincuenta, packs off, altitud inicial cinco mil pies</em></td></tr>
-<tr><td>Llegada</td><td><em>ILS pista cero nueve, m&iacute;nimos doscientos, config full, autobrake medio, vapp ciento treinta y ocho, motor y al aire tres mil pies</em></td></tr>
+<tr><td>Dices</td><td><em>Briefing de salida. Pista dos siete izquierda, la SID es la Alfa Bravo uno Delta. Config dos, flex cincuenta y ocho. Uve uno ciento cuarenta, rotación ciento cuarenta y cinco, uve dos ciento cincuenta. Packs apagados. Altitud inicial cinco mil pies, altitud de transición seis mil pies. En caso de fallo de motor antes de uve uno abortamos, después de uve uno seguimos en línea recta y limpiamos en la altitud de aceleración. Las amenazas son pájaros y el viento cruzado.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Runway <strong>27L</strong> &middot; Takeoff CONF <strong>2</strong> &middot; FLEX temperature <strong>58</strong> &middot; V1 <strong>140</strong> &middot; VR <strong>145</strong> &middot; V2 <strong>150</strong> &middot; Packs for takeoff <strong>OFF</strong> &middot; Initial altitude <strong>5000</strong> &middot; Transition altitude <strong>6000</strong></td></tr>
 </tbody>
 </table>
-<p>Con las voces en inglés el mismo briefing se da en inglés, por ejemplo: <em>Runway two seven left, config two, flex five eight, V1 one four zero, rotate one four five, V2 one five zero, packs off, climb to five thousand feet</em>.</p>
+<table>
+<thead><tr><th class="w15">Briefing de aproximación (voces en español)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Briefing de aproximación. ILS, pista cero nueve. Nivel de transición siete cero. Mínimos doscientos pies, config full, autobrake medio, vapp ciento treinta y ocho. Altitud de motor y al aire tres mil pies, aproximación frustrada estándar. Último vuelo no. Las amenazas son el techo bajo y la pista mojada.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Approach <strong>ILS</strong> &middot; Runway <strong>09</strong> &middot; Transition level <strong>70</strong> &middot; Minimums <strong>200</strong> &middot; Landing CONF <strong>FULL</strong> &middot; Autobrake <strong>MED</strong> &middot; VAPP <strong>138</strong> &middot; Go-around altitude <strong>3000</strong> &middot; Last flight of the day <strong>NO</strong></td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th class="w15">Briefing de salida (voces en inglés)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Departure briefing. Runway two seven left, SID is the Alpha Bravo one Delta departure. Config two, flex five eight. V one one four zero, rotate one four five, V two one five zero. Packs off. Initial altitude five thousand feet, transition altitude six thousand feet. In case of engine failure before V one we reject, after V one we continue straight ahead and clean up at acceleration altitude. Threats are birds and the crosswind.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Runway <strong>27L</strong> &middot; Takeoff CONF <strong>2</strong> &middot; FLEX temperature <strong>58</strong> &middot; V1 <strong>140</strong> &middot; VR <strong>145</strong> &middot; V2 <strong>150</strong> &middot; Packs for takeoff <strong>OFF</strong> &middot; Initial altitude <strong>5000</strong> &middot; Transition altitude <strong>6000</strong></td></tr>
+</tbody>
+</table>
+<table>
+<thead><tr><th class="w15">Briefing de aproximación (voces en inglés)</th><th></th></tr></thead>
+<tbody>
+<tr><td>Dices</td><td><em>Approach briefing. ILS approach, runway zero niner. Transition level seven zero. Minimums two hundred feet, config full, autobrake medium, VAPP one three eight. Go around altitude three thousand feet, standard missed approach. Last flight no. Threats are the low ceiling and the wet runway.</em></td></tr>
+<tr><td>Valores que se rellenan</td><td>Approach <strong>ILS</strong> &middot; Runway <strong>09</strong> &middot; Transition level <strong>70</strong> &middot; Minimums <strong>200</strong> &middot; Landing CONF <strong>FULL</strong> &middot; Autobrake <strong>MED</strong> &middot; VAPP <strong>138</strong> &middot; Go-around altitude <strong>3000</strong> &middot; Last flight of the day <strong>NO</strong></td></tr>
+</tbody>
+</table>
 
 <h2 id="fenix-crew">Tripulación de cabina y despachador</h2>
 <p>La auxiliar y el despachador hacen lo mismo que en el 737 (ver <a href="#cabin-crew">Tripulación de cabina</a> y

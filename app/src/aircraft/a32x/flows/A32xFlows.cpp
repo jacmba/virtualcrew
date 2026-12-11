@@ -76,30 +76,30 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               // the seat belts are the captain's; the NO SMOKING selector order is unverified
                               act("NO SMOKING ... AUTO", 2000, gestures(controls::noSmokingAuto()),
                                   [](const VariableReader& a) { return !state::noSmokingAuto(a); }),
-                              // unverified variables, see A32xVariables.h
-                              act("FUEL PUMPS ... ON", 4000, gestures(controls::fuelPumps(true))),
+                              // the fuel pumps are at the discretion of the captain (the departure fuel is his call)
                               verify("ADIRS, ELEC, HYD panels ... checked", 4000),
                           }},
                      {}});
 
-    // before start, below the line: beacon ON at the push and start clearance
+    // before start: when the captain switches the BEACON on (the push and start clearance); the first officer never touches it
     flows.push_back({Flow{flow::BeforeStart,
                           "Before start",
                           {
-                              act("BEACON ... ON", 2000, gestures(controls::beacon(true))),
-                              // VATSIM policy: the TCAS is armed before the start
-                              act("TCAS ... TA/RA", 2000, gestures(controls::tcasMode(tcas::TaRa)),
-                                  [](const VariableReader& a) {
-                                      return !state::ssrPolicyIvao(a) && state::tcasMode(a) != tcas::TaRa;
-                                  }),
-                              // unverified: altitude reporting on, the transponder to AUTO from STBY
+                              // VATSIM policy: the transponder ON (not AUTO) with the altitude reporting, from the beacon; IVAO:
+                              // it stays in STBY until the line-up (unverified variables). The TCAS is not touched here
                               act("ALT RPTG ... ON", 2000, gestures(controls::xpdrAltReporting(true)),
-                                  [](const VariableReader& a) { return !state::xpdrAltReportingOn(a); }),
-                              act("XPDR ... AUTO", 2000, gestures(controls::xpdrOperation(position::XpdrAuto)),
-                                  [](const VariableReader& a) { return state::xpdrOperation(a) == position::XpdrStandby; }),
+                                  [](const VariableReader& a) {
+                                      return !state::ssrPolicyIvao(a) && !state::xpdrAltReportingOn(a);
+                                  }),
+                              act("XPDR ... ON", 2000, gestures(controls::xpdrOperation(position::XpdrOn)),
+                                  [](const VariableReader& a) {
+                                      return !state::ssrPolicyIvao(a) && state::xpdrOperation(a) != position::XpdrOn;
+                                  }),
+                              verify("N/W STEER DISC memo ... checked (pushback)", 2000),
                           }},
                      [](const SopContext& c) {
-                         return inPhase(c, FlightPhase::BeforeStart) && c.crew.isChecklistDone(checklist::BeforeStartAbove);
+                         return inPhase(c, FlightPhase::BeforeStart) && state::switchedOn(c.aircraft, var::Beacon) &&
+                                c.crew.isChecklistDone(checklist::CockpitPreparation);
                      }});
 
     // after start: the flow of the pilot monitoring (the user's notes, "After start")
@@ -126,12 +126,27 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               act("AUTOBRAKE ... MAX", 2000,
                                   [](const VariableReader& a) { return controls::autobrake(2, a); },
                                   [](const VariableReader& a) { return state::autobrakeLevel(a) != 3; }),
+                              // weather radar for the takeoff, before the taxi checklist (unverified variables, see A32xVariables.h)
+                              act("WEATHER RADAR ... SYS 1", 1500, gestures(controls::weatherRadarSys(position::RadarSys1)),
+                                  [](const VariableReader& a) { return state::weatherRadarSys(a) != position::RadarSys1; }),
+                              act("PRED W/S ... AUTO", 1500, gestures(controls::weatherRadarPredictiveWindshear(true)),
+                                  [](const VariableReader& a) { return !state::switchedOn(a, var::PredictiveWindshear); }),
+                              act("MULTISCAN ... AUTO", 1500, gestures(controls::weatherRadarMultiscan(true)),
+                                  [](const VariableReader& a) { return !state::switchedOn(a, var::WeatherRadarMultiscan); }),
+                              // GCS: written to AUTO only when it reads off (the variable may be momentary)
+                              act("GCS ... AUTO", 1500, gestures(controls::weatherRadarGcsAuto()),
+                                  [](const VariableReader& a) {
+                                      const double gcs = a.read(var::WeatherRadarGcs);
+                                      return !std::isnan(gcs) && gcs < 0.5;
+                                  }),
                               // TERRAIN ON ND of the first officer, only when its lamp reads off (unverified lamp)
                               act("TERRAIN ON ND ... ON", 2000,
                                   [](const VariableReader& a) { return controls::terrainOnNd(a); },
                                   [](const VariableReader& a) {
                                       return !std::isnan(a.read(var::TerrainOnNdFoLamp)) && !state::terrainOnNdLit(a);
                                   }),
+                              // the T.O. CONFIG test and the memo come before the taxi checklist
+                              act("T.O. CONFIG ... test", 3000, gestures(controls::takeoffConfigTest())),
                               verify("PITCH TRIM ... set", 2000),
                               verify("STATUS / N/W STEER DISC memo ... checked", 2500),
                           }},
@@ -153,30 +168,20 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
     flows.push_back({Flow{flow::LineUp,
                           "Line-up flow",
                           {
-                              act("TCAS ... TA/RA", 2000, gestures(controls::tcasMode(tcas::TaRa)),
-                                  [](const VariableReader& a) { return state::tcasMode(a) != tcas::TaRa; }),
+                              // IVAO policy: the transponder goes ON at the line-up (VATSIM: it has been ON since the beacon)
                               act("XPDR ... ON", 2000, gestures(controls::xpdrOperation(position::XpdrOn)),
                                   [](const VariableReader& a) { return state::xpdrOperation(a) != position::XpdrOn; }),
+                              act("ALT RPTG ... ON", 2000, gestures(controls::xpdrAltReporting(true)),
+                                  [](const VariableReader& a) { return !state::xpdrAltReportingOn(a); }),
+                              // the TCAS, whatever the SSR policy
+                              act("TCAS ... TA/RA", 2000, gestures(controls::tcasMode(tcas::TaRa)),
+                                  [](const VariableReader& a) { return state::tcasMode(a) != tcas::TaRa; }),
                               act("STROBE ... ON", 2000, gestures(controls::strobe(position::StrobeOn))),
                               act("NOSE LIGHT ... T.O.", 2000, gestures(controls::noseLight(position::NoseTakeoff))),
                               act("LANDING LIGHTS ... ON", 2500, gestures(controls::landingLights(true))),
-                              // weather radar for the takeoff (unverified variables, see A32xVariables.h)
-                              act("WEATHER RADAR ... SYS 1", 1500, gestures(controls::weatherRadarSys(position::RadarSys1)),
-                                  [](const VariableReader& a) { return state::weatherRadarSys(a) != position::RadarSys1; }),
-                              act("PRED W/S ... AUTO", 1500, gestures(controls::weatherRadarPredictiveWindshear(true)),
-                                  [](const VariableReader& a) { return !state::switchedOn(a, var::PredictiveWindshear); }),
-                              act("MULTISCAN ... AUTO", 1500, gestures(controls::weatherRadarMultiscan(true)),
-                                  [](const VariableReader& a) { return !state::switchedOn(a, var::WeatherRadarMultiscan); }),
-                              // GCS: written to AUTO only when it reads off (the variable may be momentary)
-                              act("GCS ... AUTO", 1500, gestures(controls::weatherRadarGcsAuto()),
-                                  [](const VariableReader& a) {
-                                      const double gcs = a.read(var::WeatherRadarGcs);
-                                      return !std::isnan(gcs) && gcs < 0.5;
-                                  }),
                               // unverified: packs of the departure briefing
                               act("PACKS ... OFF (briefed)", 2000, gestures(controls::packs(false)),
                                   [](const VariableReader& a) { return state::briefedPacksOff(a); }),
-                              act("T.O. CONFIG ... test", 3000, gestures(controls::takeoffConfigTest())),
                           }},
                      {}});
 
@@ -270,50 +275,70 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                                   [](const VariableReader& a) { return !state::engineModeNormal(a); }),
                               act("FLAPS ... RETRACT", 2500, gestures(controls::flaps(flaps::Up)),
                                   [](const VariableReader& a) { return state::flapsPosition(a) != flaps::Up; }),
-                              // IVAO policy: STBY after landing
+                              // the TCAS to STBY after landing, whatever the SSR policy
                               act("TCAS ... STBY", 2000, gestures(controls::tcasMode(tcas::Standby)),
-                                  [](const VariableReader& a) {
-                                      return state::ssrPolicyIvao(a) && state::tcasMode(a) != tcas::Standby;
-                                  }),
-                              // VATSIM policy: the transponder to AUTO; IVAO: STBY
-                              act("XPDR ... AUTO", 2000, gestures(controls::xpdrOperation(position::XpdrAuto)),
-                                  [](const VariableReader& a) {
-                                      return !state::ssrPolicyIvao(a) && state::xpdrOperation(a) != position::XpdrAuto;
-                                  }),
+                                  [](const VariableReader& a) { return state::tcasMode(a) != tcas::Standby; }),
+                              // IVAO policy: the transponder to STBY (VATSIM: it stays ON until the parking)
                               act("XPDR ... STBY", 2000, gestures(controls::xpdrOperation(position::XpdrStandby)),
                                   [](const VariableReader& a) {
                                       return state::ssrPolicyIvao(a) && state::xpdrOperation(a) != position::XpdrStandby;
                                   }),
-                              act("APU ... START", 4000, gestures(controls::apuStart()), whenOff(var::ApuMaster)),
                               verify("ANTI ICE ... as required", 2000),
                               verify("BRAKE TEMPERATURE ... checked", 2500),
+                              // the APU: the master, then START 20 s later (the flap needs its time); nothing when the
+                              // captain has the master on already
+                              act("APU MASTER ... ON, START", 24000, gestures(controls::apuMasterAndStart()),
+                                  [](const VariableReader& a) { return !state::switchedOn(a, var::ApuMaster); }),
                           }},
                      [](const SopContext& c) { return inPhase(c, FlightPhase::AfterLanding); }});
 
-    flows.push_back({Flow{flow::Shutdown,
-                          "Shutdown flow",
+    // taxi lights off: on request of the pilot flying ("Taxi lights off", offered once the after landing checklist is done)
+    flows.push_back({Flow{flow::TaxiLightsOff,
+                          "Taxi lights off",
+                          {
+                              act("NOSE LIGHT ... OFF", 1500, gestures(controls::noseLight(position::Off)),
+                                  [](const VariableReader& a) { return state::value(a, var::NoseLight) != position::Off; }),
+                              act("RWY TURN OFF ... OFF", 1500, gestures(controls::runwayTurnoff(false)),
+                                  [](const VariableReader& a) { return state::switchedOn(a, var::RunwayTurnoff); }),
+                          }},
+                     {}});
+
+    // parking brake set: the APU bleed supplies the cabin once the engines are shut down (when the APU is available)
+    flows.push_back({Flow{flow::ParkingApuBleed,
+                          "APU bleed",
                           {
                               act("APU BLEED ... ON", 2000, gestures(controls::apuBleed(true)),
                                   [](const VariableReader& a) {
-                                      return state::switchedOn(a, var::ApuMaster) && !state::switchedOn(a, var::ApuBleed);
+                                      return state::apuAvailable(a) && !state::switchedOn(a, var::ApuBleed);
                                   }),
-                              act("BEACON ... OFF", 2000, gestures(controls::beacon(false))),
-                              act("WING LIGHTS ... OFF", 2000, gestures(controls::wingLights(false))),
-                              act("NOSE LIGHT ... OFF", 2000, gestures(controls::noseLight(0))),
-                              act("RWY TURN OFF ... OFF", 2000, gestures(controls::runwayTurnoff(false))),
-                              act("SEAT BELTS ... OFF", 2000, gestures(controls::signs(false))),
-                              // unverified variables
-                              act("FUEL PUMPS ... OFF", 4000, gestures(controls::fuelPumps(false))),
-                              // VATSIM policy: STBY at the parking
-                              act("TCAS ... STBY", 2000, gestures(controls::tcasMode(tcas::Standby)),
-                                  [](const VariableReader& a) {
-                                      return !state::ssrPolicyIvao(a) && state::tcasMode(a) != tcas::Standby;
-                                  }),
+                          }},
+                     [](const SopContext& c) {
+                         return inPhase(c, FlightPhase::Parking) && state::parkingBrakeSet(c.aircraft) &&
+                                state::apuAvailable(c.aircraft);
+                     }});
+
+    // shutdown: once the captain has shut the engines down and switched the BEACON off (the fuel pumps feed the engines
+    // until then). The wing lights stay on at night until the aircraft is secured
+    flows.push_back({Flow{flow::Shutdown,
+                          "Shutdown flow",
+                          {
+                              act("FUEL PUMPS ... OFF", 4000, gestures(controls::fuelPumps(false)),
+                                  [](const VariableReader& a) { return !state::fuelPumpsOff(a); }),
+                              act("SEAT BELTS ... OFF", 2000, gestures(controls::signs(false)),
+                                  [](const VariableReader& a) { return state::signsOn(a); }),
+                              act("Y ELEC PUMP ... OFF", 2000, gestures(controls::yellowElecPump(false)),
+                                  whenOn(var::YellowElecPump)),
+                              act("NOSE LIGHT ... OFF", 2000, gestures(controls::noseLight(position::Off)),
+                                  [](const VariableReader& a) { return state::value(a, var::NoseLight) != position::Off; }),
+                              act("RWY TURN OFF ... OFF", 2000, gestures(controls::runwayTurnoff(false)),
+                                  [](const VariableReader& a) { return state::switchedOn(a, var::RunwayTurnoff); }),
+                              // the transponder to STBY at the parking (the IVAO policy did it after landing)
                               act("XPDR ... STBY", 2000, gestures(controls::xpdrOperation(position::XpdrStandby)),
                                   [](const VariableReader& a) { return state::xpdrOperation(a) != position::XpdrStandby; }),
                           }},
                      [](const SopContext& c) {
-                         return inPhase(c, FlightPhase::Parking) && state::enginesShutDown(c.aircraft);
+                         return inPhase(c, FlightPhase::Parking) && state::enginesShutDown(c.aircraft) &&
+                                !state::switchedOn(c.aircraft, var::Beacon);
                      }});
 
     flows.push_back({Flow{flow::Secure,

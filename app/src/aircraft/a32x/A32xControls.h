@@ -54,9 +54,16 @@ domain::Gestures irsOff();
 domain::Gestures batteries(bool on);
 /** ENG MODE selector to NORM */
 domain::Gestures engineModeNormal();
-/** APU: master ON, then the START pushbutton (the start is pressed after the master has taken effect) */
-domain::Gestures apuStart();
+/**
+ * The APU START pushbutton: a click (press and release) after APU_START_WAIT_MS, the time the APU needs after the master for
+ * its flap and its start (the master is a separate control, apuMaster(true), switched on before)
+ */
+domain::Gestures apuStartClick();
+/** Time to wait after the APU MASTER before pressing START, in milliseconds */
+inline constexpr int APU_START_WAIT_MS = 20000;
 domain::Gestures apuMaster(bool on);
+/** The APU master ON, then START: the click comes APU_START_WAIT_MS after the master (one gesture sequence) */
+domain::Gestures apuMasterAndStart();
 /** EXT PWR pushbutton: one press (connects the ground power when it is available, disconnects it when it is on) */
 domain::Gestures extPwrPress();
 domain::Gestures apuBleed(bool on);
@@ -64,6 +71,8 @@ domain::Gestures apuBleed(bool on);
 domain::Gestures tcasMode(int mode);
 domain::Gestures predictiveWindshear(bool on);
 domain::Gestures fuelPumps(bool on);
+/** Yellow electric hydraulic pump pushbutton (unverified variable) */
+domain::Gestures yellowElecPump(bool on);
 domain::Gestures packs(bool on);
 /** Autobrake pushbutton: 0 LO, 1 MED, 2 MAX */
 domain::Gestures autobrake(int level);
@@ -112,6 +121,22 @@ bool bothEnginesRunning(const domain::VariableReader& aircraft);
 bool enginesShutDown(const domain::VariableReader& aircraft);
 /** An engine is being started: master ON and not yet running */
 bool starting(const domain::VariableReader& aircraft);
+/** Brake pedals as a fraction of their travel, 0..1: the larger of the stock position and the Fenix input; nullopt if neither is readable */
+std::optional<double> brakeLeft(const domain::VariableReader& aircraft);
+std::optional<double> brakeRight(const domain::VariableReader& aircraft);
+/** The APU is available (its START AVAIL lamp is lit; the master when the lamp is unknown) */
+bool apuAvailable(const domain::VariableReader& aircraft);
+/** Anti-ice: the engines (both) and the wing */
+bool engineAntiIceOn(const domain::VariableReader& aircraft);
+bool wingAntiIceOn(const domain::VariableReader& aircraft);
+/** The wing tanks agree within the tolerance of the SOP for the fuel on board; nullopt if the tanks are not readable */
+std::optional<bool> fuelBalanced(const domain::VariableReader& aircraft);
+/** The weather radar is on (SYS not OFF) */
+bool weatherRadarOn(const domain::VariableReader& aircraft);
+/** Predictive windshear in AUTO */
+bool predictiveWindshearOn(const domain::VariableReader& aircraft);
+/** All the fuel pumps are off (a pump that cannot be read counts as off) */
+bool fuelPumpsOff(const domain::VariableReader& aircraft);
 /** Both thrust levers at FLX/MCT or beyond (takeoff or go-around thrust) */
 bool takeoffThrust(const domain::VariableReader& aircraft);
 /** Both thrust levers at the TOGA detent (5; the FLX/MCT detent is 4) */
@@ -177,10 +202,12 @@ std::optional<int> briefedTakeoffConf(const domain::VariableReader& aircraft);
 int briefedLandingConf(const domain::VariableReader& aircraft);
 /** Briefed landing autobrake: 1 LO, 2 MED, 3 MAX, 0 if not briefed */
 int briefedAutobrake(const domain::VariableReader& aircraft);
+/** Briefed landing minimum in feet, nullopt if not briefed */
+std::optional<double> briefedMinimums(const domain::VariableReader& aircraft);
 /** Packs OFF for the takeoff as briefed */
 bool briefedPacksOff(const domain::VariableReader& aircraft);
 bool lastFlight(const domain::VariableReader& aircraft);
-/** SSR policy of the module option: IVAO (TA/RA at the line-up, STBY after landing), otherwise VATSIM */
+/** SSR policy of the module option: IVAO (transponder ON at the line-up, STBY after landing), otherwise VATSIM */
 bool ssrPolicyIvao(const domain::VariableReader& aircraft);
 /** Master warning or caution lit */
 bool masterLampLit(const domain::VariableReader& aircraft);

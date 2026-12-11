@@ -14,9 +14,11 @@
 #include "aircraft/a32x/A32xSop.h"
 #include "aircraft/a32x/A32xVariables.h"
 #include "aircraft/a32x/checklists/A32xChecklists.h"
+#include "aircraft/a32x/checks/A32xBrakeCheck.h"
 #include "aircraft/a32x/checks/A32xFlightControlCheck.h"
 #include "aircraft/a32x/flows/A32xFlows.h"
 #include "aircraft/a32x/procedures/A32xProcedures.h"
+#include "domain/ActionPlan.h"
 #include "domain/Crew.h"
 #include "domain/SessionVariables.h"
 
@@ -30,10 +32,8 @@ namespace {
 class FakeCabinPanel final : public app::CabinPanelPort {
 public:
     void setCabinReady(bool ready) override { cabinReady.push_back(ready); }
-    void setVirtualPurserEnabled(bool enabled) override { purser.push_back(enabled); }
 
     std::vector<bool> cabinReady;
-    std::vector<bool> purser;
 };
 
 class Flight {
@@ -57,10 +57,10 @@ public:
         set(var::PerfV2, 150);
         set(var::GearPosition, 1);
         set(var::Flaps, 0);
-        // radar off, transponder in STBY, baros in QNH 1013, the MIP lamps out
+        // radar off, transponder and TCAS in STBY, baros in QNH 1013, the MIP lamps out
         set(var::WeatherRadarSys, 1);
         for (const auto name : {var::PredictiveWindshear, var::WeatherRadarMultiscan, var::WeatherRadarGcs,
-                                var::XpdrOperation, var::XpdrAltReporting, var::TerrainOnNdFo, var::TerrainOnNdFoLamp,
+                                var::XpdrOperation, var::XpdrAltReporting, var::TcasMode, var::TerrainOnNdFo, var::TerrainOnNdFoLamp,
                                 var::Efis1BaroStd, var::Efis2BaroStd}) {
             set(name, 0);
         }
@@ -81,7 +81,11 @@ public:
         set(var::WingLights, 0);
         set(var::TimeOfDay, 1);
         // cold and dark: the switches the captain handles are off
-        for (const auto name : {var::Signs, var::SignsSmoking, var::ApuMaster, var::ApuStart, var::ApuBleed}) {
+        for (const auto name : {var::Signs, var::SignsSmoking, var::ApuMaster, var::ApuStart, var::ApuBleed, var::Beacon,
+                                var::ApuAvail, var::BrakeLeft, var::BrakeRight}) {
+            set(name, 0);
+        }
+        for (const auto name : var::FuelPumps) {
             set(name, 0);
         }
     }
@@ -277,6 +281,9 @@ void takeoffReady(Flight& flight, domain::BriefingValues briefing = {{"conf", "2
     flight.set(var::Signs, 1);
     flight.set(var::Flaps, 2);
     flight.set(var::Speedbrake, 0);
+    // what the after start flow switches on and the taxi checklist verifies
+    flight.set(var::WeatherRadarSys, 0);
+    flight.set(var::PredictiveWindshear, 1);
     flight.run(1000);
 }
 
@@ -287,6 +294,17 @@ void lineUp(Flight& flight) {
     flight.set(var::GroundSpeed, 0);
     flight.settle();
     ASSERT_EQ(flight.phase(), FlightPhase::BeforeTakeoff);
+}
+
+/** After the engine start, stopped: the taxi phase, the after start flow done */
+void afterStart(Flight& flight) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    skipPreflight(flight);
+    startEngines(flight);
+    flight.settle();
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 0);
+    flight.run(1000);
 }
 
 void takeoffRoll(Flight& flight, double speed) {
@@ -325,17 +343,29 @@ static void completeFlight(bool lastFlight) {
     // the captain sets the seat belts himself before the start
     flight.set(var::Signs, 1);
 
-    // before start: down to the line, then the beacon flow, then below the line
-    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist, down to the line");
+    // cockpit preparation checklist: the fuel pumps are the captain's call, the first officer left them alone
+    for (const auto pump : var::FuelPumps) {
+        EXPECT_EQ(flight.value(pump), 0.0);
+        EXPECT_TRUE(flight.writes(pump).empty());
+    }
+    EXPECT_EQ(flight.nextAction(), "COCKPIT PREPARATION checklist");
+    for (const auto pump : var::FuelPumps) {
+        flight.set(pump, 1);
+    }
     flight.set(var::OnGround, 1);
     flight.readChecklist();
-    EXPECT_TRUE(flight.said("PM:beforeStartDownToLineComplete"));
+    EXPECT_TRUE(flight.said("PM:cockpitPreparationChecklistComplete"));
+
+    // the captain switches the beacon on: the before start flow of the first officer follows it, he never touches the beacon
     flight.settle();
-    EXPECT_EQ(flight.value(var::Beacon), 1.0);
-    EXPECT_EQ(flight.value(var::TcasMode), 2.0);  // VATSIM policy: TA/RA before the start
+    EXPECT_FALSE(flight.crew().state().isFlowDone(a32x::flow::BeforeStart));
+    flight.set(var::Beacon, 1);
+    flight.settle();
+    EXPECT_TRUE(flight.writes(var::Beacon).empty());
+    EXPECT_EQ(flight.value(var::TcasMode), 0.0);  // the TCAS is not armed before the start, whatever the policy
     EXPECT_EQ(flight.value(var::XpdrAltReporting), 1.0);
-    EXPECT_EQ(flight.value(var::XpdrOperation), 1.0);  // AUTO from STBY
-    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist, below the line");
+    EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // ON (not AUTO) at the beacon
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
     flight.readChecklist();
     EXPECT_TRUE(flight.said("PM:beforeStartChecklistComplete"));
 
@@ -371,6 +401,10 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::TerrainOnNdFo), 2.0);
     EXPECT_EQ(flight.value(var::TerrainOnNdFoLamp), 1.0);
     EXPECT_EQ(flight.value(var::NoseLight), 0.0);  // the taxi lights wait for "Clear on the left"
+    EXPECT_EQ(flight.value(var::WeatherRadarSys), 0.0);  // SYS 1 with the after start flow
+    EXPECT_EQ(flight.value(var::PredictiveWindshear), 1.0);
+    EXPECT_EQ(flight.value(var::WeatherRadarMultiscan), 1.0);
+    EXPECT_EQ(flight.value(var::WeatherRadarGcs), 1.0);
 
     // "Clear on the left" before the taxi: the first officer answers and switches the lights on
     EXPECT_EQ(flight.nextAction(), "Clear on the left");
@@ -381,6 +415,30 @@ static void completeFlight(bool lastFlight) {
     EXPECT_LT(flight.index("PF:clearLeft"), flight.index("PM:clearRight"));
     EXPECT_EQ(flight.value(var::NoseLight), 1.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoff), 1.0);
+
+    EXPECT_EQ(flight.nextAction(), "AFTER START checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PM:afterStartChecklistComplete"));
+
+    // the taxi starts: the brake check first (parking brake released, moving)
+    flight.set(var::ParkingBrake, 0);
+    flight.set(var::GroundSpeed, 5);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
+    EXPECT_EQ(flight.nextAction(), "Brake check");
+    flight.press();
+    EXPECT_EQ(flight.spoken().back(), "PF:brakeCheck");
+    flight.set(var::BrakeLeft, 0.6);
+    flight.run(300);
+    EXPECT_FALSE(flight.said("PM:pressureZero"));  // both pedals
+    flight.set(var::BrakeRight, 0.6);
+    flight.run(300);
+    EXPECT_TRUE(flight.said("PM:pressureZero"));
+    flight.set(var::BrakeLeft, 0);
+    flight.set(var::BrakeRight, 0);
+    flight.run(300);
+    EXPECT_TRUE(flight.crew().state().isCheckDone("brakeCheck"));
+    EXPECT_NE(flight.nextAction(), "TAXI checklist");  // the flight control check comes first
 
     // flight control check
     EXPECT_EQ(flight.nextAction(), "Flight control check");
@@ -408,17 +466,14 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.count("PM:neutral"), 3);
 
     // taxi
-    flight.set(var::ParkingBrake, 0);
     flight.set(var::GroundSpeed, 15);
-    flight.run(1000);
-    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
     flight.settle();
     EXPECT_EQ(flight.count("PM:clearRight"), 1);
-    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist, down to the line");
+    EXPECT_EQ(flight.nextAction(), "TAXI checklist");
     flight.readChecklist();
-    EXPECT_TRUE(flight.said("PM:beforeTakeoffDownToLineComplete"));
+    EXPECT_TRUE(flight.said("PM:taxiChecklistComplete"));
 
-    // line-up, below the line
+    // line-up flow, then the line-up checklist
     flight.set(var::GroundSpeed, 0);
     ASSERT_EQ(flight.nextAction(), "Line-up");
     flight.press();
@@ -429,13 +484,10 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::LandingLeft), 2.0);
     EXPECT_EQ(flight.value(var::EcamTo), 2.0);  // clicked: +2
     EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // ON
-    EXPECT_EQ(flight.value(var::WeatherRadarSys), 0.0);  // SYS 1
-    EXPECT_EQ(flight.value(var::PredictiveWindshear), 1.0);
-    EXPECT_EQ(flight.value(var::WeatherRadarMultiscan), 1.0);
-    EXPECT_EQ(flight.value(var::WeatherRadarGcs), 1.0);
-    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist, below the line");
+    EXPECT_EQ(flight.value(var::TcasMode), 2.0);       // TA/RA at the line-up
+    EXPECT_EQ(flight.nextAction(), "LINE-UP checklist");
     flight.readChecklist();
-    EXPECT_TRUE(flight.said("PM:beforeTakeoffChecklistComplete"));
+    EXPECT_TRUE(flight.said("PM:lineUpChecklistComplete"));
 
     // takeoff
     EXPECT_EQ(flight.nextAction(), "Takeoff");
@@ -480,11 +532,10 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::Speedbrake), 1.0);  // ground spoilers disarmed
     EXPECT_EQ(flight.value(var::NoseLight), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoff), 0.0);
-    EXPECT_EQ(flight.phase(), FlightPhase::AfterTakeoff);
+    // no checklist after the takeoff: the climb starts with the clean configuration
     flight.set(var::ThrottleLeft, 3);
     flight.set(var::ThrottleRight, 3);
-    EXPECT_EQ(flight.nextAction(), "AFTER TAKEOFF checklist");
-    flight.readChecklist();
+    flight.run(1000);
     EXPECT_EQ(flight.phase(), FlightPhase::Climb);
 
     // transition altitude (6000 ft briefed): the first officer pulls STD on his EFIS and says it
@@ -627,24 +678,44 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::Flaps), 0.0);
     EXPECT_EQ(flight.value(var::WeatherRadarSys), 1.0);  // OFF
     EXPECT_EQ(flight.value(var::PredictiveWindshear), 0.0);
-    EXPECT_EQ(flight.value(var::XpdrOperation), 1.0);  // VATSIM policy: AUTO
+    EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // VATSIM policy: stays ON until the parking
+    EXPECT_EQ(flight.value(var::TcasMode), 0.0);       // the TCAS to STBY after landing
     EXPECT_EQ(flight.value(var::ApuMaster), 1.0);
+    EXPECT_EQ(flight.writes(var::ApuStart).size(), 2u);  // one click (press and release), twenty seconds after the master
+    EXPECT_EQ(flight.value(var::NoseLight), 1.0);        // the taxi lights stay on until the after landing checklist
+    EXPECT_EQ(flight.nextAction(), "AFTER LANDING checklist");
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PM:afterLandingChecklistComplete"));
+    EXPECT_EQ(flight.nextAction(), "Taxi lights off");
+    flight.press();
+    flight.settle();
+    EXPECT_EQ(flight.value(var::NoseLight), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoff), 0.0);
 
-    // parking
+    // parking: the parking brake brings the APU bleed when the APU is available
+    flight.set(var::ApuAvail, 1);
     flight.set(var::GroundSpeed, 0);
     flight.set(var::ParkingBrake, 1);
     flight.run(1000);
     EXPECT_EQ(flight.phase(), FlightPhase::Parking);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::ApuBleed), 1.0);
+    // the shutdown flow waits for the engines off and the beacon off
+    EXPECT_EQ(flight.value(var::FuelPumps[0]), 1.0);
     flight.set(var::Engine1Combustion, 0);
     flight.set(var::Engine2Combustion, 0);
     flight.set(var::Engine1N2, 0);
     flight.set(var::Engine2N2, 0);
     flight.settle();
-    EXPECT_EQ(flight.value(var::ApuBleed), 1.0);
-    EXPECT_EQ(flight.value(var::Beacon), 0.0);
+    EXPECT_EQ(flight.value(var::FuelPumps[0]), 1.0);  // the beacon is still on
+    flight.set(var::Beacon, 0);
+    flight.settle();
+    for (const auto pump : var::FuelPumps) {
+        EXPECT_EQ(flight.value(pump), 0.0);
+    }
     EXPECT_EQ(flight.value(var::Signs), 0.0);
-    EXPECT_EQ(flight.value(var::TcasMode), 0.0);  // VATSIM policy: STBY at the parking
-    EXPECT_EQ(flight.value(var::XpdrOperation), 0.0);
+    EXPECT_EQ(flight.value(var::TcasMode), 0.0);
+    EXPECT_EQ(flight.value(var::XpdrOperation), 0.0);  // VATSIM policy: STBY at the parking
     EXPECT_EQ(flight.nextAction(), "PARKING checklist");
     flight.readChecklist();
     EXPECT_TRUE(flight.said("PM:parkingChecklistComplete"));
@@ -654,7 +725,7 @@ static void completeFlight(bool lastFlight) {
         EXPECT_EQ(flight.value(var::Irs1), 0.0);
         EXPECT_EQ(flight.value(var::ApuMaster), 0.0);
         EXPECT_EQ(flight.value(var::SignsSmoking), 0.0);  // NO SMOKING off when securing
-        EXPECT_EQ(flight.nextAction(), "SECURE checklist");
+        EXPECT_EQ(flight.nextAction(), "SECURING THE AIRCRAFT checklist");
         flight.set(var::Signs, 0);
         flight.readChecklist();
         EXPECT_EQ(flight.phase(), FlightPhase::Idle);
@@ -682,15 +753,25 @@ TEST(A32xFlight, TheGearLeverIsTheFenixLVar) {
     EXPECT_EQ(domain::flatten(a32x::controls::gearDown())[0].value, 1.0);
 }
 
-TEST(A32xFlight, ApuStartSetsTheMasterThenPressesStartAfterAPause) {
-    const auto gestures = a32x::controls::apuStart();
+TEST(A32xFlight, ApuStartIsAClickOfTheStartButtonTwentySecondsAfterTheMaster) {
+    const auto gestures = a32x::controls::apuStartClick();
     const auto actions = domain::flatten(gestures);
-    ASSERT_EQ(actions.size(), 2u);
-    EXPECT_EQ(actions[0].name, "L:S_OH_ELEC_APU_MASTER");
-    EXPECT_EQ(actions[0].kind, domain::CockpitAction::Kind::SetVariable);
-    EXPECT_EQ(actions[1].name, "L:S_OH_ELEC_APU_START");
-    EXPECT_EQ(actions[1].kind, domain::CockpitAction::Kind::StepVariable);
-    EXPECT_GT(gestures.back().pauseBeforeMs.value_or(0), 0);
+    ASSERT_EQ(actions.size(), 2u);  // press and release
+    for (const auto& action : actions) {
+        EXPECT_EQ(action.name, "L:S_OH_ELEC_APU_START");
+        EXPECT_EQ(action.kind, domain::CockpitAction::Kind::StepVariable);
+    }
+    EXPECT_GE(gestures.front().pauseBeforeMs.value_or(0), 20000);
+}
+
+TEST(A32xFlight, TheApuStartComesTwentySecondsAfterTheMaster) {
+    auto plan = domain::ActionPlan::of(a32x::controls::apuMasterAndStart(), 0, 1);
+    const auto early = plan.takeDue(19000);
+    ASSERT_EQ(early.size(), 1u);
+    EXPECT_EQ(early[0].name, "L:S_OH_ELEC_APU_MASTER");
+    const auto late = plan.takeDue(21000);
+    ASSERT_FALSE(late.empty());
+    EXPECT_EQ(late[0].name, "L:S_OH_ELEC_APU_START");
 }
 
 TEST(A32xFlight, ExtPwrIsAPressOfTheCounterAndNoSmokingASelectorPosition) {
@@ -1366,6 +1447,27 @@ TEST(A32xFlight, FlightControlCheckCallsTheSidestickAndTheRudderInTheAirbusWords
     EXPECT_FALSE(check.running());
 }
 
+TEST(A32xFlight, FlightControlCheckCallsTheElevatorTooAndNeedsAllThreeAxes) {
+    Flight flight;
+    domain::VariableSnapshot aircraft;
+    a32x::A32xFlightControlCheck check;
+    check.start();
+    using Phrases = std::vector<std::string>;
+    // the sidestick pitch is the stick input, the elevator the surface: either is enough
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, -0.95), Phrases{"fullUp"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, 0.95), Phrases{"fullDown"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, 0.0), Phrases{"neutral"});
+    EXPECT_TRUE(check.running());  // roll and rudder still to do
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, -0.95), Phrases{"fullLeft"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, 0.95), Phrases{"fullRight"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, 0.0), Phrases{"neutral"});
+    EXPECT_TRUE(check.running());  // the rudder is still to do
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, -0.9), Phrases{"fullLeft"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.9), Phrases{"fullRight"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.0), Phrases{"neutral"});
+    EXPECT_TRUE(check.done());
+}
+
 TEST(A32xFlight, FlightControlCheckCanBeSkippedAndStartedAgain) {
     a32x::A32xFlightControlCheck check;
     check.start();
@@ -1378,56 +1480,302 @@ TEST(A32xFlight, FlightControlCheckCanBeSkippedAndStartedAgain) {
 
 // --- checklists ---------------------------------------------------------------------------------------------------------
 
-TEST(A32xFlight, BeforeStartAndBeforeTakeoffAreSplitAtTheLine) {
+TEST(A32xFlight, TheChecklistsAreTheAirbusSopOnes) {
     const auto lists = a32x::normalChecklists();
-    const auto find = [&lists](const std::string& id) {
-        return std::find_if(lists.begin(), lists.end(), [&id](const auto& list) { return list.id == id; });
+    const std::vector<std::pair<std::string, std::string>> expected = {
+        {a32x::checklist::CockpitPreparation, "cockpitPreparationChecklist"},
+        {a32x::checklist::BeforeStart, "beforeStartChecklist"},
+        {a32x::checklist::AfterStart, "afterStartChecklist"},
+        {a32x::checklist::Taxi, "taxiChecklist"},
+        {a32x::checklist::LineUp, "lineUpChecklist"},
+        {a32x::checklist::Approach, "approachChecklist"},
+        {a32x::checklist::Landing, "landingChecklist"},
+        {a32x::checklist::AfterLanding, "afterLandingChecklist"},
+        {a32x::checklist::Parking, "parkingChecklist"},
+        {a32x::checklist::Securing, "securingTheAircraftChecklist"},
     };
-    for (const auto& id : {a32x::checklist::BeforeStartAbove, a32x::checklist::BeforeStartBelow,
-                           a32x::checklist::BeforeTakeoffAbove, a32x::checklist::BeforeTakeoffBelow}) {
-        ASSERT_NE(find(id), lists.end()) << id;
-        EXPECT_FALSE(find(id)->items.empty()) << id;
+    ASSERT_EQ(lists.size(), expected.size());
+    for (const auto& [id, request] : expected) {
+        const auto it = std::find_if(lists.begin(), lists.end(), [&id](const auto& list) { return list.id == id; });
+        ASSERT_NE(it, lists.end()) << id;
+        EXPECT_FALSE(it->items.empty()) << id;
+        EXPECT_EQ(it->request, request) << id;
+        EXPECT_EQ(it->complete, request + "Complete") << id;
     }
-    EXPECT_EQ(find(a32x::checklist::BeforeStartAbove)->request, "beforeStartDownToLine");
-    EXPECT_EQ(find(a32x::checklist::BeforeStartBelow)->request, "beforeStartBelowLine");
-    EXPECT_EQ(find(a32x::checklist::BeforeTakeoffAbove)->request, "beforeTakeoffDownToLine");
-    EXPECT_EQ(find(a32x::checklist::BeforeTakeoffBelow)->request, "beforeTakeoffBelowLine");
+    const auto items = [&lists](const std::string& id) {
+        std::vector<std::string> names;
+        for (const auto& list : lists) {
+            if (list.id == id) {
+                for (const auto& item : list.items) {
+                    names.push_back(item.name);
+                }
+            }
+        }
+        return names;
+    };
+    EXPECT_EQ(items(a32x::checklist::AfterLanding).size(), 1u);  // RADAR & PRED W/S
+    EXPECT_EQ(items(a32x::checklist::CockpitPreparation).size(), 5u);
+    EXPECT_EQ(items(a32x::checklist::BeforeStart).size(), 6u);
+    EXPECT_EQ(items(a32x::checklist::AfterStart).size(), 4u);
+    EXPECT_EQ(items(a32x::checklist::Taxi).size(), 6u);
+    EXPECT_EQ(items(a32x::checklist::LineUp).size(), 4u);
+    EXPECT_EQ(items(a32x::checklist::Approach).size(), 5u);
+    EXPECT_EQ(items(a32x::checklist::Landing).size(), 3u);
+    EXPECT_EQ(items(a32x::checklist::Parking).size(), 7u);
+    EXPECT_EQ(items(a32x::checklist::Securing).size(), 5u);
 }
 
-TEST(A32xFlight, BelowTheLineIsOfferedOnlyAfterTheLineUpFlow) {
+TEST(A32xFlight, TheTaxiChecklistIsOfferedOnlyAfterTheBrakeCheckAndTheFlightControlCheck) {
     Flight flight;
-    takeoffReady(flight);
+    afterStart(flight);
+    flight.press();  // clear on the left
+    flight.settle();
+    flight.readChecklist();  // after start checklist
+    flight.set(var::GroundSpeed, 10);
+    flight.run(1000);
+    EXPECT_EQ(flight.nextAction(), "Brake check");
+    flight.press();
+    flight.set(var::BrakeLeft, 0.5);
+    flight.set(var::BrakeRight, 0.5);
+    flight.run(300);
+    EXPECT_EQ(flight.nextAction(), "Flight control check");
+    flight.press();
+    flight.press(domain::CrewInput::Secondary);  // ended by the pilot flying
+    EXPECT_EQ(flight.nextAction(), "TAXI checklist");
+    flight.set(var::Flaps, 2);
+    flight.set(var::WeatherRadarSys, 0);
+    flight.set(var::PredictiveWindshear, 1);
     flight.readChecklist();
     EXPECT_EQ(flight.nextAction(), "Line-up");
     flight.press();
     flight.settle();
-    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist, below the line");
+    EXPECT_EQ(flight.nextAction(), "LINE-UP checklist");
 }
 
-TEST(A32xFlight, TheFlightControlCheckComesBeforeTheBeforeTakeoffChecklist) {
+TEST(A32xFlight, TheBrakeCheckNeedsBothPedalsPressedAtLeastThirtyPercent) {
+    a32x::A32xBrakeCheck check;
+    domain::VariableSnapshot aircraft;
+    Flight flight;
+    EXPECT_EQ(check.start().speech.front().phrase, "brakeCheck");
+    const auto updateWith = [&](double left, double right) {
+        aircraft.set(var::BrakeLeft, left);
+        aircraft.set(var::BrakeRight, right);
+        std::vector<std::string> phrases;
+        for (const auto& utterance : check.update({0, aircraft, flight.crew().state()}).speech) {
+            phrases.push_back(utterance.phrase);
+        }
+        return phrases;
+    };
+    using Phrases = std::vector<std::string>;
+    EXPECT_EQ(updateWith(0.2, 0.2), Phrases{});
+    EXPECT_EQ(updateWith(0.6, 0.2), Phrases{});
+    EXPECT_TRUE(check.running());
+    EXPECT_EQ(updateWith(0.6, 0.35), Phrases{"pressureZero"});
+    EXPECT_TRUE(check.done());
+    EXPECT_FALSE(check.running());
+    check.reset();
+    EXPECT_FALSE(check.done());
+}
+
+TEST(A32xFlight, TheBrakeCheckIsOfferedWhenTheTaxiStartsAndNotBefore) {
+    {
+        Flight flight;
+        afterStart(flight);  // released, stopped
+        EXPECT_NE(flight.nextAction(), "Brake check");
+        flight.set(var::GroundSpeed, 1);
+        flight.run(500);
+        EXPECT_NE(flight.nextAction(), "Brake check");
+        flight.set(var::GroundSpeed, 5);
+        flight.run(500);
+        EXPECT_EQ(flight.nextAction(), "Brake check");
+        flight.set(var::ParkingBrake, 1);
+        flight.run(500);
+        EXPECT_NE(flight.nextAction(), "Brake check");
+    }
+}
+
+TEST(A32xFlight, TheBeforeStartFlowFollowsTheBeaconAndTheFirstOfficerNeverSwitchesItOn) {
+    Flight flight;
+    readyOnTheRamp(flight);
+    flight.set(var::Signs, 1);
+    flight.readChecklist();  // cockpit preparation
+    flight.settle();
+    EXPECT_FALSE(flight.crew().state().isFlowStarted(a32x::flow::BeforeStart));
+    EXPECT_NE(flight.nextAction(), "BEFORE START checklist");  // not before the flow
+    flight.set(var::Beacon, 1);
+    flight.settle();
+    EXPECT_TRUE(flight.crew().state().isFlowDone(a32x::flow::BeforeStart));
+    EXPECT_TRUE(flight.writes(var::Beacon).empty());
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+}
+
+TEST(A32xFlight, TheFuelPumpsAreNotSwitchedOnByTheFirstOfficer) {
     Flight flight;
     ASSERT_TRUE(flight.crew().startFlight(0));
     skipPreflight(flight);
-    startEngines(flight);
     flight.settle();
-    flight.set(var::ParkingBrake, 0);
-    flight.set(var::GroundSpeed, 10);
-    flight.run(1000);
-    ASSERT_EQ(flight.phase(), FlightPhase::Taxi);
-    EXPECT_EQ(flight.nextAction(), "Flight control check");
-    flight.press(domain::CrewInput::Primary);
-    flight.press(domain::CrewInput::Secondary);  // ended by the pilot flying
-    EXPECT_EQ(flight.nextAction(), "BEFORE TAKEOFF checklist, down to the line");
+    for (const auto pump : var::FuelPumps) {
+        EXPECT_TRUE(flight.writes(pump).empty()) << pump;
+    }
 }
 
-TEST(A32xFlight, SsrPolicyIvaoArmsTheTcasAtTheLineUpAndStandbyAfterLanding) {
+TEST(A32xFlight, TheShutdownFlowWaitsForTheEnginesOffAndTheBeaconOff) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::Beacon, 1);
+    for (const auto pump : var::FuelPumps) {
+        flight.set(pump, 1);
+    }
+    flight.set(var::Engine1Combustion, 1);
+    flight.set(var::Engine2Combustion, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.run(1000);
+    flight.settle();
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::Parking);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumps[0]), 1.0);  // engines running
+    flight.set(var::Engine1Combustion, 0);
+    flight.set(var::Engine2Combustion, 0);
+    flight.set(var::Engine1N2, 0);
+    flight.set(var::Engine2N2, 0);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumps[0]), 1.0);  // beacon still on
+    flight.set(var::Beacon, 0);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::FuelPumps[0]), 0.0);
+    EXPECT_TRUE(flight.writes(var::Beacon).empty());
+}
+
+TEST(A32xFlight, TheApuIsStartedTwentySecondsAfterTheMasterAndTheBleedFollowsTheParkingBrake) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
+    flight.settle();
+    EXPECT_EQ(flight.writes(var::ApuMaster), std::vector<double>{1.0});
+    ASSERT_EQ(flight.writes(var::ApuStart).size(), 2u);  // one click
+    EXPECT_GT(flight.index("PM:apuStart") + 2, 0);  // no spoken phrase needed; just the click
+    // without the APU available nothing is switched at the parking
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.run(1000);
+    flight.settle();
+    EXPECT_TRUE(flight.writes(var::ApuBleed).empty());
+}
+
+TEST(A32xFlight, TheApuBleedComesOnWithTheParkingBrakeWhenTheApuIsAvailable) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.set(var::ApuMaster, 1);
+    flight.set(var::ApuAvail, 1);
+    flight.run(1000);
+    flight.settle();
+    EXPECT_TRUE(flight.writes(var::ApuBleed).empty());  // not before the parking brake
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.run(1000);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::ApuBleed), 1.0);
+}
+
+TEST(A32xFlight, TaxiLightsOffIsOfferedAfterTheAfterLandingChecklistAndSwitchesTheTwoLightsOff) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.set(var::NoseLight, 1);
+    flight.set(var::RunwayTurnoff, 1);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
+    flight.settle();
+    EXPECT_EQ(flight.nextAction(), "AFTER LANDING checklist");
+    flight.readChecklist();
+    EXPECT_EQ(flight.nextAction(), "Taxi lights off");
+    flight.press();
+    EXPECT_EQ(flight.spoken().back().substr(0, 3), "PF:");
+    flight.settle();
+    EXPECT_EQ(flight.value(var::NoseLight), 0.0);
+    EXPECT_EQ(flight.value(var::RunwayTurnoff), 0.0);
+    EXPECT_NE(flight.nextAction(), "Taxi lights off");
+}
+
+TEST(A32xFlight, TheWingLightsAreNeverSwitchedOffOnTheGroundAtNightBeforeSecuringTheAircraft) {
+    Flight flight;
+    flight.set(var::TimeOfDay, 3);
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.set(var::WingLights, 1);
+    flight.run(1000);
+    flight.settle();
+    flight.set(var::GroundSpeed, 0);
+    flight.set(var::ParkingBrake, 1);
+    flight.set(var::Engine1Combustion, 0);
+    flight.set(var::Engine2Combustion, 0);
+    flight.set(var::Engine1N2, 0);
+    flight.set(var::Engine2N2, 0);
+    flight.set(var::Beacon, 0);
+    flight.run(1000);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::WingLights), 1.0);
+    EXPECT_TRUE(flight.writes(var::WingLights).empty());
+}
+
+TEST(A32xFlight, SsrPolicyVatsimTurnsTheTransponderOnAtTheBeaconAndToStandbyAtTheParking) {
+    Flight flight;  // VATSIM by default
+    readyOnTheRamp(flight);
+    flight.set(var::Signs, 1);
+    flight.readChecklist();
+    flight.set(var::Beacon, 1);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);
+    EXPECT_EQ(flight.value(var::XpdrAltReporting), 1.0);
+    EXPECT_NE(flight.value(var::TcasMode), 2.0);  // the SSR policy only concerns the transponder
+}
+
+TEST(A32xFlight, SsrPolicyIvaoLeavesTheTransponderToTheLineUp) {
     Flight flight;
     flight.set(var::SsrPolicy, 1);
-    takeoffReady(flight);
-    EXPECT_NE(flight.value(var::TcasMode), 2.0);  // not before the start
+    readyOnTheRamp(flight);
+    flight.set(var::Signs, 1);
     flight.readChecklist();
-    lineUp(flight);
-    EXPECT_EQ(flight.value(var::TcasMode), 2.0);
+    flight.set(var::Beacon, 1);
+    flight.settle();
+    EXPECT_NE(flight.value(var::XpdrOperation), 2.0);
+    EXPECT_NE(flight.value(var::XpdrAltReporting), 1.0);
+    EXPECT_NE(flight.value(var::TcasMode), 2.0);
+}
+
+TEST(A32xFlight, TheTcasGoesToTaRaAtTheLineUpWithBothPolicies) {
+    for (const bool ivao : {false, true}) {
+        Flight flight;
+        flight.set(var::SsrPolicy, ivao ? 1 : 0);
+        takeoffReady(flight);
+        EXPECT_NE(flight.value(var::TcasMode), 2.0);  // not before the line-up
+        flight.readChecklist();
+        lineUp(flight);
+        EXPECT_EQ(flight.value(var::TcasMode), 2.0) << (ivao ? "IVAO" : "VATSIM");
+        EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // ON at the line-up at the latest
+        EXPECT_EQ(flight.value(var::XpdrAltReporting), 1.0);
+    }
 }
 
 TEST(A32xFlight, AfterLandingWaitsForTheGroundSpoilersToBeDisarmed) {
@@ -1446,20 +1794,6 @@ TEST(A32xFlight, AfterLandingWaitsForTheGroundSpoilersToBeDisarmed) {
 
 // --- clear on the left, lights, radar, transponder ---------------------------------------------------------------------
 
-namespace {
-
-/** After the engine start, stopped: the taxi phase, the after start flow done */
-void afterStart(Flight& flight) {
-    ASSERT_TRUE(flight.crew().startFlight(0));
-    skipPreflight(flight);
-    startEngines(flight);
-    flight.settle();
-    flight.set(var::ParkingBrake, 0);
-    flight.set(var::GroundSpeed, 0);
-    flight.run(1000);
-}
-
-}  // namespace
 
 TEST(A32xFlight, ClearOnTheLeftIsOfferedStoppedAfterTheStartAndNotWhenMoving) {
     {
@@ -1501,11 +1835,12 @@ TEST(A32xFlight, AnOddAutobrakeCounterIsPressedOnce) {
     EXPECT_EQ(flight.writes(var::Autobrake[2]).size(), 1u);
 }
 
-TEST(A32xFlight, TheTransponderGoesToStandbyAfterLandingWithIvaoAndToAutoWithVatsim) {
+TEST(A32xFlight, TheTcasGoesToStandbyAfterLandingAndTheTransponderOnlyWithIvao) {
     for (const bool ivao : {false, true}) {
         Flight flight;
         flight.set(var::SsrPolicy, ivao ? 1 : 0);
         flight.set(var::XpdrOperation, 2);
+        flight.set(var::TcasMode, 2);
         ASSERT_TRUE(flight.crew().startFlight(0));
         flight.forcePhase(FlightPhase::Landing);
         flight.set(var::OnGround, 1);
@@ -1513,7 +1848,8 @@ TEST(A32xFlight, TheTransponderGoesToStandbyAfterLandingWithIvaoAndToAutoWithVat
         flight.set(var::Speedbrake, 1);
         flight.run(1000);
         flight.settle();
-        EXPECT_EQ(flight.value(var::XpdrOperation), ivao ? 0.0 : 1.0);
+        EXPECT_EQ(flight.value(var::TcasMode), 0.0) << (ivao ? "IVAO" : "VATSIM");
+        EXPECT_EQ(flight.value(var::XpdrOperation), ivao ? 0.0 : 2.0);
     }
 }
 

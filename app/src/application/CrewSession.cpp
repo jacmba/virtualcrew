@@ -119,6 +119,36 @@ void CrewSession::attachVoiceRecognition(SpeechRecognizerPort* recognizer, HoldO
     voice_.configure(effectiveSettings(settings_, moduleId()));
 }
 
+void CrewSession::attachVirtualPurser(VirtualPurserPort* port, std::string moduleId) {
+    purserModuleId_ = std::move(moduleId);
+    if (port == nullptr) {
+        purser_.reset();
+        return;
+    }
+    purser_ = std::make_unique<VirtualPurserControl>(*port, [this](bool warning, const std::string& text) {
+        log(clock_.nowMs(), LogEntry::Kind::Info, text);
+        if (diagnostics_ != nullptr) {
+            warning ? diagnostics_->warning(text) : diagnostics_->info(text);
+        }
+    });
+}
+
+void CrewSession::shutdown() {
+    if (purser_ != nullptr) {
+        purser_->shutdown();
+    }
+}
+
+void CrewSession::updateVirtualPurser(TimeMs now) {
+    if (purser_ == nullptr) {
+        return;
+    }
+    // the purser of the aircraft stays off only while our cabin crew does the same job for that aircraft
+    const bool wanted = lastConnection_ == ConnectionState::Connected && module_ != nullptr &&
+                        module_->id() == purserModuleId_ && settings_.cabinCrew;
+    purser_->update(wanted, now);
+}
+
 void CrewSession::bindButtons() {
     const std::string id = moduleId();
     bound_ = effectiveBindings(settings_, id);
@@ -167,6 +197,7 @@ void CrewSession::tick() {
     }
 
     detectAircraft();
+    updateVirtualPurser(now);
     checkInputEvents(now);
     handleSimulatorRequests();
     runCommands(now);

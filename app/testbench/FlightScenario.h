@@ -60,6 +60,10 @@ public:
     static constexpr double A320_THRUST_REDUCTION_RA = 1500.0;
     /** N2 of a running A320 engine, percent */
     static constexpr double A320_IDLE_N2 = 62.0;
+    /** A320 APU: the master must have been on this long for a START to be accepted, seconds */
+    static constexpr double APU_FLAP_SECONDS = 20.0;
+    /** A320 APU: seconds from the START to AVAIL */
+    static constexpr double APU_START_SECONDS = 12.0;
 
     explicit FlightScenario(SimulatedAircraft& aircraft, QObject* parent = nullptr);
 
@@ -101,6 +105,11 @@ private:
     void followStartSwitches(double dt);
     /** A320: the engines follow ENG MODE and the masters */
     void followFenixEngines(double dt);
+    /**
+     * A320: the APU. START (a press of its counter) only works once the master has been on for APU_FLAP_SECONDS (the flap
+     * opens first, a START pressed sooner is ignored); the AVAIL lamp lights APU_START_SECONDS after a valid START
+     */
+    void followFenixApu(double dt);
     void publishFenix();
     [[nodiscard]] double fenixThrustLever() const;
 
@@ -139,6 +148,10 @@ private:
 
     Airframe airframe_ = Airframe::B38m;
     double takeoffDetent_ = 4.0;
+    /** A320 APU: seconds with the master on, the START counter last seen, seconds since a valid START (-1: not starting) */
+    double apuMasterSeconds_ = 0.0;
+    double apuStartCounter_ = 0.0;
+    double apuStartingSeconds_ = -1.0;
     /** A320: N2 of the engines (they spool up with the starter and down after the shutdown) */
     double n2_[2] = {0.0, 0.0};
     /** A320: the ground spoilers came out at the touchdown (the lever was armed) */

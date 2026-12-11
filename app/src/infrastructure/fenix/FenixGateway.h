@@ -9,8 +9,10 @@
 #include <QStringList>
 #include <QTimer>
 #include <optional>
+#include <vector>
 
 #include "application/ports/CabinPanelPort.h"
+#include "application/ports/VirtualPurserPort.h"
 
 namespace vc::infra {
 
@@ -24,8 +26,12 @@ namespace vc::infra {
  * Asynchronous on the Qt event loop of the owner, every request has a timeout, nothing is ever waited for. When the gateway
  * cannot be reached (the Fenix is not running, the EFB service is off) one warning is logged, and again only after a
  * request has worked in between.
+ *
+ * It is also the virtual purser of the Fenix (settings read with `settings { state { settings { key value ... } } }` and
+ * written with `settings { setSetting(setSetting: {key, value, persist: false}) { success } }`, the value always a text, as
+ * the EFB of the Fenix and msfs-blind-assist do): switched off for the session only, never saved in the Fenix.
  */
-class FenixGateway final : public QObject, public app::CabinPanelPort {
+class FenixGateway final : public QObject, public app::CabinPanelPort, public app::VirtualPurserPort {
 public:
     static constexpr int TIMEOUT_MS = 3000;
     /** CABIN READY not available yet: asked again this often, this many times */
@@ -36,7 +42,9 @@ public:
     explicit FenixGateway(QString endpoint = defaultEndpoint(), QObject* parent = nullptr);
 
     void setCabinReady(bool ready) override;
-    void setVirtualPurserEnabled(bool enabled) override;
+    void readVirtualPurser(ReadDone done) override;
+    void writeVirtualPurser(std::vector<app::PurserSetting> settings, WriteDone done) override;
+    bool writeVirtualPurserBlocking(const std::vector<app::PurserSetting>& settings, int timeoutMs) override;
 
     static QString defaultEndpoint() { return QStringLiteral("http://127.0.0.1:8083/graphql"); }
 
@@ -44,15 +52,24 @@ public:
     /** Data reference of the CABIN READY button of the FAP and of its availability */
     static constexpr const char* CABIN_READY = "aircraft.communication.cids.cabinReady";
     static constexpr const char* CABIN_READY_AVAILABLE = "aircraft.communication.cids.cabinReady.available";
-    /** Settings of the virtual purser of the Fenix, set (for this session only) by setVirtualPurserEnabled */
+    /** Settings of the virtual purser of the Fenix, switched off (for this session only) while our cabin crew is on */
     static QStringList virtualPurserSettings();
 
     /** Query reading the data references, aliased r0, r1... in the order given */
     static QByteArray readBody(const QStringList& names);
     /** Mutation writing a boolean data reference */
     static QByteArray writeBoolBody(const QString& name, bool value);
-    /** Mutation changing a Fenix setting without saving it (`persist: false`); the value is the text "true" or "false" */
+    /** The query listing every setting of the Fenix (the one the EFB of the Fenix runs) */
+    static QByteArray settingsBody();
+    /**
+     * Mutation changing a Fenix setting without saving it (`persist: false`), as the EFB sends it: the variables are
+     * {"setSetting": {"key", "value", "persist"}} and the value is the text "true" or "false"
+     */
     static QByteArray settingBody(const QString& key, bool value);
+    /** The settings of the virtual purser in the answer to settingsBody(); nullopt if the list is missing or empty */
+    static std::optional<std::vector<app::PurserSetting>> parsePurserSettings(const QByteArray& response);
+    /** `settings.setSetting.success` is true in the answer to settingBody() */
+    static bool parseSettingSucceeded(const QByteArray& response);
 
     struct CabinState {
         bool ready = false;
@@ -65,7 +82,9 @@ public:
 
 private:
     void sync();
-    void post(const QByteArray& body, std::function<void(const QByteArray&)> onBody);
+    /** `onFailure` (the request did not get an answer) replaces the warning of the cabin panel */
+    void post(const QByteArray& body, std::function<void(const QByteArray&)> onBody, std::function<void()> onFailure = {});
+    QNetworkRequest request() const;
     void onNetworkFailure();
 
     QString endpoint_;

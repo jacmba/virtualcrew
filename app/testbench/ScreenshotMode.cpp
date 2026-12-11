@@ -12,9 +12,11 @@
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QThread>
+#include <algorithm>
 #include <functional>
 
 #include "application/CrewSession.h"
+#include "presentation/AircraftControlsDialog.h"
 #include "presentation/BriefingDialog.h"
 #include "presentation/MainWindow.h"
 #include "presentation/SettingsDialog.h"
@@ -108,7 +110,7 @@ void settingsShots(const Shots& shots, app::CrewSession& session, ui::MainWindow
         const auto crew = groupTitled(dialog, "Crew")->geometry();
         const auto application = groupTitled(dialog, "Application")->geometry();
         const auto buttons = groupTitled(dialog, "Buttons")->geometry();
-        const auto aircraft = groupTitled(dialog, "Boeing", true)->geometry();
+        const auto aircraft = groupTitled(dialog, "Transponder")->geometry();
         const auto tests = groupTitled(dialog, "Cockpit tests")->geometry();
         shots.save("settings-crew", content->grab(crew.united(application).adjusted(-margin, -margin, margin, margin)));
         shots.save("settings-buttons", content->grab(buttons.adjusted(-margin, -margin, margin, margin)));
@@ -127,6 +129,23 @@ void settingsShots(const Shots& shots, app::CrewSession& session, ui::MainWindow
         }
         pause(300);
         shots.save("settings-bottom", dialog.grab());
+    }
+    // The aircraft-specific controls, opened on the Fenix with general bindings to show as a reference
+    {
+        std::vector<ui::AircraftControlsDialog::Aircraft> aircraft;
+        for (const auto& module : session.aircraftModules().modules()) {
+            aircraft.push_back({module->id(), QString::fromStdString(module->displayName())});
+        }
+        std::stable_partition(aircraft.begin(), aircraft.end(),
+                              [](const ui::AircraftControlsDialog::Aircraft& a) { return a.id == "a32x"; });
+        app::EffectiveBindings general;
+        general.primary = session.settings().primaryButton;
+        general.secondary = session.settings().secondaryButton;
+        general.softMute = session.settings().softMuteButton;
+        ui::AircraftControlsDialog dialog(std::move(aircraft), general, {}, nullptr, &window);
+        dialog.show();
+        pause(300);
+        shots.save("settings-aircraft-controls", dialog.grab());
     }
 }
 

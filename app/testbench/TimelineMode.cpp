@@ -24,6 +24,8 @@
 #include "aircraft/a32x/A32xModule.h"
 #include "aircraft/a32x/A32xVariables.h"
 #include "aircraft/a32x/checklists/A32xChecklists.h"
+#include "aircraft/a32x/checks/A32xBrakeCheck.h"
+#include "aircraft/a32x/checks/A32xFlightControlCheck.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "aircraft/b38m/B38mVariables.h"
 #include "aircraft/b38m/checklists/B38mChecklists.h"
@@ -294,6 +296,7 @@ private:
         }
         static const std::set<std::string> watchedFenix = {
             "L:S_MIP_PARKING_BRAKE",          "A:SIM ON GROUND",
+            "L:I_OH_ELEC_APU_START_U",
             "A:GENERAL ENG COMBUSTION:1",     "A:GENERAL ENG COMBUSTION:2",
             "A:TURB ENG REVERSE NOZZLE PERCENT:1", "A:SPOILERS LEFT POSITION",
             "A:GEAR POSITION:0",              "A:INTERACTIVE POINT OPEN:0",
@@ -363,6 +366,7 @@ private:
     void pilotFenix();
     void flightControlCheck();
     void fenixFlightControlCheck();
+    void fenixBrakeCheck();
     void initializeCockpit();
 
     TimelineOptions options_;
@@ -428,7 +432,12 @@ private:
     bool spoilersDisarmed_ = false;
     /** The captain starts the APU and sets the seat belts himself during the preflight */
     bool apuStarted_ = false;
+    bool apuStartPressed_ = false;
     bool seatBeltsSet_ = false;
+    bool fuelPumpsSet_ = false;
+    bool beaconOffSet_ = false;
+    TimeMs brakeCheckStart_ = -1;
+    std::size_t brakeCheckStep_ = 0;
 };
 
 void parkAircraft(SimulatedAircraft& simulator, bool night) {
@@ -830,6 +839,32 @@ void Timeline::fenixFlightControlCheck() {
     }
 }
 
+void Timeline::fenixBrakeCheck() {
+    // the pilot flying presses both brake pedals (60 percent) and releases them
+    namespace fx = a32x::var;
+    struct Move {
+        std::string_view variable;
+        double value;
+        const char* what;
+    };
+    static constexpr Move moves[] = {
+        {fx::BrakeLeft, 0.6, "left brake pedal pressed (60 percent)"},  {fx::BrakeRight, 0.6, "right brake pedal pressed (60 percent)"},
+        {fx::BrakeLeft, 0.0, "left brake pedal released"},              {fx::BrakeRight, 0.0, "right brake pedal released"},
+    };
+    const TimeMs now = clock_.nowMs();
+    if (brakeCheckStart_ < 0) {
+        brakeCheckStart_ = now;
+        brakeCheckStep_ = 0;
+    }
+    constexpr TimeMs FIRST_MOVE_MS = 1500;
+    constexpr TimeMs MOVE_MS = 700;
+    while (brakeCheckStep_ < std::size(moves) &&
+           now - brakeCheckStart_ >= FIRST_MOVE_MS + static_cast<TimeMs>(brakeCheckStep_) * MOVE_MS) {
+        const auto& move = moves[brakeCheckStep_++];
+        pilotSets(std::string(move.variable), move.value, move.what);
+    }
+}
+
 void Timeline::pilotFenix() {
     namespace fx = a32x::var;
     const TimeMs now = clock_.nowMs();
@@ -842,10 +877,15 @@ void Timeline::pilotFenix() {
     const auto checklistDone = [&](const std::string& id) { return contains(status.doneChecklists, id); };
     const auto value = [this](std::string_view name) { return simulator_.value(std::string(name)); };
 
-    if (!status.runningCheck.empty()) {
+    if (status.runningCheck == a32x::FLIGHT_CONTROL_CHECK_ID) {
         fenixFlightControlCheck();
     } else {
         checkStart_ = -1;
+    }
+    if (status.runningCheck == a32x::BRAKE_CHECK_ID) {
+        fenixBrakeCheck();
+    } else {
+        brakeCheckStart_ = -1;
     }
 
     // Scenario steps driven by the pilot flying
@@ -867,14 +907,24 @@ void Timeline::pilotFenix() {
         session_->signLoadSheet("J. Mba");
     }
 
-    // The captain starts the APU himself (master, START, bleed) about 6 minutes before the end of the preflight and sets
-    // the seat belts before the start: the first officer does neither
+    // The captain starts the APU himself (master, START 30 s later, bleed) about 6 minutes before the end of the preflight,
+    // switches the fuel pumps on (his call) and sets the seat belts before the start: the first officer does none of these
     if (phase == FlightPhase::Preflight && status.preflightDurationS > 0) {
         if (!apuStarted_ && status.preflightRemainingS <= 360) {
             apuStarted_ = true;
             pilotSets(std::string(fx::ApuMaster), 1.0, "APU MASTER ON");
-            pilotSets(std::string(fx::ApuStart), value(fx::ApuStart) + 1.0, "APU START pushed");
+        }
+        if (apuStarted_ && !apuStartPressed_ && status.preflightRemainingS <= 330) {
+            apuStartPressed_ = true;
+            pilotSets(std::string(fx::ApuStart), value(fx::ApuStart) + 2.0, "APU START clicked (press and release)");
             pilotSets(std::string(fx::ApuBleed), 1.0, "APU BLEED ON");
+        }
+        if (!fuelPumpsSet_ && status.preflightRemainingS <= 300) {
+            fuelPumpsSet_ = true;
+            for (const auto pump : fx::FuelPumps) {
+                simulator_.setValue(std::string(pump), 1.0);
+            }
+            pilotAction("Fuel pumps ON (captain's call, L:S_OH_FUEL_* = 1)");
         }
         if (!seatBeltsSet_ && status.preflightRemainingS <= 240) {
             seatBeltsSet_ = true;
@@ -924,9 +974,17 @@ void Timeline::pilotFenix() {
         noPressUntil_ = now + 1200;
     }
 
+    // The cockpit preparation checklist is done: the push and start clearance, the captain switches the BEACON on (the first
+    // officer's before start flow follows it)
+    if (phase == FlightPhase::BeforeStart && !beaconOn_ && checklistDone(a32x::checklist::CockpitPreparation) &&
+        held("beacon", quiet && foIdle, 3000)) {
+        beaconOn_ = true;
+        pilotSets(std::string(fx::Beacon), 1.0, "BEACON ON (push and start clearance)");
+    }
+
     // Engine start: the pilot flying does it. ENG MODE to IGN/START and master 2 after the before start checklist, master 1
     // when engine 2 is stable
-    if (phase == FlightPhase::BeforeStart && !engineStartBegan_ && checklistDone(a32x::checklist::BeforeStartBelow) &&
+    if (phase == FlightPhase::BeforeStart && !engineStartBegan_ && checklistDone(a32x::checklist::BeforeStart) &&
         held("engineStart", quiet && foIdle, 3000)) {
         engineStartBegan_ = true;
         pilotSets(std::string(fx::EngineMode), 2.0, "ENG MODE selector to IGN/START");
@@ -938,8 +996,8 @@ void Timeline::pilotFenix() {
         pilotSets(std::string(fx::EngineMaster1), 1.0, "ENG MASTER 1 ON");
     }
 
-    // After the after start flow: off the brake and taxi (the flight control check is done while taxiing)
-    if (phase == FlightPhase::AfterStart && status.nextAction == "Flight control check" && !taxiStarted_ &&
+    // After the after start checklist: off the brake and taxi (the brake check starts the taxi, the flight control check follows)
+    if (phase == FlightPhase::AfterStart && checklistDone(a32x::checklist::AfterStart) && !taxiStarted_ &&
         held("taxi", foIdle && quiet, 1500)) {
         taxiStarted_ = true;
         taxiStartAt_ = now + 500;
@@ -959,9 +1017,10 @@ void Timeline::pilotFenix() {
         pilotSets(std::string(fx::Speedbrake), 1.0, "Retracts the speedbrake lever (ground spoilers disarmed)");
     }
 
-    // After landing: park once the flow is done, then shut the engines down
-    if (!parked_ && phase == FlightPhase::AfterLanding && scenario_.step() == FlightScenario::Step::TaxiIn &&
-        held("park", foIdle && quiet, 6000)) {
+    // After landing: once the after landing checklist is done and the taxi lights are off, park, then shut the engines down
+    // and switch the beacon off (the first officer's shutdown flow follows both)
+    if (!parked_ && phase == FlightPhase::AfterLanding && taxiLightsOffPressed_ &&
+        scenario_.step() == FlightScenario::Step::TaxiIn && held("park", foIdle && quiet, 6000)) {
         parked_ = true;
         pilotAction("Stops at the gate, sets the parking brake");
         scenario_.parkWithEnginesRunning();
@@ -970,6 +1029,10 @@ void Timeline::pilotFenix() {
         shutDown_ = true;
         pilotSets(std::string(fx::EngineMaster1), 0.0, "ENG MASTER 1 OFF");
         pilotSets(std::string(fx::EngineMaster2), 0.0, "ENG MASTER 2 OFF");
+    }
+    if (shutDown_ && !beaconOffSet_ && held("beaconOff", quiet, 3000)) {
+        beaconOffSet_ = true;
+        pilotSets(std::string(fx::Beacon), 0.0, "BEACON OFF");
     }
 
     // Answer to the checklist item after the challenge of the pilot monitoring
@@ -992,7 +1055,7 @@ void Timeline::pilotFenix() {
         const std::string key = "act:" + status.nextAction;
         const std::string& label = status.nextAction;
         const bool order = label.find("checklist") == std::string::npos && label != "Line-up" &&
-                           label != "Flight control check";
+                           label != "Flight control check" && label != "Brake check" && label != "Taxi lights off";
         const bool repeatedTooSoon = order && lastOrderMs_.contains(label) && now - lastOrderMs_[label] < ORDER_REPEAT_MS;
         const double ias = value(fx::IndicatedAirspeed);
         const bool airborne = value(fx::OnGround) == 0.0;
@@ -1024,6 +1087,8 @@ void Timeline::pilotFenix() {
             press(label);
             if (label == "Takeoff") {
                 takeoffRollAt_ = now + 1500;
+            } else if (label == "Taxi lights off") {
+                taxiLightsOffPressed_ = true;
             }
         }
     }

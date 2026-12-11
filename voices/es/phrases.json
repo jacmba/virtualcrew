@@ -1044,46 +1044,6 @@
     "fullDown": {
       "text": "Todo abajo."
     },
-    "beforeStartDownToLine": {
-      "text": "Before start checklist, down to the line.",
-      "speak": "Bifór estárt chéklist, daun tu de láin.",
-      "recognize": "en"
-    },
-    "beforeStartBelowLine": {
-      "text": "Before start checklist, below the line.",
-      "speak": "Bifór estárt chéklist, bilóu de láin.",
-      "recognize": "en"
-    },
-    "beforeStartDownToLineComplete": {
-      "text": "Before start, down to the line, complete.",
-      "speak": "Bifór estárt, daun tu de láin, complít.",
-      "recognize": "en"
-    },
-    "beforeTakeoffDownToLine": {
-      "text": "Before takeoff checklist, down to the line.",
-      "speak": "Bifór téikof chéklist, daun tu de láin.",
-      "recognize": "en"
-    },
-    "beforeTakeoffBelowLine": {
-      "text": "Before takeoff checklist, below the line.",
-      "speak": "Bifór téikof chéklist, bilóu de láin.",
-      "recognize": "en"
-    },
-    "beforeTakeoffDownToLineComplete": {
-      "text": "Before takeoff, down to the line, complete.",
-      "speak": "Bifór téikof, daun tu de láin, complít.",
-      "recognize": "en"
-    },
-    "clCockpitPrep": {
-      "text": "Cockpit preparation?",
-      "speak": "¿Cócpit preparéishon?",
-      "recognize": "en"
-    },
-    "clSigns": {
-      "text": "Signs?",
-      "speak": "¿Sáins?",
-      "recognize": "en"
-    },
     "clAdirs": {
       "text": "ADIRS?",
       "speak": "¿Éidirs?",
@@ -1104,24 +1064,9 @@
       "speak": "¿Báro réferens?",
       "recognize": "en"
     },
-    "clWindowsDoors": {
-      "text": "Windows and doors?",
-      "speak": "¿Uíndous and dórs?",
-      "recognize": "en"
-    },
     "clBeacon": {
       "text": "Beacon?",
       "speak": "¿Bícon?",
-      "recognize": "en"
-    },
-    "clThrustLevers": {
-      "text": "Thrust levers?",
-      "speak": "¿Zrast lévers?",
-      "recognize": "en"
-    },
-    "clBriefing": {
-      "text": "Briefing?",
-      "speak": "¿Brífing?",
       "recognize": "en"
     },
     "clFlapSetting": {
@@ -1129,24 +1074,9 @@
       "speak": "¿Flap séting?",
       "recognize": "en"
     },
-    "clTakeoffSpeeds": {
-      "text": "Takeoff speeds and thrust?",
-      "speak": "¿Téikof espíids and zrast?",
-      "recognize": "en"
-    },
-    "clAtc": {
-      "text": "ATC?",
-      "speak": "¿Éi ti sí?",
-      "recognize": "en"
-    },
     "clEcamMemo": {
       "text": "ECAM memo?",
       "speak": "¿Ícam mémo?",
-      "recognize": "en"
-    },
-    "clCabinCrew": {
-      "text": "Cabin crew?",
-      "speak": "¿Cábin crú?",
       "recognize": "en"
     },
     "clTakeoffRunway": {
@@ -1154,24 +1084,9 @@
       "speak": "¿Téikof ránuei?",
       "recognize": "en"
     },
-    "clSpoilers": {
-      "text": "Spoilers?",
-      "speak": "¿Espóilers?",
-      "recognize": "en"
-    },
-    "clToConfig": {
-      "text": "T.O. config?",
-      "speak": "¿Ti ou cónfig?",
-      "recognize": "en"
-    },
     "clTcas": {
       "text": "TCAS?",
       "speak": "¿Tícas?",
-      "recognize": "en"
-    },
-    "clEngineMode": {
-      "text": "Engine mode selector?",
-      "speak": "¿Énchin mód selector?",
       "recognize": "en"
     },
     "clEcamStatus": {
@@ -1189,16 +1104,6 @@
       "speak": "¿Mínimum?",
       "recognize": "en"
     },
-    "clAthr": {
-      "text": "Autothrust?",
-      "speak": "¿Ótozrast?",
-      "recognize": "en"
-    },
-    "clApuBleed": {
-      "text": "APU bleed?",
-      "speak": "¿Éi piú blíd?",
-      "recognize": "en"
-    },
     "clEngines": {
       "text": "Engines?",
       "speak": "¿Énchins?",
@@ -1209,29 +1114,14 @@
       "speak": "¿Ekstíriar láits?",
       "recognize": "en"
     },
-    "clParkBrakeChocks": {
-      "text": "Parking brake and chocks?",
-      "speak": "¿Párking breik and chocs?",
-      "recognize": "en"
-    },
     "clOxygen": {
       "text": "Oxygen?",
       "speak": "¿Óksiyen?",
       "recognize": "en"
     },
-    "clApuBattery": {
-      "text": "APU and batteries?",
-      "speak": "¿Éi piú and báteris?",
-      "recognize": "en"
-    },
     "respNav": {
       "text": "Nav.",
       "speak": "Nav.",
-      "recognize": "en"
-    },
-    "respIdle": {
-      "text": "Idle.",
-      "speak": "Áidl.",
       "recognize": "en"
     },
     "respAsRequired": {
@@ -1254,11 +1144,6 @@
       "speak": "Téikof nou blu.",
       "recognize": "en"
     },
-    "respAdvised": {
-      "text": "Advised.",
-      "speak": "Adváisd.",
-      "recognize": "en"
-    },
     "respNormal": {
       "text": "Normal.",
       "speak": "Nórmal.",
@@ -1267,11 +1152,6 @@
     "respTaRa": {
       "text": "TA RA.",
       "speak": "Ti éi ar éi.",
-      "recognize": "en"
-    },
-    "respRetracted": {
-      "text": "Retracted.",
-      "speak": "Retráctid.",
       "recognize": "en"
     },
     "respLandingNoBlue": {
@@ -1287,11 +1167,6 @@
     "respMedium": {
       "text": "Medium.",
       "speak": "Mídium.",
-      "recognize": "en"
-    },
-    "respSpeed": {
-      "text": "Speed.",
-      "speak": "Espíid.",
       "recognize": "en"
     },
     "confOnePlusF": {
@@ -1454,6 +1329,194 @@
     },
     "brTransitionLevel": {
       "text": "Nivel de transición"
+    },
+    "cockpitPreparationChecklist": {
+      "text": "Cockpit preparation checklist.",
+      "speak": "Cókpit preparéishon chéklist.",
+      "recognize": "en"
+    },
+    "cockpitPreparationChecklistComplete": {
+      "text": "Cockpit preparation checklist complete.",
+      "speak": "Cókpit preparéishon chéklist complít.",
+      "recognize": "en"
+    },
+    "afterStartChecklist": {
+      "text": "After start checklist.",
+      "speak": "Áfter estárt chéklist.",
+      "recognize": "en"
+    },
+    "afterStartChecklistComplete": {
+      "text": "After start checklist complete.",
+      "speak": "Áfter estárt chéklist complít.",
+      "recognize": "en"
+    },
+    "taxiChecklist": {
+      "text": "Taxi checklist.",
+      "speak": "Táxi chéklist.",
+      "recognize": "en"
+    },
+    "taxiChecklistComplete": {
+      "text": "Taxi checklist complete.",
+      "speak": "Táxi chéklist complít.",
+      "recognize": "en"
+    },
+    "lineUpChecklist": {
+      "text": "Line-up checklist.",
+      "speak": "Láin-ap chéklist.",
+      "recognize": "en"
+    },
+    "lineUpChecklistComplete": {
+      "text": "Line-up checklist complete.",
+      "speak": "Láin-ap chéklist complít.",
+      "recognize": "en"
+    },
+    "afterLandingChecklist": {
+      "text": "After landing checklist.",
+      "speak": "Áfter lándin chéklist.",
+      "recognize": "en"
+    },
+    "afterLandingChecklistComplete": {
+      "text": "After landing checklist complete.",
+      "speak": "Áfter lándin chéklist complít.",
+      "recognize": "en"
+    },
+    "securingTheAircraftChecklist": {
+      "text": "Securing the aircraft checklist.",
+      "speak": "Sekiúrin di érkraft chéklist.",
+      "recognize": "en"
+    },
+    "securingTheAircraftChecklistComplete": {
+      "text": "Securing the aircraft checklist complete.",
+      "speak": "Sekiúrin di érkraft chéklist complít.",
+      "recognize": "en"
+    },
+    "clAcceptance": {
+      "text": "Aircraft acceptance?",
+      "speak": "¿Érkraft akséptans?",
+      "recognize": "en"
+    },
+    "clWindows": {
+      "text": "Windows?",
+      "speak": "¿Uíndous?",
+      "recognize": "en"
+    },
+    "clPed": {
+      "text": "PED?",
+      "speak": "¿Pi í di?",
+      "recognize": "en"
+    },
+    "clDoors": {
+      "text": "Doors?",
+      "speak": "¿Dors?",
+      "recognize": "en"
+    },
+    "clPitchTrim": {
+      "text": "Pitch trim?",
+      "speak": "¿Pich trim?",
+      "recognize": "en"
+    },
+    "clRudderTrim": {
+      "text": "Rudder trim?",
+      "speak": "¿Ráder trim?",
+      "recognize": "en"
+    },
+    "clFma": {
+      "text": "FMA?",
+      "speak": "¿Ef em éi?",
+      "recognize": "en"
+    },
+    "clRadarPredWs": {
+      "text": "Radar and predictive windshear?",
+      "speak": "¿Réidar an predíctiv uíndshir?",
+      "recognize": "en"
+    },
+    "clEfb": {
+      "text": "EFB?",
+      "speak": "¿I ef bi?",
+      "recognize": "en"
+    },
+    "clCabin": {
+      "text": "Cabin?",
+      "speak": "¿Cábin?",
+      "recognize": "en"
+    },
+    "clGoAroundAltitude": {
+      "text": "Go around altitude?",
+      "speak": "¿Gou aráund áltitiud?",
+      "recognize": "en"
+    },
+    "clYElecPump": {
+      "text": "Y elec pump?",
+      "speak": "¿Yélou eléctrik pamp?",
+      "recognize": "en"
+    },
+    "clBatteries": {
+      "text": "Batteries?",
+      "speak": "¿Báteris?",
+      "recognize": "en"
+    },
+    "respFlightMode": {
+      "text": "Flight mode.",
+      "speak": "Fláit moud.",
+      "recognize": "en"
+    },
+    "respClosedAndArmed": {
+      "text": "Closed and armed.",
+      "speak": "Clóusd and ármd.",
+      "recognize": "en"
+    },
+    "respBalanced": {
+      "text": "Balanced.",
+      "speak": "Bálanst.",
+      "recognize": "en"
+    },
+    "respQnh": {
+      "text": "QNH.",
+      "speak": "Kiú en éich.",
+      "recognize": "en"
+    },
+    "respEnginesOn": {
+      "text": "Engines on.",
+      "speak": "Énchins on.",
+      "recognize": "en"
+    },
+    "respEnginesAndWingsOn": {
+      "text": "Engines on, wings on.",
+      "speak": "Énchins on, uíns on.",
+      "recognize": "en"
+    },
+    "respSecuredForTakeoff": {
+      "text": "Secured for takeoff.",
+      "speak": "Sekiúrd for téikof.",
+      "recognize": "en"
+    },
+    "respSecuredForLanding": {
+      "text": "Secured for landing.",
+      "speak": "Sekiúrd for lándin.",
+      "recognize": "en"
+    },
+    "respStowedDisconnected": {
+      "text": "Stowed and disconnected.",
+      "speak": "Stóud and discunéctid.",
+      "recognize": "en"
+    },
+    "respWingLightsOn": {
+      "text": "Wing lights on.",
+      "speak": "Uín láits on.",
+      "recognize": "en"
+    },
+    "brakeCheck": {
+      "text": "Brake check.",
+      "speak": "Bréik chek.",
+      "recognize": "en"
+    },
+    "pressureZero": {
+      "text": "Pressure zero.",
+      "speak": "Préchur síro.",
+      "recognize": "en"
+    },
+    "unitPercent": {
+      "text": "por ciento"
     }
   }
 }

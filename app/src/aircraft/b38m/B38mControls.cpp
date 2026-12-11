@@ -208,18 +208,24 @@ Gestures autobrake(int position) {
     return selector(var::Autobrake, std::clamp(position, b38m::autobrake::Rto, b38m::autobrake::Max));
 }
 
-Gestures transponderTaRa(bool on) {
-    // the mode and the operating mode of the panel are turned in one gesture
-    if (!on) {
-        // standby, and the TCAS leaves TA/RA too: ALT OFF, the initial state of the panel
-        return oneGesture({set(var::XpdrMode, xpdr::Standby), set(var::XpdrOperatingMode, xpdr::AltOff)});
-    }
-    return oneGesture({set(var::XpdrOperatingMode, xpdr::TaRa), set(var::XpdrMode, xpdr::On)});
+Gestures transponderOn() {
+    // the transponder replies with the altitude (XPNDR, the TCAS off) and the mode goes ON, in one gesture
+    return oneGesture({set(var::XpdrOperatingMode, xpdr::Xpndr), set(var::XpdrMode, xpdr::On)});
+}
+
+Gestures transponderStandby() {
+    // only the mode: the operating mode (the TCAS) is the business of tcas()
+    return selector(var::XpdrMode, xpdr::Standby);
+}
+
+Gestures tcas(bool taRa) {
+    // TA/RA, or back to XPNDR (the TCAS off, the transponder keeps replying with the altitude when it is ON)
+    return selector(var::XpdrOperatingMode, taRa ? xpdr::TaRa : xpdr::Xpndr);
 }
 
 Gestures transponderPreflight() {
     return separately({set(var::XpdrMode, xpdr::Standby), set(var::TcasOrientation, xpdr::Normal),
-                       set(var::XpdrOperatingMode, xpdr::TaRa)});
+                       set(var::XpdrOperatingMode, xpdr::Xpndr)});
 }
 
 Gestures yawDamper(bool on) {
@@ -602,8 +608,17 @@ int briefedAntiIce(const VariableReader& aircraft) {
                                           b38m::antiIce::EngineAndWing);
 }
 
-bool transponderTaRa(const VariableReader& aircraft) {
-    return selector(aircraft, var::XpdrMode) == xpdr::On && selector(aircraft, var::XpdrOperatingMode) == xpdr::TaRa;
+bool transponderOn(const VariableReader& aircraft) {
+    return selector(aircraft, var::XpdrMode) == xpdr::On && selector(aircraft, var::XpdrOperatingMode) != xpdr::AltOff;
+}
+
+bool tcasTaRa(const VariableReader& aircraft) {
+    return selector(aircraft, var::XpdrOperatingMode) == xpdr::TaRa;
+}
+
+bool tcasActive(const VariableReader& aircraft) {
+    const int mode = selector(aircraft, var::XpdrOperatingMode);
+    return mode == xpdr::TaOnly || mode == xpdr::TaRa;
 }
 
 bool transponderStandby(const VariableReader& aircraft) {

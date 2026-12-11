@@ -69,9 +69,13 @@ domain::Gestures apuStart();
 domain::Gestures apuOff();
 /** Autobrake selector to a position of autobrake:: */
 domain::Gestures autobrake(int position);
-/** Transponder TA/RA (mode ON, TCAS TA/RA) or standby (mode STBY, operating mode ALT OFF as at the start) */
-domain::Gestures transponderTaRa(bool on);
-/** Transponder panel of the preflight: STBY, TCAS display N, TA/RA */
+/** Transponder ON with the altitude reporting: mode ON, operating mode XPNDR (no TCAS), in one gesture */
+domain::Gestures transponderOn();
+/** Transponder mode STBY (the operating mode is left as it is) */
+domain::Gestures transponderStandby();
+/** TCAS TA/RA (operating mode TA/RA), or off (operating mode back to XPNDR, the transponder keeps its altitude reporting) */
+domain::Gestures tcas(bool taRa);
+/** Transponder panel of the preflight: STBY, TCAS display N, XPNDR (TCAS off) */
 domain::Gestures transponderPreflight();
 /** Yaw damper switch */
 domain::Gestures yawDamper(bool on);
@@ -148,7 +152,7 @@ bool takeoffThrust(const domain::VariableReader& aircraft);
 bool thrustLeversAbove(const domain::VariableReader& aircraft, double percent);
 /** A positive value is set, e.g. a V speed of the FMC */
 bool hasValue(const domain::VariableReader& aircraft, std::string_view name);
-/** The SSR policy of IVAO: TA/RA at the line-up, STBY after landing (VATSIM: before start, at the parking) */
+/** The SSR policy of IVAO: transponder ON at the line-up, STBY after landing (VATSIM: before start, at the parking) */
 bool ssrPolicyIvao(const domain::VariableReader& aircraft);
 /** Initial altitude (feet), runway heading (degrees) and QNH (hPa) of the takeoff briefing, nullopt if not briefed */
 std::optional<int> briefedInitialAltitude(const domain::VariableReader& aircraft);
@@ -204,8 +208,12 @@ int briefedStartSequence(const domain::VariableReader& aircraft);
 int antiIce(const domain::VariableReader& aircraft);
 /** Anti-ice after start as briefed, antiIce::Off by default */
 int briefedAntiIce(const domain::VariableReader& aircraft);
-/** Transponder mode ON and TA/RA */
-bool transponderTaRa(const domain::VariableReader& aircraft);
+/** Transponder mode ON with the altitude reporting (operating mode other than ALT OFF) */
+bool transponderOn(const domain::VariableReader& aircraft);
+/** Operating mode TA/RA */
+bool tcasTaRa(const domain::VariableReader& aircraft);
+/** Operating mode TA ONLY or TA/RA */
+bool tcasActive(const domain::VariableReader& aircraft);
 bool transponderStandby(const domain::VariableReader& aircraft);
 /** FLT ALT and LAND ALT of the takeoff briefing, nullopt if not briefed */
 std::optional<int> briefedFlightAltitude(const domain::VariableReader& aircraft);

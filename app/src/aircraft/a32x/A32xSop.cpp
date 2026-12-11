@@ -12,6 +12,7 @@
 #include "application/crew/DispatcherMonitor.h"
 #include "briefing/A32xBriefing.h"
 #include "checklists/A32xChecklists.h"
+#include "checks/A32xBrakeCheck.h"
 #include "checks/A32xFlightControlCheck.h"
 #include "flows/A32xFlows.h"
 #include "monitors/A32xMonitors.h"
@@ -28,6 +29,8 @@ using domain::VariableReader;
 namespace {
 
 constexpr double TAXI_SPEED = 3.0;
+/** Ground speed from which the taxi starts for the brake check (the phase changes at TAXI_SPEED) */
+constexpr double BRAKE_CHECK_SPEED = 2.0;
 constexpr double TAKEOFF_ROLL_SPEED = 40.0;
 constexpr double RUNWAY_EXIT_SPEED = 30.0;
 /** Speed brake handle below this value: retracted (RET is 1, ARMED 0, deployed above 1) */
@@ -44,15 +47,16 @@ constexpr double LANDING_RADIO_ALTITUDE = 50.0;
 constexpr double GO_AROUND_VS = 300.0;
 
 const std::map<std::string, std::string> CHECKLIST_LABELS = {
-    {checklist::BeforeStartAbove, "BEFORE START checklist, down to the line"},
-    {checklist::BeforeStartBelow, "BEFORE START checklist, below the line"},
-    {checklist::BeforeTakeoffAbove, "BEFORE TAKEOFF checklist, down to the line"},
-    {checklist::BeforeTakeoffBelow, "BEFORE TAKEOFF checklist, below the line"},
-    {checklist::AfterTakeoff, "AFTER TAKEOFF checklist"},
+    {checklist::CockpitPreparation, "COCKPIT PREPARATION checklist"},
+    {checklist::BeforeStart, "BEFORE START checklist"},
+    {checklist::AfterStart, "AFTER START checklist"},
+    {checklist::Taxi, "TAXI checklist"},
+    {checklist::LineUp, "LINE-UP checklist"},
     {checklist::Approach, "APPROACH checklist"},
     {checklist::Landing, "LANDING checklist"},
-    {checklist::Shutdown, "PARKING checklist"},
-    {checklist::Secure, "SECURE checklist"},
+    {checklist::AfterLanding, "AFTER LANDING checklist"},
+    {checklist::Parking, "PARKING checklist"},
+    {checklist::Securing, "SECURING THE AIRCRAFT checklist"},
 };
 
 ProcedureState procedureState(const SopContext& context, const std::string& id) {
@@ -106,15 +110,39 @@ bool taxiLightsOn(const VariableReader& aircraft) {
 
 /**
  * "Clear on the left" (taxi lights): offered once the after start flow is done, while the aircraft is not taxiing
- * (stopped or about to move) and until the BEFORE TAKEOFF checklist (down to the line) is done, unless the nose and runway
- * turnoff lights are on already. Offered once: asking for it, or switching the lights on himself, ends the offer.
+ * (stopped or about to move) and until the TAXI checklist is done, unless the nose and runway turnoff lights are on
+ * already. Offered once: asking for it, or switching the lights on himself, ends the offer.
  */
 bool taxiLightsOffered(const SopContext& context) {
     const auto& crew = context.crew;
     const auto& aircraft = context.aircraft;
     return in(phaseOf(context), {FlightPhase::AfterStart, FlightPhase::Taxi}) && crew.isFlowDone(flow::AfterStart) &&
-           !crew.isChecklistDone(checklist::BeforeTakeoffAbove) && !crew.isFlowStarted(flow::TaxiLights) &&
+           !crew.isChecklistDone(checklist::Taxi) && !crew.isFlowStarted(flow::TaxiLights) &&
            state::groundSpeed(aircraft) < TAXI_SPEED && !taxiLightsOn(aircraft);
+}
+
+/**
+ * "Taxi lights off": during the taxi in there is no other way to ask for it. Offered once the AFTER LANDING checklist is
+ * done, while the nose or runway turnoff lights are on; asking for it ends the offer.
+ */
+bool taxiLightsOffOffered(const SopContext& context) {
+    const auto& crew = context.crew;
+    const auto& aircraft = context.aircraft;
+    return phaseOf(context) == FlightPhase::AfterLanding && crew.isChecklistDone(checklist::AfterLanding) &&
+           !crew.isFlowStarted(flow::TaxiLightsOff) &&
+           (state::value(aircraft, var::NoseLight) > position::Off || state::switchedOn(aircraft, var::RunwayTurnoff));
+}
+
+/**
+ * The brake check: the taxi starts (parking brake released, ground speed above BRAKE_CHECK_SPEED) after the after start flow.
+ * It is not offered during the pushback: the engines are started after it.
+ */
+bool brakeCheckOffered(const SopContext& context) {
+    const auto& crew = context.crew;
+    const auto& aircraft = context.aircraft;
+    return in(phaseOf(context), {FlightPhase::AfterStart, FlightPhase::Taxi}) && crew.isFlowDone(flow::AfterStart) &&
+           !crew.isCheckDone(BRAKE_CHECK_ID) && !state::parkingBrakeSet(aircraft) &&
+           state::groundSpeed(aircraft) > BRAKE_CHECK_SPEED;
 }
 
 }  // namespace
@@ -152,7 +180,8 @@ std::optional<FlightPhase> A32xSop::nextPhase(const SopContext& context) const {
                        ? std::optional(FlightPhase::AfterTakeoff)
                        : std::nullopt;
         case FlightPhase::AfterTakeoff:
-            return crew.isChecklistDone(checklist::AfterTakeoff) ? std::optional(FlightPhase::Climb) : std::nullopt;
+            // no checklist after the takeoff: the climb starts with the clean configuration (gear and flaps up)
+            return crew.isFlowDone(flow::CleanConfiguration) ? std::optional(FlightPhase::Climb) : std::nullopt;
         case FlightPhase::Climb:
             if (altitude > CRUISE_MIN_ALTITUDE && std::abs(vs) < LEVEL_VS && atCruiseLevel(aircraft, altitude)) {
                 return FlightPhase::Cruise;
@@ -199,13 +228,13 @@ std::optional<FlightPhase> A32xSop::nextPhase(const SopContext& context) const {
                        ? std::optional(FlightPhase::Parking)
                        : std::nullopt;
         case FlightPhase::Parking:
-            if (!crew.isChecklistDone(checklist::Shutdown)) {
+            if (!crew.isChecklistDone(checklist::Parking)) {
                 return std::nullopt;
             }
             // the aircraft is secured on the last flight of the day only
             return state::lastFlight(aircraft) ? FlightPhase::Securing : FlightPhase::Idle;
         case FlightPhase::Securing:
-            return crew.isChecklistDone(checklist::Secure) ? std::optional(FlightPhase::Idle) : std::nullopt;
+            return crew.isChecklistDone(checklist::Securing) ? std::optional(FlightPhase::Idle) : std::nullopt;
         default: return std::nullopt;
     }
 }
@@ -232,7 +261,7 @@ domain::CrewOutput A32xSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
     if (to == FlightPhase::Taxi && from == FlightPhase::Takeoff) {
         // after a rejected takeoff, the line-up and the takeoff are done again
         control.forgetFlow(flow::LineUp);
-        control.forgetChecklist(checklist::BeforeTakeoffBelow);
+        control.forgetChecklist(checklist::LineUp);
         control.resetProcedure(TAKEOFF_PROCEDURE_ID);
     }
     return {};
@@ -262,29 +291,33 @@ void A32xSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
     };
     const Item items[] = {
         {FlightPhase::Preflight, Kind::Flow, flow::CockpitPreparation},
-        {FlightPhase::BeforeStart, Kind::Checklist, checklist::BeforeStartAbove},
+        {FlightPhase::BeforeStart, Kind::Checklist, checklist::CockpitPreparation},
         {FlightPhase::BeforeStart, Kind::Flow, flow::BeforeStart},
-        {FlightPhase::BeforeStart, Kind::Checklist, checklist::BeforeStartBelow},
+        {FlightPhase::BeforeStart, Kind::Checklist, checklist::BeforeStart},
         {FlightPhase::AfterStart, Kind::Flow, flow::AfterStart},
+        {FlightPhase::AfterStart, Kind::Checklist, checklist::AfterStart},
+        {FlightPhase::AfterStart, Kind::Check, BRAKE_CHECK_ID},
         {FlightPhase::AfterStart, Kind::Check, FLIGHT_CONTROL_CHECK_ID},
         {FlightPhase::Taxi, Kind::Flow, flow::TaxiLights},
-        {FlightPhase::Taxi, Kind::Checklist, checklist::BeforeTakeoffAbove},
+        {FlightPhase::Taxi, Kind::Checklist, checklist::Taxi},
         // the line-up is started from the taxi phase, entering the holding phase
         {FlightPhase::Taxi, Kind::Flow, flow::LineUp},
-        {FlightPhase::BeforeTakeoff, Kind::Checklist, checklist::BeforeTakeoffBelow},
+        {FlightPhase::BeforeTakeoff, Kind::Checklist, checklist::LineUp},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::GearUpLights},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::CleanConfiguration},
-        {FlightPhase::AfterTakeoff, Kind::Checklist, checklist::AfterTakeoff},
         {FlightPhase::Climb, Kind::Flow, flow::ClimbTenThousand},
         {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
         {FlightPhase::Descent, Kind::Checklist, checklist::Approach},
         {FlightPhase::Approach, Kind::Flow, flow::GearDownConfiguration},
         {FlightPhase::Approach, Kind::Checklist, checklist::Landing},
         {FlightPhase::AfterLanding, Kind::Flow, flow::AfterLanding},
+        {FlightPhase::AfterLanding, Kind::Checklist, checklist::AfterLanding},
+        {FlightPhase::AfterLanding, Kind::Flow, flow::TaxiLightsOff},
+        {FlightPhase::Parking, Kind::Flow, flow::ParkingApuBleed},
         {FlightPhase::Parking, Kind::Flow, flow::Shutdown},
-        {FlightPhase::Parking, Kind::Checklist, checklist::Shutdown},
+        {FlightPhase::Parking, Kind::Checklist, checklist::Parking},
         {FlightPhase::Securing, Kind::Flow, flow::Secure},
-        {FlightPhase::Securing, Kind::Checklist, checklist::Secure},
+        {FlightPhase::Securing, Kind::Checklist, checklist::Securing},
     };
     for (const auto& item : items) {
         if (forward && item.phase < to) {
@@ -330,8 +363,7 @@ bool A32xSop::isProcedureActive(const std::string& id, const SopContext& context
     const auto phase = phaseOf(context);
     if (id == TAKEOFF_PROCEDURE_ID) {
         if (phase == FlightPhase::Taxi) {
-            return context.crew.isChecklistDone(checklist::BeforeTakeoffAbove) &&
-                   context.crew.isFlowDone(flow::LineUp);
+            return context.crew.isChecklistDone(checklist::Taxi) && context.crew.isFlowDone(flow::LineUp);
         }
         return in(phase, {FlightPhase::BeforeTakeoff, FlightPhase::Takeoff, FlightPhase::AfterTakeoff,
                           FlightPhase::Climb});
@@ -355,6 +387,7 @@ std::vector<domain::Checklist> A32xSop::checklists() const {
 
 std::vector<std::unique_ptr<domain::InteractiveCheck>> A32xSop::createChecks() const {
     std::vector<std::unique_ptr<domain::InteractiveCheck>> checks;
+    checks.push_back(std::make_unique<A32xBrakeCheck>());
     checks.push_back(std::make_unique<A32xFlightControlCheck>());
     return checks;
 }
@@ -377,31 +410,25 @@ std::optional<std::string> A32xSop::availableChecklist(const SopContext& context
 
     switch (phaseOf(context)) {
         case FlightPhase::BeforeStart:
-            if (pending(checklist::BeforeStartAbove)) return checklist::BeforeStartAbove;
-            // below the line after the clearance: the beacon is on
-            if (pending(checklist::BeforeStartBelow) && crew.isFlowDone(flow::BeforeStart)) {
-                return checklist::BeforeStartBelow;
-            }
+            if (pending(checklist::CockpitPreparation)) return checklist::CockpitPreparation;
+            // the before start checklist follows the flow of the first officer, which starts when the captain switches
+            // the beacon on (the push and start clearance)
+            if (pending(checklist::BeforeStart) && crew.isFlowDone(flow::BeforeStart)) return checklist::BeforeStart;
             break;
         case FlightPhase::AfterStart:
         case FlightPhase::Taxi:
-            // down to the line once the flight controls are checked
-            if (pending(checklist::BeforeTakeoffAbove) && crew.isCheckDone(FLIGHT_CONTROL_CHECK_ID) &&
-                crew.isFlowDone(flow::AfterStart)) {
-                return checklist::BeforeTakeoffAbove;
+            if (!crew.isFlowDone(flow::AfterStart)) {
+                break;
+            }
+            if (pending(checklist::AfterStart)) return checklist::AfterStart;
+            // the taxi checklist needs the brake check and the flight control check
+            if (pending(checklist::Taxi) && crew.isCheckDone(BRAKE_CHECK_ID) && crew.isCheckDone(FLIGHT_CONTROL_CHECK_ID)) {
+                return checklist::Taxi;
             }
             break;
         case FlightPhase::BeforeTakeoff:
-            // below the line at the line-up
-            if (pending(checklist::BeforeTakeoffBelow) && crew.isFlowDone(flow::LineUp)) {
-                return checklist::BeforeTakeoffBelow;
-            }
-            break;
-        case FlightPhase::AfterTakeoff:
-            if (pending(checklist::AfterTakeoff) &&
-                procedureState(context, TAKEOFF_PROCEDURE_ID) == ProcedureState::Completed) {
-                return checklist::AfterTakeoff;
-            }
+            // at the line-up
+            if (pending(checklist::LineUp) && crew.isFlowDone(flow::LineUp)) return checklist::LineUp;
             break;
         case FlightPhase::Cruise:
         case FlightPhase::DescentPreparation:
@@ -419,11 +446,17 @@ std::optional<std::string> A32xSop::availableChecklist(const SopContext& context
                 return checklist::Landing;
             }
             break;
+        case FlightPhase::AfterLanding:
+            if (pending(checklist::AfterLanding) && crew.isFlowDone(flow::AfterLanding)) return checklist::AfterLanding;
+            break;
         case FlightPhase::Parking:
-            if (pending(checklist::Shutdown) && state::enginesShutDown(aircraft)) return checklist::Shutdown;
+            // once the first officer has done his shutdown flow (engines off, beacon off)
+            if (pending(checklist::Parking) && crew.isFlowDone(flow::Shutdown) && state::enginesShutDown(aircraft)) {
+                return checklist::Parking;
+            }
             break;
         case FlightPhase::Securing:
-            if (pending(checklist::Secure) && crew.isFlowDone(flow::Secure)) return checklist::Secure;
+            if (pending(checklist::Securing) && crew.isFlowDone(flow::Secure)) return checklist::Securing;
             break;
         default: break;
     }
@@ -437,6 +470,14 @@ PrimaryAction A32xSop::primaryAction(const SopContext& context) const {
     if (taxiLightsOffered(context)) {
         return PrimaryAction::flow(flow::TaxiLights, "Clear on the left", "clearLeft");
     }
+    // "Taxi lights off" during the taxi in, once the after landing checklist is done
+    if (taxiLightsOffOffered(context)) {
+        return PrimaryAction::flow(flow::TaxiLightsOff, "Taxi lights off", "taxiLightsOff");
+    }
+    // the brake check as soon as the aircraft starts to move, before the checklists still pending
+    if (brakeCheckOffered(context)) {
+        return PrimaryAction::check(BRAKE_CHECK_ID, "Brake check");
+    }
     if (const auto id = availableChecklist(context)) {
         return PrimaryAction::checklist(*id, CHECKLIST_LABELS.at(*id));
     }
@@ -445,8 +486,7 @@ PrimaryAction A32xSop::primaryAction(const SopContext& context) const {
         crew.isFlowDone(flow::AfterStart)) {
         return PrimaryAction::check(FLIGHT_CONTROL_CHECK_ID, "Flight control check");
     }
-    if (phase == FlightPhase::Taxi && crew.isChecklistDone(checklist::BeforeTakeoffAbove) &&
-        !crew.isFlowStarted(flow::LineUp)) {
+    if (phase == FlightPhase::Taxi && crew.isChecklistDone(checklist::Taxi) && !crew.isFlowStarted(flow::LineUp)) {
         return PrimaryAction::flow(flow::LineUp, "Line-up", std::nullopt, FlightPhase::BeforeTakeoff);
     }
     if (const auto id = activeOrderProcedure(context)) {

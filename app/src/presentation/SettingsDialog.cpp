@@ -478,10 +478,10 @@ void SettingsDialog::buildSsrGroup(QLayout* parent) {
     auto* form = new QFormLayout(group);
     form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
     ssrPolicy_ = new QComboBox(group);
-    ssrPolicy_->addItem(tr("VATSIM: TA/RA before start, STBY at the parking"), static_cast<int>(app::SsrPolicy::Vatsim));
-    ssrPolicy_->addItem(tr("IVAO: TA/RA at the line-up, STBY after landing"), static_cast<int>(app::SsrPolicy::Ivao));
+    ssrPolicy_->addItem(tr("VATSIM: transponder ON before start, STBY at the parking"), static_cast<int>(app::SsrPolicy::Vatsim));
+    ssrPolicy_->addItem(tr("IVAO: transponder ON at the line-up, STBY after landing"), static_cast<int>(app::SsrPolicy::Ivao));
     ssrPolicy_->setCurrentIndex(std::max(0, ssrPolicy_->findData(static_cast<int>(settings_.ssrPolicy))));
-    ssrPolicy_->setToolTip(tr("When the crew sets the TCAS and the transponder. The same for every aircraft."));
+    ssrPolicy_->setToolTip(tr("When the crew switches the transponder on and to standby. The TCAS goes to TA/RA at the line-up and to STBY after landing in any case. The same for every aircraft."));
     form->addRow(tr("SSR policy"), ssrPolicy_);
     parent->addWidget(group);
 }

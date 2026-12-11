@@ -106,6 +106,8 @@ int main(int argc, char* argv[]) {
 
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
     session.attachVoiceRecognition(&recognizer, &softMute, &diagnostics);
+    // the Virtual Purser of the Fenix is switched off (this session only) while our cabin crew is on, and restored afterwards
+    session.attachVirtualPurser(fenixGateway.get(), "a32x");
 
     // the latest SimBrief OFP completes the load sheet (only when the setting "SimBrief username" is filled in)
     vc::infra::SimBriefClient simbrief;
@@ -165,6 +167,7 @@ int main(int argc, char* argv[]) {
         }
         exitCode = QApplication::exec();
         ticker.stop();
+        session.shutdown();  // puts back the Virtual Purser of the Fenix (a second at most)
         probeTicker.stop();
         probe.stop();
         session.setWindowRequestObserver(nullptr);

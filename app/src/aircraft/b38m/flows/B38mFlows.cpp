@@ -394,7 +394,7 @@ Flow pedestalPreflight() {
             {
                 verify("Radio tuning panels ... Set", 3000),
                 verify("Audio control panel ... Set", 2000),
-                act("Transponder panel ... STBY, TCAS N, TA/RA", 2500,
+                act("Transponder panel ... STBY, TCAS N, XPNDR", 2500,
                     [](const VariableReader&) { return controls::transponderPreflight(); }),
                 verify("FMC CDU ... Check and crosscheck", 6000),
             }};
@@ -448,9 +448,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           setMcpAltitude(),
                           setHeadingBug(),
                           setAltimeters(),
-                          act("Transponder ... TA/RA (SSR policy VATSIM)", 2500,
-                              [](const VariableReader&) { return controls::transponderTaRa(true); },
-                              [](const VariableReader& a) { return !state::ssrPolicyIvao(a) && !state::transponderTaRa(a); }),
+                          act("Transponder ... ON (SSR policy VATSIM)", 2500,
+                              [](const VariableReader&) { return controls::transponderOn(); },
+                              [](const VariableReader& a) { return !state::ssrPolicyIvao(a) && !state::transponderOn(a); }),
                       }},
                      [](const SopContext& c) {
                          return inPhase(c, FlightPhase::BeforeStart) && c.crew.isChecklistDone(checklist::BeforeStart) &&
@@ -527,9 +527,12 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               }),
                           act("Autothrottle ... ARM", 1500, [](const VariableReader&) { return controls::autothrottle(true); },
                               [](const VariableReader& a) { return state::selector(a, var::Autothrottle) != fcc::On; }),
-                          act("Transponder ... TA/RA (SSR policy IVAO)", 2000,
-                              [](const VariableReader&) { return controls::transponderTaRa(true); },
-                              [](const VariableReader& a) { return state::ssrPolicyIvao(a); }),
+                          act("Transponder ... ON (SSR policy IVAO)", 2000,
+                              [](const VariableReader&) { return controls::transponderOn(); },
+                              [](const VariableReader& a) { return state::ssrPolicyIvao(a) && !state::transponderOn(a); }),
+                          // the TCAS, whatever the SSR policy
+                          act("TCAS ... TA/RA", 2000, [](const VariableReader&) { return controls::tcas(true); },
+                              [](const VariableReader& a) { return !state::tcasTaRa(a); }),
                           // the chime signal to the cabin, then the announcement
                           act("Fasten belts ... OFF, then ON (chime)", 2000,
                               [](const VariableReader&) { return controls::fastenBeltsChime(); }),
@@ -731,8 +734,11 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           act("Autobrake ... OFF", 2000,
                               [](const VariableReader&) { return controls::autobrake(autobrake::Off); },
                               [](const VariableReader& a) { return state::autobrake(a) != autobrake::Off; }),
+                          // the TCAS, whatever the SSR policy
+                          act("TCAS ... STBY (XPNDR)", 2000, [](const VariableReader&) { return controls::tcas(false); },
+                              [](const VariableReader& a) { return state::tcasActive(a); }),
                           act("Transponder ... STBY (SSR policy IVAO)", 2000,
-                              [](const VariableReader&) { return controls::transponderTaRa(false); },
+                              [](const VariableReader&) { return controls::transponderStandby(); },
                               [](const VariableReader& a) { return state::ssrPolicyIvao(a); }),
                           // first officer then captain
                           act("Flight directors ... OFF", 3000,
@@ -797,7 +803,7 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               [](const VariableReader&) { return controls::wheelWellLights(false); },
                               [](const VariableReader& a) { return !state::wheelWellLightsOff(a); }),
                           act("Transponder ... STBY (SSR policy VATSIM)", 2000,
-                              [](const VariableReader&) { return controls::transponderTaRa(false); },
+                              [](const VariableReader&) { return controls::transponderStandby(); },
                               [](const VariableReader& a) { return !state::ssrPolicyIvao(a); }),
                           act("Electric hydraulic pumps ... OFF", 2000,
                               [](const VariableReader&) { return controls::electricHydraulicPumps(false); },

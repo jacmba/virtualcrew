@@ -237,8 +237,10 @@ std::vector<app::TestAction> B38mModule::testActions() const {
         {"flapsUp", "Flaps UP", flat(controls::flaps(flaps::Up))},
         {"speedbrakeArm", "Speedbrake ARM", flat(controls::speedbrakeArm(true))},
         {"speedbrakeDisarm", "Speedbrake DOWN", flat(controls::speedbrakeArm(false))},
-        {"transponderTaRa", "Transponder TA/RA", flat(controls::transponderTaRa(true))},
-        {"transponderStby", "Transponder STBY", flat(controls::transponderTaRa(false))},
+        {"transponderOn", "Transponder ON (XPNDR)", flat(controls::transponderOn())},
+        {"transponderStby", "Transponder STBY", flat(controls::transponderStandby())},
+        {"tcasTaRa", "TCAS TA/RA", flat(controls::tcas(true))},
+        {"tcasOff", "TCAS off (XPNDR)", flat(controls::tcas(false))},
         // the flows hold START for 3 s: the spring-loaded switch returns to ON in the simulator, one action set
         // cannot hold it
         {"apuStart", "APU START", flat(controls::apuStart())},

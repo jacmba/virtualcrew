@@ -57,7 +57,8 @@ WEB_PORT = 47821  # web panel of the testbench (the application uses 47820)
 WEB = f"http://127.0.0.1:{WEB_PORT}"
 GROUPS = ("main", "settings", "web", "installer")
 QT_SHOTS = ("main-preflight", "main-checklist", "main-phase", "main-briefing",
-            "settings-top", "settings-crew", "settings-buttons", "settings-aircraft", "settings-bottom")
+            "settings-top", "settings-crew", "settings-buttons", "settings-aircraft", "settings-bottom",
+            "settings-aircraft-controls")
 
 APPROACH_VALUES = {  # label (start of it, lower case) -> value typed in the briefing form
     "runway": "27L", "approach": "ILS", "minimums": "200", "landing flaps": "30", "autobrake": "2", "vref": "135",

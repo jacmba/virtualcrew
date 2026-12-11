@@ -12,8 +12,19 @@ void SimulatedCabinPanel::setCabinReady(bool ready) {
     simulator_.setValue(CABIN_READY, ready ? 1.0 : 0.0);
 }
 
-void SimulatedCabinPanel::setVirtualPurserEnabled(bool enabled) {
-    simulator_.setValue(VIRTUAL_PURSER, enabled ? 1.0 : 0.0);
+void SimulatedCabinPanel::readVirtualPurser(ReadDone done) {
+    done(std::vector<app::PurserSetting>{{"virtual_purser", simulator_.value(VIRTUAL_PURSER) != 0.0}});
+}
+
+void SimulatedCabinPanel::writeVirtualPurser(std::vector<app::PurserSetting> settings, WriteDone done) {
+    done(writeVirtualPurserBlocking(settings, 0));
+}
+
+bool SimulatedCabinPanel::writeVirtualPurserBlocking(const std::vector<app::PurserSetting>& settings, int) {
+    for (const auto& setting : settings) {
+        simulator_.setValue(VIRTUAL_PURSER, setting.on ? 1.0 : 0.0);
+    }
+    return true;
 }
 
 void initializeParkedFenix(SimulatedAircraft& simulator, bool night) {
@@ -97,6 +108,15 @@ void initializeParkedFenix(SimulatedAircraft& simulator, bool night) {
     set(var::ElevatorPosition, 0.0);
     set(var::AileronPosition, 0.0);
     set(var::RudderPosition, 0.0);
+    // the brake pedals and the sidestick released, the APU not available, the yellow pump and the anti-ice off, the wing tanks
+    // balanced (gallons, about 6800 kg)
+    for (const auto name : {var::BrakeLeft, var::BrakeRight, var::FenixBrakeLeft, var::FenixBrakeRight, var::SidestickPitch,
+                            var::SidestickRoll, var::ApuAvail, var::YellowElecPump, var::WingAntiIce, var::Engine1AntiIce,
+                            var::Engine2AntiIce}) {
+        set(name, 0.0);
+    }
+    set(var::FuelLeftMain, 1120.0);
+    set(var::FuelRightMain, 1120.0);
     set(var::SpoilersLeft, 0.0);
     set(var::Reverser1, 0.0);
     set(var::Reverser2, 0.0);

@@ -202,7 +202,8 @@ int main(int argc, char* argv[]) {
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
-    registry.add(std::make_unique<vc::a32x::A32xModule>(std::make_shared<vc::testbench::SimulatedCabinPanel>(simulator)));
+    auto cabinPanel = std::make_shared<vc::testbench::SimulatedCabinPanel>(simulator);
+    registry.add(std::make_unique<vc::a32x::A32xModule>(cabinPanel));
 
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;
@@ -214,6 +215,7 @@ int main(int argc, char* argv[]) {
 
     vc::app::CrewSession session(simulator, voices, settings, clock, registry, &buttons);
     session.attachVoiceRecognition(&recognizer, &softMute, &diagnostics);
+    session.attachVirtualPurser(cabinPanel.get(), "a32x");  // the simulated Virtual Purser of the Fenix
 
     if (offscreen && !screenshotMode) {
         voices.setVolume(0.0);  // web panel mode: the crew is driven by requests and must not be heard
@@ -258,6 +260,7 @@ int main(int argc, char* argv[]) {
         }
         exitCode = QApplication::exec();
         ticker.stop();
+        session.shutdown();
         session.setWindowRequestObserver(nullptr);
     }
     return exitCode;

@@ -142,6 +142,34 @@ void FlightScenario::followStartSwitches(double dt) {
     }
 }
 
+void FlightScenario::followFenixApu(double dt) {
+    namespace var = a32x::var;
+    const bool master = aircraft_.value(std::string(var::ApuMaster)) > 0.5;
+    const double counter = aircraft_.value(std::string(var::ApuStart));
+    if (!master) {
+        apuMasterSeconds_ = 0.0;
+        apuStartingSeconds_ = -1.0;
+        aircraft_.setValue(std::string(var::ApuAvail), 0.0);
+    } else {
+        apuMasterSeconds_ += dt;
+    }
+    if (counter > apuStartCounter_) {
+        // a press (the click adds the press and the release): accepted only after the flap time, not while already running
+        if (master && apuMasterSeconds_ >= APU_FLAP_SECONDS && apuStartingSeconds_ < 0.0 &&
+            aircraft_.value(std::string(var::ApuAvail)) < 0.5) {
+            apuStartingSeconds_ = 0.0;
+        }
+    }
+    apuStartCounter_ = counter;
+    if (apuStartingSeconds_ >= 0.0) {
+        apuStartingSeconds_ += dt;
+        if (apuStartingSeconds_ >= APU_START_SECONDS) {
+            aircraft_.setValue(std::string(var::ApuAvail), 1.0);
+            apuStartingSeconds_ = -1.0;
+        }
+    }
+}
+
 void FlightScenario::followFenixEngines(double dt) {
     namespace var = a32x::var;
     struct Engine {
@@ -279,6 +307,7 @@ void FlightScenario::tick(qint64 elapsedMs) {
     };
 
     if (airframe_ == Airframe::A320) {
+        followFenixApu(dt);
         if (followStartSwitches_) {
             followFenixEngines(dt);
         }

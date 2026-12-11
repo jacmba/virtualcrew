@@ -36,11 +36,17 @@ inline constexpr std::string_view Engine1Combustion = "A:GENERAL ENG COMBUSTION:
 inline constexpr std::string_view Engine2Combustion = "A:GENERAL ENG COMBUSTION:2";
 inline constexpr std::string_view Qnh = "A:KOHLSMAN SETTING MB:1";
 inline constexpr std::string_view FuelQuantity = "A:FUEL TOTAL QUANTITY WEIGHT";
+/** Left and right wing tanks, gallons (only compared with each other for "balanced"). Unverified: the Fenix may not drive them */
+inline constexpr std::string_view FuelLeftMain = "A:FUEL TANK LEFT MAIN QUANTITY";
+inline constexpr std::string_view FuelRightMain = "A:FUEL TANK RIGHT MAIN QUANTITY";
 /** Ground spoilers, percent. Unverified: the Fenix may not drive the stock spoiler simvar */
 inline constexpr std::string_view SpoilersLeft = "A:SPOILERS LEFT POSITION";
 /** Thrust reversers, percent deployed. Unverified: the Fenix may not drive the stock reverser simvar */
 inline constexpr std::string_view Reverser1 = "A:TURB ENG REVERSE NOZZLE PERCENT:1";
 inline constexpr std::string_view Reverser2 = "A:TURB ENG REVERSE NOZZLE PERCENT:2";
+/** Brake pedals, 0..1 (percent over 100). UNVERIFIED: the Fenix may not drive the stock brake position simvars */
+inline constexpr std::string_view BrakeLeft = "A:BRAKE LEFT POSITION";
+inline constexpr std::string_view BrakeRight = "A:BRAKE RIGHT POSITION";
 /** Control surfaces, -1..+1 (percent over 100). Unverified signs: elevator + is down, aileron + is right, rudder + is right */
 inline constexpr std::string_view ElevatorPosition = "A:ELEVATOR POSITION";
 inline constexpr std::string_view AileronPosition = "A:AILERON POSITION";
@@ -103,7 +109,23 @@ inline constexpr std::string_view FuelPumps[] = {"L:S_OH_FUEL_LEFT_1", "L:S_OH_F
                                                 "L:S_OH_FUEL_CENTER_2"};     // unverified
 inline constexpr std::string_view Pack1 = "L:S_OH_PNEUMATIC_PACK_1";        // unverified
 inline constexpr std::string_view Pack2 = "L:S_OH_PNEUMATIC_PACK_2";        // unverified
-inline constexpr std::string_view ApuStart = "L:S_OH_ELEC_APU_START";        // press counter
+inline constexpr std::string_view ApuStart = "L:S_OH_ELEC_APU_START";        // press counter (a click: press + release, +2)
+/** APU START pushbutton, AVAIL lamp (upper half): the APU is running and available. Unverified lamp name (pattern of EXT PWR) */
+inline constexpr std::string_view ApuAvail = "L:I_OH_ELEC_APU_START_U";
+/** Yellow electric hydraulic pump pushbutton, 1 = ON. Unverified */
+inline constexpr std::string_view YellowElecPump = "L:S_OH_HYD_YELLOW_ELEC_PUMP";
+/** Anti-ice pushbuttons, 1 = ON. Unverified */
+inline constexpr std::string_view WingAntiIce = "L:S_OH_PNEUMATIC_WING_ANTI_ICE";
+inline constexpr std::string_view Engine1AntiIce = "L:S_OH_PNEUMATIC_ENG1_ANTI_ICE";
+inline constexpr std::string_view Engine2AntiIce = "L:S_OH_PNEUMATIC_ENG2_ANTI_ICE";
+/**
+ * Pedals of the captain and sidestick of the captain as the Fenix reads them (analogue inputs, names from the research notes,
+ * UNVERIFIED in the simulator, scale assumed 0..1 for the pedals and -1..+1 for the sidestick). Read next to the stock surfaces.
+ */
+inline constexpr std::string_view FenixBrakeLeft = "L:N_FC_BRAKE_LEFT_CAPT";
+inline constexpr std::string_view FenixBrakeRight = "L:N_FC_BRAKE_RIGHT_CAPT";
+inline constexpr std::string_view SidestickPitch = "L:N_FC_SIDESTICK_CAPT_PITCH";
+inline constexpr std::string_view SidestickRoll = "L:N_FC_SIDESTICK_CAPT_ROLL";
 /** EXT PWR pushbutton: a press counter, momentary (the ground power is connected through the EFB or GSX) */
 inline constexpr std::string_view ExtPwr = "L:S_OH_ELEC_EXT_PWR";
 /** EXT PWR AVAIL lamp (upper half of the pushbutton): ground power connected. Unverified name and behaviour */

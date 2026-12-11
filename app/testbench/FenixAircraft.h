@@ -1,6 +1,7 @@
 #pragma once
 
 #include "application/ports/CabinPanelPort.h"
+#include "application/ports/VirtualPurserPort.h"
 
 namespace vc::testbench {
 
@@ -18,7 +19,7 @@ void initializeParkedFenix(SimulatedAircraft& simulator, bool night = false);
  * The FAP of the Fenix without a network: CABIN READY and the virtual purser switch are variables of the simulated aircraft
  * ("SIM:FENIX CABIN READY", "SIM:FENIX VIRTUAL PURSER"), so the timeline shows them as it shows the other state changes.
  */
-class SimulatedCabinPanel final : public app::CabinPanelPort {
+class SimulatedCabinPanel final : public app::CabinPanelPort, public app::VirtualPurserPort {
 public:
     static constexpr const char* CABIN_READY = "SIM:FENIX CABIN READY";
     static constexpr const char* VIRTUAL_PURSER = "SIM:FENIX VIRTUAL PURSER";
@@ -26,7 +27,10 @@ public:
     explicit SimulatedCabinPanel(SimulatedAircraft& simulator) : simulator_(simulator) {}
 
     void setCabinReady(bool ready) override;
-    void setVirtualPurserEnabled(bool enabled) override;
+    /** The purser is one setting of the simulated aircraft, "virtual_purser" */
+    void readVirtualPurser(ReadDone done) override;
+    void writeVirtualPurser(std::vector<app::PurserSetting> settings, WriteDone done) override;
+    bool writeVirtualPurserBlocking(const std::vector<app::PurserSetting>& settings, int timeoutMs) override;
 
 private:
     SimulatedAircraft& simulator_;

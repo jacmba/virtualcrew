@@ -8,6 +8,7 @@
 #include "application/AircraftRegistry.h"
 #include "application/CrewCommands.h"
 #include "application/SpeechQueue.h"
+#include "application/VirtualPurserControl.h"
 #include "application/VoiceControl.h"
 #include "application/ports/ButtonInputPort.h"
 #include "application/ports/FlightPlanPort.h"
@@ -71,6 +72,14 @@ public:
     void setWindowRequestObserver(WindowRequestObserver* observer) { windowObserver_ = observer; }
 
     /**
+     * The virtual purser of the aircraft of the module `moduleId` (the Fenix): switched off for the session while the cabin
+     * crew setting is on and that aircraft is loaded, and put back afterwards (see VirtualPurserControl). Optional.
+     */
+    void attachVirtualPurser(VirtualPurserPort* port, std::string moduleId);
+    /** The application closes: what was switched off in the aircraft is put back (waits a second at most) */
+    void shutdown();
+
+    /**
      * Connects the voice recognition (optional): the speech recognizer, the observer of the soft mute button and the
      * diagnostic log. Without a recognizer the Voice recognition mode reports that it is not available.
      */
@@ -119,6 +128,7 @@ private:
     };
 
     void detectAircraft();
+    void updateVirtualPurser(domain::TimeMs now);
     void checkInputEvents(domain::TimeMs now);
     void activate(const AircraftModule* module);
     void bindButtons();
@@ -231,6 +241,8 @@ private:
     /** The text of each phrase that asks for a briefing and the briefing it asks for */
     std::vector<std::pair<std::string, domain::BriefingKind>> briefingStartKinds_;
     DiagnosticLog* diagnostics_ = nullptr;
+    std::unique_ptr<VirtualPurserControl> purser_;
+    std::string purserModuleId_;
     AircraftReader reader_;
 
     std::optional<AircraftIdentity> aircraft_;

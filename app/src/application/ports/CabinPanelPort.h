@@ -16,12 +16,6 @@ public:
      * the panel allows it (the button is only available when the cabin systems are powered).
      */
     virtual void setCabinReady(bool ready) = 0;
-
-    /**
-     * Switches the aircraft's own cabin announcements (the virtual purser of the Fenix) on or off for this session,
-     * without changing the settings the user has saved. Not used until the user has asked for it.
-     */
-    virtual void setVirtualPurserEnabled(bool enabled) = 0;
 };
 
 }  // namespace vc::app

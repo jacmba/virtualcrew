@@ -425,3 +425,30 @@ Timing/conditions to encode:
 - Parking: engine shutdown after >= 3 min cool-down; beacon OFF after N2 spooled down.
 - Engine warm-up: 2 minutes at idle before high power; ENGINE masters ON only after all amber crosses/bleed available.
 - Because the document does not print the checklist content, the checklist module must use the public research wording until the user supplies the actual card text.
+
+## 9. SOP checklist structure implemented in the Fenix module (after a real flight)
+
+The module follows the Airbus SOP list of normal checklists of the operator (item names only; the wording of the private documents is not copied):
+
+| Checklist | Trigger in the phase machine / PRIMARY | Items |
+|---|---|---|
+| COCKPIT PREPARATION | Phase Before start | aircraft acceptance, fuel quantity (kg, balanced), seat belts, ADIRS, baro ref QNH |
+| BEFORE START | Before start flow done (it follows the captain switching the BEACON on) | parking brake, T.O. data, windows, PED, doors, beacon |
+| AFTER START | After start flow done | anti ice, ECAM status, pitch trim, rudder trim |
+| TAXI | After the brake check and the flight control check | flight controls, flaps setting, FMA, radar and predictive windshear, ECAM memo, EFB |
+| LINE-UP | Line-up flow done | cabin, takeoff runway, TCAS, packs |
+| APPROACH | Descent / arrival briefing done | baro ref, seat belts, minimum, autobrake, EFB |
+| LANDING | Gear down and landing CONF | cabin, go around altitude, ECAM memo |
+| AFTER LANDING | After landing flow done (single item: radar and predictive windshear OFF) | radar and PWS |
+| PARKING | Engines off, beacon off, Shutdown flow done | radar and PWS, parking brake, engines, exterior lights, fuel pumps, Y elec pump, PED |
+| SECURING THE AIRCRAFT | Secure flow done (last flight) | ADIRS, oxygen, emergency exit lights, EFB, batteries |
+
+Notes:
+- There is no AFTER TAKEOFF checklist: the climb phase starts when the clean configuration flow is done.
+- Items that depend on the configuration are answered with the actual configuration (never "as required"). The PM announces "<name> checklist complete".
+- Decisions: the FO never touches the beacon (the Before start flow follows the captain switching it on); the fuel pumps are the captain's call in the preparation and are switched off by the FO only in the Shutdown flow, which waits for the engines off and the beacon off; the APU is started after landing with the master and, 20 s later, a START click; the APU bleed comes on with the parking brake when the APU is available; the taxi lights are switched off on the captain's request ("Taxi lights off") after the AFTER LANDING checklist.
+- Wing lights: never switched off on the ground at night (useful at the stand and during the taxi); the only switch-offs are the climb through 10000 ft and the Secure flow.
+- SSR policy (transponder only): VATSIM: ALT RPTG ON and XPDR ON (not AUTO) in the Before start flow, XPDR STBY in the Shutdown flow. IVAO: the same at the line-up and STBY after landing. TCAS, whatever the policy: TA/RA in the line-up flow, STBY in the after landing flow.
+- Brake check: the PF says "Brake check" when the taxi starts; the PM answers "Pressure zero" once both pedals have been pressed at least 30 percent. The pedal variables are unverified (A:BRAKE LEFT/RIGHT POSITION and L:N_FC_BRAKE_LEFT/RIGHT_CAPT).
+- Flight control check: pitch (sidestick/elevator full up, full down, neutral), roll (full left, full right, neutral) and rudder (full left, full right, neutral). Elevator and sidestick signs and scales are unverified.
+- Unverified variables introduced: brake pedals, sidestick pitch/roll, APU AVAIL lamp (L:I_OH_ELEC_APU_START_U), yellow electric pump, anti-ice switches, wing tank fuel quantities, pitch trim readback (CG percent).
