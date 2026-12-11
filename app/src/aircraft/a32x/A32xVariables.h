@@ -165,6 +165,40 @@ inline constexpr std::string_view Ap1 = "L:S_FCU_AP1";                         /
 inline constexpr std::string_view FlightDirector1 = "L:S_FCU_EFIS1_FD";        // press counter
 inline constexpr std::string_view FlightDirector2 = "L:S_FCU_EFIS2_FD";
 
+// --- EFIS control panels, cleaned up in the after landing flow -----------------------------------------------------------
+// The buttons are press counters (one click = + 2), the lamps (L:I_FCU_EFISn_*) tell whether the button is on. The FD and LS
+// lamps of EFIS 1 are documented in docs/research/fenix-a32x-interface.md (not probed live); everything else here follows the
+// same naming for the other buttons and for the EFIS 2 side, UNVERIFIED. The arrays go first officer (EFIS 2) then captain
+// (EFIS 1), the order the flow works in.
+inline constexpr std::string_view LampFd1 = "L:I_FCU_EFIS1_FD";
+inline constexpr std::string_view LampFd2 = "L:I_FCU_EFIS2_FD";  // UNVERIFIED (pattern)
+inline constexpr std::string_view Ls1 = "L:S_FCU_EFIS1_LS";
+inline constexpr std::string_view Ls2 = "L:S_FCU_EFIS2_LS";      // UNVERIFIED (pattern)
+inline constexpr std::string_view LampLs1 = "L:I_FCU_EFIS1_LS";
+inline constexpr std::string_view LampLs2 = "L:I_FCU_EFIS2_LS";  // UNVERIFIED (pattern)
+
+/** A pushbutton of an EFIS control panel and the lamp that shows it on */
+struct EfisButton {
+    std::string_view button;
+    std::string_view lamp;
+};
+inline constexpr EfisButton FlightDirectors[] = {{FlightDirector2, LampFd2}, {FlightDirector1, LampFd1}};
+inline constexpr EfisButton LocalizerScales[] = {{Ls2, LampLs2}, {Ls1, LampLs1}};
+/** CSTR, WPT, VOR.D, NDB, ARPT of EFIS 2 then of EFIS 1: S_FCU_EFISn_<CSTR|WPT|VORD|NDB|ARPT> and I_FCU_EFISn_<same>. UNVERIFIED */
+inline constexpr EfisButton EfisOptions[] = {
+    {"L:S_FCU_EFIS2_CSTR", "L:I_FCU_EFIS2_CSTR"}, {"L:S_FCU_EFIS2_WPT", "L:I_FCU_EFIS2_WPT"},
+    {"L:S_FCU_EFIS2_VORD", "L:I_FCU_EFIS2_VORD"}, {"L:S_FCU_EFIS2_NDB", "L:I_FCU_EFIS2_NDB"},
+    {"L:S_FCU_EFIS2_ARPT", "L:I_FCU_EFIS2_ARPT"}, {"L:S_FCU_EFIS1_CSTR", "L:I_FCU_EFIS1_CSTR"},
+    {"L:S_FCU_EFIS1_WPT", "L:I_FCU_EFIS1_WPT"},   {"L:S_FCU_EFIS1_VORD", "L:I_FCU_EFIS1_VORD"},
+    {"L:S_FCU_EFIS1_NDB", "L:I_FCU_EFIS1_NDB"},   {"L:S_FCU_EFIS1_ARPT", "L:I_FCU_EFIS1_ARPT"},
+};
+/**
+ * The ADF/VOR selectors of the two EFIS (the switches of the two needles on the ND): S_FCU_EFISn_NAV1 and _NAV2, 3 positions
+ * VOR / OFF / ADF as on the real panel. UNVERIFIED: the values are not probed, OFF is taken as the middle one (position::EfisNavOff)
+ */
+inline constexpr std::string_view EfisNavSelectors[] = {"L:S_FCU_EFIS2_NAV1", "L:S_FCU_EFIS2_NAV2", "L:S_FCU_EFIS1_NAV1",
+                                                        "L:S_FCU_EFIS1_NAV2"};
+
 // --- FCU of the orders by voice (A32xAutoflight.h) ----------------------------------------------------------------------
 // Confirmed live (docs/research/fenix-a32x-interface.md, write test): S_FCU_AP1 + 1 engaged AP1, E_FCU_SPEED + 1 raised the
 // FCU speed. Everything else in this section is UNVERIFIED: the names come from the research notes (HubHop, msfs-blind-
@@ -279,6 +313,8 @@ inline constexpr int XpdrOn = 2;
 inline constexpr int RadarSys1 = 0;
 inline constexpr int RadarOff = 1;
 inline constexpr int RadarSys2 = 2;
+/** ADF/VOR selector of the EFIS (VOR / OFF / ADF): OFF is the middle position. UNVERIFIED */
+inline constexpr int EfisNavOff = 1;
 }  // namespace position
 
 /** Flaps lever of the Fenix: S_FC_FLAPS */

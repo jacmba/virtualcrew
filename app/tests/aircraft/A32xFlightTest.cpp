@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -118,7 +119,7 @@ public:
         run(3000);
     }
 
-    void settle() { run(60000); }
+    void settle() { run(75000); }  // the longest flow (after landing) lasts about a minute
 
     void brief(domain::BriefingKind kind, domain::BriefingValues values) {
         auto output = crew_.performBriefing(kind, values, now_, aircraft_, domain::Seat::FirstOfficer);
@@ -176,6 +177,11 @@ public:
             }
         }
         return result;
+    }
+    /** Position of the first write to a variable among all the writes, -1 if none */
+    [[nodiscard]] int firstWrite(std::string_view name) const {
+        const auto it = std::find_if(writes_.begin(), writes_.end(), [name](const auto& write) { return write.first == name; });
+        return it == writes_.end() ? -1 : static_cast<int>(it - writes_.begin());
     }
     domain::Crew& crew() { return crew_; }
 
@@ -1850,6 +1856,102 @@ TEST(A32xFlight, TheTcasGoesToStandbyAfterLandingAndTheTransponderOnlyWithIvao) 
         flight.settle();
         EXPECT_EQ(flight.value(var::TcasMode), 0.0) << (ivao ? "IVAO" : "VATSIM");
         EXPECT_EQ(flight.value(var::XpdrOperation), ivao ? 0.0 : 2.0);
+    }
+}
+
+namespace {
+
+/** Runs the after landing flow of a landing just vacated */
+void afterLanding(Flight& flight) {
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::FlightDirectors),
+                                std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            flight.set(entry.button, 0);  // the press counters
+        }
+    }
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Landing);
+    flight.set(var::OnGround, 1);
+    flight.set(var::GroundSpeed, 20);
+    flight.set(var::Speedbrake, 1);
+    flight.run(1000);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterLanding);
+    flight.settle();
+}
+
+}  // namespace
+
+TEST(A32xFlight, AfterLandingSwitchesOffTheFlightDirectorsTheLsTheEfisOptionsAndTheAdfVorThatAreOn) {
+    Flight flight;
+    // everything on the two EFIS control panels is on, as after an ILS approach with the needles displayed; the first
+    // officer's EFIS 2 CSTR and the captain's NDB are off already
+    for (const auto& entry : var::FlightDirectors) {
+        flight.set(entry.lamp, 1);
+    }
+    for (const auto& entry : var::LocalizerScales) {
+        flight.set(entry.lamp, 1);
+    }
+    for (const auto& entry : var::EfisOptions) {
+        flight.set(entry.lamp, 1);
+    }
+    flight.set("L:I_FCU_EFIS2_CSTR", 0);
+    flight.set("L:I_FCU_EFIS1_NDB", 0);
+    for (const auto selector : var::EfisNavSelectors) {
+        flight.set(selector, a32x::position::EfisNavOff);
+    }
+    flight.set(var::EfisNavSelectors[0], 0);  // EFIS 2 NAV1 on a needle
+    flight.set(var::EfisNavSelectors[3], 2);  // EFIS 1 NAV2 on a needle
+    flight.set(var::Ap1, 0);
+    flight.set(var::Athr, 0);
+    afterLanding(flight);
+
+    for (const auto& entry : var::FlightDirectors) {
+        EXPECT_EQ(flight.writes(entry.button).size(), 2u) << entry.button;  // one click each
+    }
+    for (const auto& entry : var::LocalizerScales) {
+        EXPECT_EQ(flight.writes(entry.button).size(), 2u) << entry.button;
+    }
+    for (const auto& entry : var::EfisOptions) {
+        const bool off = entry.lamp == "L:I_FCU_EFIS2_CSTR" || entry.lamp == "L:I_FCU_EFIS1_NDB";
+        EXPECT_EQ(flight.writes(entry.button).size(), off ? 0u : 2u) << entry.button;
+    }
+    EXPECT_EQ(flight.writes(var::EfisNavSelectors[0]), std::vector<double>{a32x::position::EfisNavOff});
+    EXPECT_EQ(flight.writes(var::EfisNavSelectors[3]), std::vector<double>{a32x::position::EfisNavOff});
+    EXPECT_TRUE(flight.writes(var::EfisNavSelectors[1]).empty());
+    EXPECT_TRUE(flight.writes(var::EfisNavSelectors[2]).empty());
+    // the first officer's side first, then the captain's
+    ASSERT_GE(flight.firstWrite(var::FlightDirector2), 0);
+    EXPECT_LT(flight.firstWrite(var::FlightDirector2), flight.firstWrite(var::FlightDirector1));
+    // the autopilot and the autothrottle are never touched; the APU still starts
+    EXPECT_TRUE(flight.writes(var::Ap1).empty());
+    EXPECT_TRUE(flight.writes(var::Ap2).empty());
+    EXPECT_TRUE(flight.writes(var::Athr).empty());
+    EXPECT_EQ(flight.writes(var::ApuStart).size(), 2u);
+}
+
+TEST(A32xFlight, AfterLandingPressesNothingOnTheEfisPanelsWhenEverythingIsOffAlready) {
+    Flight flight;
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::FlightDirectors),
+                                std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            flight.set(entry.lamp, 0);
+        }
+    }
+    for (const auto selector : var::EfisNavSelectors) {
+        flight.set(selector, a32x::position::EfisNavOff);
+    }
+    afterLanding(flight);
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::FlightDirectors),
+                                std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            EXPECT_TRUE(flight.writes(entry.button).empty()) << entry.button;
+        }
+    }
+    for (const auto selector : var::EfisNavSelectors) {
+        EXPECT_TRUE(flight.writes(selector).empty()) << selector;
     }
 }
 

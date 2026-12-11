@@ -1,5 +1,6 @@
 #include "FenixAircraft.h"
 
+#include <span>
 #include <string>
 
 #include "SimulatedAircraft.h"
@@ -76,6 +77,20 @@ void initializeParkedFenix(SimulatedAircraft& simulator, bool night) {
     // the press counters and the lamps start at 0
     for (const auto name : {var::EcamTo, var::ApuStart, var::ExtPwr, var::Ap1, var::FlightDirector1, var::FlightDirector2}) {
         set(name, 0.0);
+    }
+    // the EFIS control panels: the buttons and their lamps off, the ADF/VOR selectors at OFF
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            set(entry.button, 0.0);
+            set(entry.lamp, 0.0);
+        }
+    }
+    for (const auto& entry : var::FlightDirectors) {
+        set(entry.lamp, 0.0);
+    }
+    for (const auto selector : var::EfisNavSelectors) {
+        set(selector, a32x::position::EfisNavOff);
     }
     for (const auto name : var::Autobrake) {
         set(name, 0.0);

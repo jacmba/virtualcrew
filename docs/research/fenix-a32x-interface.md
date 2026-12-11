@@ -260,6 +260,7 @@ Note: a forum post reported `I_OH_ELEC_BAT1_L` reading 0 via WASM in a V1-era bu
 | Baro STD/QNH: counter `S_FCU_EFISn_BARO_STD`; **PULL = STD (+1), PUSH = QNH (-1)**; read state from `I_FCU_EFISn_QNH` (0 = STD, 1 = QNH). Do not read the counter | | | C |
 | `N_FCU_EFISn_BARO_HPA`, `N_FCU_EFISn_BARO_INCH` | baro readout | R | C |
 | `I_FCU_EFIS1_FD`, `I_FCU_EFIS1_LS` (button on-lights, not faults), `I_FCU_EFISn_WPT/VORD/NDB/CSTR/ARPT` | | R | C |
+| After landing cleanup of the EFIS panels (used by the A32x flow, all UNVERIFIED live): buttons `S_FCU_EFISn_FD/LS/CSTR/WPT/VORD/NDB/ARPT` are press counters (one click = +2, state from the lamp `I_FCU_EFISn_<same>`, lit > 0.5); `I_FCU_EFIS2_FD/LS` names follow the EFIS 1 pattern. ADF/VOR selectors `S_FCU_EFISn_NAV1/NAV2`: 3 positions VOR / OFF / ADF as on the real panel; the flow writes the middle value (1) for OFF, the real values are to be probed | | P / R | U |
 | `S_MIP_AUTOLAND_CAPT/FO` + `I_MIP_AUTOLAND_CAPT/FO` | AUTOLAND lamp | P/R | C |
 | `S_MIP_MASTER_WARNING_CAPT/FO`, `S_MIP_MASTER_CAUTION_CAPT/FO` (pushbuttons), lamps `I_MIP_MASTER_WARNING_CAPT/FO` (0 off, **lit reads 2 on V3**; accept any non-zero), `I_MIP_MASTER_CAUTION_CAPT/FO` (lit reads 1) | | P/R | C |
 | `S_MIP_CHRONO_CAPT/FO`, clock: `S_MIP_CLOCK_CHR/RST/ET/UTC/SET`, `E_MIP_CLOCK_SET`, `N_MIP_CLOCK_CHRONO`, `N_MIP_CLOCK_ELAPSED` | | | C name |

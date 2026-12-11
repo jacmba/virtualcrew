@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <span>
 #include <utility>
 
 #include "aircraft/a32x/A32xVariables.h"
@@ -238,6 +239,19 @@ void SimulatedAircraft::applyFenixVariable(const domain::CockpitAction& action) 
         if (action.name == counter && action.kind == domain::CockpitAction::Kind::StepVariable) {
             setValue(std::string(lamp), action.value > 0.0 ? 0.0 : 1.0);
             return;
+        }
+    }
+    // EFIS pushbuttons (FD, LS, CSTR...): each press toggles the lamp of the button
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::FlightDirectors),
+                                std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            if (action.name == entry.button) {
+                if (pressed) {
+                    setValue(std::string(entry.lamp), value(std::string(entry.lamp)) > 0.5 ? 0.0 : 1.0);
+                }
+                return;
+            }
         }
     }
     // autobrake pushbuttons: pressing one lights its lamp and puts the others out, pressing the lit one again disarms it

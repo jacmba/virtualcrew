@@ -285,6 +285,20 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                                   }),
                               verify("ANTI ICE ... as required", 2000),
                               verify("BRAKE TEMPERATURE ... checked", 2500),
+                              // the FCU and the EFIS are cleaned up, the first officer side first then the captain's, only
+                              // what is on (the A/THR disengages itself at the touchdown and the autopilots are the pilot
+                              // flying's: neither is touched)
+                              act("FD 1, 2 ... OFF", 2000,
+                                  [](const VariableReader& a) { return controls::efisButtonsOff(a, var::FlightDirectors); },
+                                  [](const VariableReader& a) { return state::anyEfisButtonOn(a, var::FlightDirectors); }),
+                              act("LS 1, 2 ... OFF", 2000,
+                                  [](const VariableReader& a) { return controls::efisButtonsOff(a, var::LocalizerScales); },
+                                  [](const VariableReader& a) { return state::anyEfisButtonOn(a, var::LocalizerScales); }),
+                              act("EFIS OPTIONS ... OFF", 3500,
+                                  [](const VariableReader& a) { return controls::efisButtonsOff(a, var::EfisOptions); },
+                                  [](const VariableReader& a) { return state::anyEfisButtonOn(a, var::EfisOptions); }),
+                              act("ADF/VOR 1, 2 ... OFF", 2000, [](const VariableReader& a) { return controls::efisNavSelectorsOff(a); },
+                                  [](const VariableReader& a) { return state::efisNavSelectorOn(a); }),
                               // the APU: the master, then START 20 s later (the flap needs its time); nothing when the
                               // captain has the master on already
                               act("APU MASTER ... ON, START", 24000, gestures(controls::apuMasterAndStart()),

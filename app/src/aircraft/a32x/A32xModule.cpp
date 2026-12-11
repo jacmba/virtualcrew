@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <span>
 
 #include "A32xAutoflight.h"
 #include "A32xControls.h"
@@ -184,6 +185,18 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
     }
     for (const auto lamp : var::AutobrakeLamp) {
         list.push_back(spec(lamp, "number"));
+    }
+    // the EFIS control panels (after landing flow): the counters and the lamps of the buttons, the ADF/VOR selectors
+    for (const auto& buttons : {std::span<const var::EfisButton>(var::FlightDirectors),
+                                std::span<const var::EfisButton>(var::LocalizerScales),
+                                std::span<const var::EfisButton>(var::EfisOptions)}) {
+        for (const auto& entry : buttons) {
+            list.push_back(spec(entry.button, "number"));
+            list.push_back(spec(entry.lamp, "number"));
+        }
+    }
+    for (const auto selector : var::EfisNavSelectors) {
+        list.push_back(spec(selector, "number"));
     }
     const auto loadSheet = app::crew::loadSheetVariables();
     list.insert(list.end(), loadSheet.begin(), loadSheet.end());

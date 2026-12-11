@@ -164,6 +164,29 @@ Gestures apuMaster(bool on) {
     return set(var::ApuMaster, on ? position::On : position::Off);
 }
 
+Gestures efisButtonsOff(const VariableReader& aircraft, std::span<const var::EfisButton> buttons) {
+    Gestures gestures;
+    for (const auto& entry : buttons) {
+        if (state::switchedOn(aircraft, entry.lamp)) {
+            const auto clicked = click(entry.button, aircraft);
+            gestures.insert(gestures.end(), clicked.begin(), clicked.end());
+        }
+    }
+    return gestures;
+}
+
+Gestures efisNavSelectorsOff(const VariableReader& aircraft) {
+    Gestures gestures;
+    for (const auto selector : var::EfisNavSelectors) {
+        const double current = aircraft.read(selector);
+        if (!std::isnan(current) && std::lround(current) != position::EfisNavOff) {
+            const auto selected = set(selector, position::EfisNavOff);
+            gestures.insert(gestures.end(), selected.begin(), selected.end());
+        }
+    }
+    return gestures;
+}
+
 Gestures extPwrPress() {
     return press(var::ExtPwr);
 }
@@ -423,6 +446,18 @@ bool enginesStable(const VariableReader& aircraft) {
 bool switchedOn(const VariableReader& aircraft, std::string_view name) {
     const double read = aircraft.read(name);
     return !std::isnan(read) && read > 0.5;
+}
+
+bool anyEfisButtonOn(const VariableReader& aircraft, std::span<const var::EfisButton> buttons) {
+    return std::any_of(buttons.begin(), buttons.end(),
+                       [&aircraft](const var::EfisButton& entry) { return switchedOn(aircraft, entry.lamp); });
+}
+
+bool efisNavSelectorOn(const VariableReader& aircraft) {
+    return std::any_of(std::begin(var::EfisNavSelectors), std::end(var::EfisNavSelectors), [&aircraft](std::string_view selector) {
+        const double current = aircraft.read(selector);
+        return !std::isnan(current) && std::lround(current) != position::EfisNavOff;
+    });
 }
 
 bool signsOn(const VariableReader& aircraft) {
