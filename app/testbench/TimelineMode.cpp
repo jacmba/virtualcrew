@@ -1008,10 +1008,9 @@ void Timeline::pilotFenix() {
         descentStarted_ = true;
         pilotAction("Starts the descent (scenario Cruise -> Approach step)");
         scenario_.setHold(FlightScenario::Step::Cruise, false);
-        // the pilots' FCU and EFIS for the ILS: the flight directors, the localizer scales, the airport and waypoint options and
-        // the VOR needles (the first officer's side and the captain's); the after landing flow switches them off again
-        pilotSets(std::string(fx::LampFd1), 1.0, "FD 1 ON");
-        pilotSets(std::string(fx::LampFd2), 1.0, "FD 2 ON");
+        // the pilots' EFIS for the ILS (the flight directors are on since the cockpit preparation): the localizer scales, the
+        // airport and waypoint options and the VOR needles (the first officer's side and the captain's); the after landing flow
+        // switches them off again
         pilotSets(std::string(fx::LampLs1), 1.0, "LS 1 ON (ILS)");
         pilotSets(std::string(fx::LampLs2), 1.0, "LS 2 ON (ILS)");
         pilotSets(std::string(fx::EfisOptions[9].lamp), 1.0, "EFIS 1 ARPT ON");

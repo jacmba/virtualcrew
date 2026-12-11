@@ -175,6 +175,17 @@ Gestures efisButtonsOff(const VariableReader& aircraft, std::span<const var::Efi
     return gestures;
 }
 
+Gestures efisButtonsOn(const VariableReader& aircraft, std::span<const var::EfisButton> buttons) {
+    Gestures gestures;
+    for (const auto& entry : buttons) {
+        if (state::switchedOff(aircraft, entry.lamp)) {
+            const auto clicked = click(entry.button, aircraft);
+            gestures.insert(gestures.end(), clicked.begin(), clicked.end());
+        }
+    }
+    return gestures;
+}
+
 Gestures efisNavSelectorsOff(const VariableReader& aircraft) {
     Gestures gestures;
     for (const auto selector : var::EfisNavSelectors) {
@@ -446,6 +457,16 @@ bool enginesStable(const VariableReader& aircraft) {
 bool switchedOn(const VariableReader& aircraft, std::string_view name) {
     const double read = aircraft.read(name);
     return !std::isnan(read) && read > 0.5;
+}
+
+bool switchedOff(const VariableReader& aircraft, std::string_view name) {
+    const double read = aircraft.read(name);
+    return !std::isnan(read) && read <= 0.5;
+}
+
+bool anyEfisButtonOff(const VariableReader& aircraft, std::span<const var::EfisButton> buttons) {
+    return std::any_of(buttons.begin(), buttons.end(),
+                       [&aircraft](const var::EfisButton& entry) { return switchedOff(aircraft, entry.lamp); });
 }
 
 bool anyEfisButtonOn(const VariableReader& aircraft, std::span<const var::EfisButton> buttons) {

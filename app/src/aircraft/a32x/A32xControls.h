@@ -71,6 +71,8 @@ domain::Gestures apuMasterAndStart();
  * button whose lamp reads on, in the order of the list; nothing for a button already off or a lamp that cannot be read
  */
 domain::Gestures efisButtonsOff(const domain::VariableReader& aircraft, std::span<const var::EfisButton> buttons);
+/** The opposite: one click of each button whose lamp reads off; nothing for a button already on or a lamp that cannot be read */
+domain::Gestures efisButtonsOn(const domain::VariableReader& aircraft, std::span<const var::EfisButton> buttons);
 /** The ADF/VOR selectors of the two EFIS to OFF, those not OFF already */
 domain::Gestures efisNavSelectorsOff(const domain::VariableReader& aircraft);
 /** EXT PWR pushbutton: one press (connects the ground power when it is available, disconnects it when it is on) */
@@ -164,8 +166,12 @@ bool groundSpoilersArmed(const domain::VariableReader& aircraft);
 bool enginesStable(const domain::VariableReader& aircraft);
 /** A switch reads on (not NaN, above 0.5) */
 bool switchedOn(const domain::VariableReader& aircraft, std::string_view name);
+/** A switch or lamp that reads off (one that cannot be read is neither on nor off) */
+bool switchedOff(const domain::VariableReader& aircraft, std::string_view name);
 /** At least one of the EFIS pushbuttons has its lamp on */
 bool anyEfisButtonOn(const domain::VariableReader& aircraft, std::span<const var::EfisButton> buttons);
+/** Whether a lamp of the list reads off (a lamp that cannot be read does not count) */
+bool anyEfisButtonOff(const domain::VariableReader& aircraft, std::span<const var::EfisButton> buttons);
 /** An ADF/VOR selector of an EFIS is known and not at OFF */
 bool efisNavSelectorOn(const domain::VariableReader& aircraft);
 bool signsOn(const domain::VariableReader& aircraft);

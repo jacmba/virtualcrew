@@ -77,6 +77,10 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               act("NO SMOKING ... AUTO", 2000, gestures(controls::noSmokingAuto()),
                                   [](const VariableReader& a) { return !state::noSmokingAuto(a); }),
                               // the fuel pumps are at the discretion of the captain (the departure fuel is his call)
+                              // the flight directors for the flight, those still off (switched off after the last landing)
+                              act("FD 1, 2 ... ON", 2000,
+                                  [](const VariableReader& a) { return controls::efisButtonsOn(a, var::FlightDirectors); },
+                                  [](const VariableReader& a) { return state::anyEfisButtonOff(a, var::FlightDirectors); }),
                               verify("ADIRS, ELEC, HYD panels ... checked", 4000),
                           }},
                      {}});

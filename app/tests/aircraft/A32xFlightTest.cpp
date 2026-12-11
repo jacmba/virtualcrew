@@ -1882,6 +1882,23 @@ void afterLanding(Flight& flight) {
 
 }  // namespace
 
+TEST(A32xFlight, TheCockpitPreparationSwitchesOnTheFlightDirectorsThatAreOff) {
+    for (const bool firstOn : {false, true}) {
+        Flight flight;
+        flight.set(var::FlightDirectors[0].lamp, firstOn ? 1 : 0);
+        flight.set(var::FlightDirectors[1].lamp, 0);
+        for (const auto& entry : var::FlightDirectors) {
+            flight.set(entry.button, 0);  // the press counters
+        }
+        ASSERT_TRUE(flight.crew().startFlight(0));
+        flight.run(60000);
+        ASSERT_TRUE(flight.crew().state().isFlowDone(a32x::flow::CockpitPreparation));
+        // one click each for those off, none for one already on
+        EXPECT_EQ(flight.writes(var::FlightDirectors[0].button).size(), firstOn ? 0u : 2u);
+        EXPECT_EQ(flight.writes(var::FlightDirectors[1].button).size(), 2u);
+    }
+}
+
 TEST(A32xFlight, AfterLandingSwitchesOffTheFlightDirectorsTheLsTheEfisOptionsAndTheAdfVorThatAreOn) {
     Flight flight;
     // everything on the two EFIS control panels is on, as after an ILS approach with the needles displayed; the first
