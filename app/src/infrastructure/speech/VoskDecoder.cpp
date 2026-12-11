@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <chrono>
 
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -55,6 +56,11 @@ void VoskDecoder::createRecognizer() {
                              : api_->recognizerNewGrm(model_, static_cast<float>(SAMPLE_RATE), grammarJson().c_str());
     if (recognizer_ != nullptr) {
         api_->recognizerSetWords(recognizer_, 1);  // per-word confidence and end time
+    } else {
+        // nothing would be heard and nothing would say why
+        qWarning().noquote() << "Speech recognition: the recognizer could not be created ("
+                             << (dictation_ ? QStringLiteral("dictation") : QStringLiteral("grammar of %1 phrases").arg(grammar_.size()))
+                             << ")";
     }
     fed_ = 0;
 }

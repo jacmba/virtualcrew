@@ -35,22 +35,24 @@ bool WindowsButtonInput::update(JoystickButton& button, const std::vector<Joysti
 }
 
 void WindowsButtonInput::logBinding(const char* name, const JoystickButton& button,
-                                    const std::vector<JoystickState>& states) {
+                                    const std::vector<JoystickState>& states, std::string_view note) {
     if (!button.ref) {
         return;
     }
+    const QString origin = note.empty() ? QString() : " (" + QString::fromUtf8(note.data(), static_cast<qsizetype>(note.size())) + ")";
     const auto* state = JoystickReader::resolve(*button.ref, states);
     if (state == nullptr) {
         qWarning().noquote() << "Controller button" << name << "bound to" << QString::fromStdString(button.ref->device)
-                             << "button" << button.ref->button << ": device not found (watching for it)";
+                             << "button" << button.ref->button << ": device not found (watching for it)" + origin;
         return;
     }
     qInfo().noquote() << "Controller button" << name << "bound to device" << QString::fromStdString(state->key)
                       << "'" + QString::fromStdString(state->label) + "' (id" << state->id << ") button"
-                      << button.ref->button;
+                      << button.ref->button << origin;
 }
 
-void WindowsButtonInput::bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) {
+void WindowsButtonInput::bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary,
+                              std::string_view primaryNote, std::string_view secondaryNote) {
     hotkeys_.bind(kPrimaryHotkey, primary.kind == Kind::Keyboard ? primary.value : std::string{});
     hotkeys_.bind(kSecondaryHotkey, secondary.kind == Kind::Keyboard ? secondary.value : std::string{});
 
@@ -65,8 +67,8 @@ void WindowsButtonInput::bind(const app::ButtonBinding& primary, const app::Butt
                 update(*button, states);
             }
         }
-        logBinding("primary", primary_, states);
-        logBinding("secondary", secondary_, states);
+        logBinding("primary", primary_, states, primaryNote);
+        logBinding("secondary", secondary_, states, secondaryNote);
         timer_.start();
     } else {
         timer_.stop();

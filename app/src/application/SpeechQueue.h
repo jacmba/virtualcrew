@@ -3,6 +3,7 @@
 #include <deque>
 #include <functional>
 #include <optional>
+#include <string_view>
 
 #include "application/Settings.h"
 #include "application/ports/VoicePort.h"
@@ -55,6 +56,8 @@ public:
     SpeechQueue(VoicePort& voices, ActionSink executeActions);
 
     void enqueue(domain::Utterances utterances);
+    /** Gestures without a phrase (the correction of a knob that missed its value), starting now */
+    void act(const domain::Gestures& gestures, domain::TimeMs now, std::string_view seed);
     /** Drops the phrases not played yet and stops the current one */
     void clear();
     /** Starts the next phrase when the previous one is finished */

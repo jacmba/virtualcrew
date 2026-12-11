@@ -3,6 +3,8 @@
 #include <string>
 #include <vector>
 
+#include "application/ports/SpeechRecognizerPort.h"
+
 namespace vc::app {
 
 /** Voice recognition as shown by the UIs (part of the read model) */
@@ -30,12 +32,17 @@ struct VoiceStatus {
     BriefingStage briefingStage = BriefingStage::None;
     /** "departure" or "approach" while a briefing is in progress */
     std::string briefingName;
+    /** The microphone is open but delivers no audio or only silence (None: fine, or closed) */
+    MicrophoneProblem microphoneProblem = MicrophoneProblem::None;
     /** The last thing heard, with its verdict, e.g. "gear up (0.98)" */
     std::string lastHeard;
 
     [[nodiscard]] bool muted() const { return hardMuted || softMuted; }
     /** The crew hears the captain */
     [[nodiscard]] bool listening() const { return enabled && available && !muted(); }
+
+    /** The warning to show for the microphone, empty if there is none */
+    [[nodiscard]] std::string microphoneProblemText() const { return app::microphoneProblemText(microphoneProblem); }
 
     bool operator==(const VoiceStatus&) const = default;
 };

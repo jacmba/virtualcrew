@@ -4,6 +4,7 @@
 #include <optional>
 
 #include "application/crew/CabinFacts.h"
+#include "application/crew/PreflightTiming.h"
 #include "domain/Sop.h"
 
 namespace vc::app::crew {
@@ -12,16 +13,19 @@ namespace vc::app::crew {
 inline constexpr domain::TimeMs DOORS_ARMED_DELAY_MS = 12000;
 /** Time after the doors are closed to the jetway being sent away, in milliseconds */
 inline constexpr domain::TimeMs JETWAY_REMOVAL_DELAY_MS = 6000;
-/** Preflight elapsed time of the boarding request (about 20 minutes before the end of the cockpit preparation) */
+/**
+ * Preflight elapsed time of the boarding request (about 20 minutes before the end of the cockpit preparation), for the
+ * reference preflight of 30 minutes: it scales with the preflight of the aircraft (scaledPreflightTime)
+ */
 inline constexpr domain::TimeMs CABIN_READY_AT_MS = 5 * 60 * 1000;
-/** Preflight elapsed time of the boarding announcement (about 5 minutes before the end) */
+/** Preflight elapsed time of the boarding announcement (about 5 minutes before the end), scaled like the above */
 inline constexpr domain::TimeMs BOARDING_WELCOME_AT_MS = 20 * 60 * 1000;
 
 /**
  * The flight attendant during the flight (setting "Cabin crew"): interphone calls to the cockpit with the answers of
  * the pilots, and announcements to the cabin, each once per flight:
  *
- * 1. Preflight, 5 minutes in: door knock, "the cabin is ready, may we start boarding?", the captain approves.
+ * 1. Preflight, 5 minutes in (of a 30 minute preflight, the times scale with the aircraft's): door knock, "the cabin is ready, may we start boarding?", the captain approves.
  * 2. Preflight, 20 minutes in: boarding announcement (PA).
  * 3. Cockpit preparation done (CabinSnapshot::cockpitPreparationDone): the doors are closed (if any is open: key event CLOSE_AIRCRAFT_DOORS) and, 6 s later,
  *    the jetway is sent away (TOGGLE_JETWAY, only if a door was open: a toggle must not request a jetway); then the PA
@@ -61,6 +65,8 @@ private:
     bool descent_ = false;
     bool landingTwoMinutes_ = false;
     bool arrival_ = false;
+    bool takeoffDone_ = false;
+    bool landed_ = false;
 };
 
 }  // namespace vc::app::crew

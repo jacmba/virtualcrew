@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "A32xAutoflight.h"
 #include "A32xControls.h"
 #include "A32xSop.h"
 #include "A32xVariables.h"
@@ -77,6 +78,7 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         spec(var::NoseLight, "number"),
         spec(var::NavLogo, "number"),
         spec(var::Signs, "number"),
+        spec(var::SignsSmoking, "number"),
         spec(var::DomeLight, "number"),
         spec(var::Irs1, "number"),
         spec(var::Irs2, "number"),
@@ -90,6 +92,22 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         spec(var::ApuBleed, "number"),
         spec(var::TcasMode, "number"),
         spec(var::PredictiveWindshear, "number"),
+        spec(var::WeatherRadarSys, "number"),
+        spec(var::WeatherRadarMultiscan, "number"),
+        spec(var::WeatherRadarGcs, "number"),
+        spec(var::XpdrOperation, "number"),
+        spec(var::XpdrAltReporting, "number"),
+        spec(var::TimeOfDay, "enum"),
+        spec(var::TerrainOnNdFo, "number"),
+        spec(var::TerrainOnNdFoLamp, "number"),
+        spec(var::Efis1BaroStd, "number"),
+        spec(var::Efis2BaroStd, "number"),
+        spec(var::Efis1Qnh, "number"),
+        spec(var::Efis2Qnh, "number"),
+        spec(var::Efis1BaroHpa, "number"),
+        spec(var::Efis2BaroHpa, "number"),
+        spec(var::Efis1BaroMode, "number"),
+        spec(var::Efis1BaroInch, "number"),
         spec(var::GearLever, "number"),
         spec(var::Pack1, "number"),
         spec(var::Pack2, "number"),
@@ -101,6 +119,9 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         // press counters: subscribed so that a press can write the counter + 1
         spec(var::EcamTo, "number"),
         spec(var::ApuStart, "number"),
+        spec(var::ExtPwr, "number"),
+        spec(var::ExtPwrAvail, "number"),
+        spec(var::ExtPwrOn, "number"),
         spec(var::Ap1, "number"),
         spec(var::FlightDirector1, "number"),
         spec(var::FlightDirector2, "number"),
@@ -109,6 +130,35 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         spec(var::MasterWarningFo, "number"),
         spec(var::MasterCautionFo, "number"),
         spec(var::FcuAltitude, "number"),
+        // the FCU of the orders by voice: counters are subscribed so that a step can write the counter + n
+        spec(var::EncoderSpeed, "number"),
+        spec(var::EncoderHeading, "number"),
+        spec(var::EncoderAltitude, "number"),
+        spec(var::EncoderVerticalSpeed, "number"),
+        spec(var::KnobSpeed, "number"),
+        spec(var::KnobHeading, "number"),
+        spec(var::KnobAltitude, "number"),
+        spec(var::KnobVerticalSpeed, "number"),
+        spec(var::AltitudeScale, "number"),
+        spec(var::Ap2, "number"),
+        spec(var::Athr, "number"),
+        spec(var::Loc, "number"),
+        spec(var::Appr, "number"),
+        spec(var::Exped, "number"),
+        spec(var::SpeedMach, "number"),
+        spec(var::FcuSpeed, "number"),
+        spec(var::FcuHeading, "number"),
+        spec(var::FcuVerticalSpeed, "number"),
+        spec(var::LampAp1, "number"),
+        spec(var::LampAp2, "number"),
+        spec(var::LampAthr, "number"),
+        spec(var::SpeedManaged, "number"),
+        spec(var::HeadingManaged, "number"),
+        spec(var::AltitudeManaged, "number"),
+        spec(var::MachMode, "number"),
+        spec(var::VerticalSpeedDashed, "number"),
+        spec(var::Heading, "degrees"),
+        spec(var::Mach, "mach"),
         spec(var::PerfV1, "number"),
         spec(var::PerfVr, "number"),
         spec(var::PerfV2, "number"),
@@ -128,17 +178,7 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
 }
 
 std::unique_ptr<domain::Sop> A32xModule::createSop() const {
-    return std::make_unique<A32xSop>();
-}
-
-std::vector<app::AircraftOption> A32xModule::options() const {
-    return {
-        {"ssrPolicy",
-         "SSR policy",
-         {{"vatsim", "VATSIM: TA/RA before start, STBY at the parking"},
-          {"ivao", "IVAO: TA/RA at the line-up, STBY after landing"}},
-         "vatsim"},
-    };
+    return std::make_unique<A32xSop>(cabinPanel_);
 }
 
 std::vector<app::TestAction> A32xModule::testActions() const {
@@ -162,6 +202,11 @@ std::vector<app::TestAction> A32xModule::testActions() const {
 std::vector<app::BriefingField> A32xModule::briefingFields(domain::BriefingKind kind,
                                                            const domain::VariableReader& aircraft) const {
     return a32x::briefingFields(kind, aircraft);
+}
+
+domain::AutoflightPlan A32xModule::planAutoflight(const domain::AutoflightOrder& order,
+                                                  const domain::VariableReader& aircraft, bool correction) const {
+    return a32x::planAutoflight(order, aircraft, correction);
 }
 
 domain::BriefingValues A32xModule::parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript,

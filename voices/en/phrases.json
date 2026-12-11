@@ -999,6 +999,106 @@
     },
     "confFull": {
       "text": "Config full."
+    },
+    "afHeading": {
+      "text": "Heading"
+    },
+    "afAltitude": {
+      "text": "Altitude"
+    },
+    "afSpeed": {
+      "text": "Speed"
+    },
+    "afMach": {
+      "text": "Mach"
+    },
+    "afVerticalSpeed": {
+      "text": "Vertical speed"
+    },
+    "afPoint": {
+      "text": "point"
+    },
+    "afMinus": {
+      "text": "minus"
+    },
+    "afPlus": {
+      "text": "plus"
+    },
+    "afSet": {
+      "text": "set"
+    },
+    "afEngaged": {
+      "text": "engaged"
+    },
+    "afLnav": {
+      "text": "L nav"
+    },
+    "afVnav": {
+      "text": "V nav"
+    },
+    "afLevelChange": {
+      "text": "Level change"
+    },
+    "afHeadingSelect": {
+      "text": "Heading select"
+    },
+    "afVerticalSpeedMode": {
+      "text": "V S"
+    },
+    "afApproach": {
+      "text": "Approach"
+    },
+    "afLocalizer": {
+      "text": "Localizer"
+    },
+    "afAutopilot": {
+      "text": "Autopilot"
+    },
+    "afAutopilotOne": {
+      "text": "Autopilot one"
+    },
+    "afAutopilotTwo": {
+      "text": "Autopilot two"
+    },
+    "afAutothrottle": {
+      "text": "Autothrottle"
+    },
+    "afManagedSpeed": {
+      "text": "Managed speed"
+    },
+    "afSelectedSpeed": {
+      "text": "Selected speed"
+    },
+    "afManagedHeading": {
+      "text": "Managed heading"
+    },
+    "afSelectedHeading": {
+      "text": "Selected heading"
+    },
+    "afManagedAltitude": {
+      "text": "Managed altitude"
+    },
+    "afOpenClimb": {
+      "text": "Open climb"
+    },
+    "afOpenDescent": {
+      "text": "Open descent"
+    },
+    "afExpedite": {
+      "text": "Expedite"
+    },
+    "transitionStandardSet": {
+      "text": "Transition. Standard set."
+    },
+    "transitionQnh": {
+      "text": "Transition. QNH",
+      "speak": "Transition. Q N H"
+    },
+    "transitionAltimeter": {
+      "text": "Transition. Altimeter"
+    },
+    "brTransitionLevel": {
+      "text": "Transition level"
     }
   }
 }

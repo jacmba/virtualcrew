@@ -39,6 +39,7 @@ public:
         ++stops;
     }
     [[nodiscard]] bool running() const override { return isRunning; }
+    [[nodiscard]] app::MicrophoneProblem microphoneProblem() const override { return problem; }
     void setSuspended(bool value) override { suspended = value; }
     [[nodiscard]] std::vector<app::SpeechResult> takeResults() override {
         auto taken = std::move(results);
@@ -58,6 +59,7 @@ public:
 
     bool isAvailable = true;
     bool isRunning = false;
+    app::MicrophoneProblem problem = app::MicrophoneProblem::None;
     bool suspended = false;
     int starts = 0;
     int stops = 0;

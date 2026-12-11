@@ -171,18 +171,19 @@ public:
           }),
           settingsRepository_(settingsFile),
           scenario_(simulator_),
-          fenix_(options.aircraft == "a32x") {
+          fenix_(options.aircraft == "a32x"),
+          cabinPanel_(std::make_shared<SimulatedCabinPanel>(simulator_)) {
         app::Settings settings;
         settings.volume = 0.0;
         settings.cabinCrew = options.cabinCrew;
         settings.dispatcher = options.dispatcher;
         if (options.ivao) {
-            settings.aircraftOptions[fenix_ ? "a32x" : "b38m"]["ssrPolicy"] = "ivao";
+            settings.ssrPolicy = app::SsrPolicy::Ivao;
         }
         settingsRepository_.save(settings);
         settings_ = settings;
         if (fenix_) {
-            registry_.add(std::make_unique<a32x::A32xModule>());
+            registry_.add(std::make_unique<a32x::A32xModule>(cabinPanel_));
             simulator_.setPreset(SimulatedAircraft::PRESET_FENIX_A320);
             scenario_.setAirframe(FlightScenario::Airframe::A320);
         } else {
@@ -297,6 +298,7 @@ private:
             "A:TURB ENG REVERSE NOZZLE PERCENT:1", "A:SPOILERS LEFT POSITION",
             "A:GEAR POSITION:0",              "A:INTERACTIVE POINT OPEN:0",
             "SIM:JETWAY ATTACHED",            "SIM:STAIRS ATTACHED",
+            SimulatedCabinPanel::CABIN_READY,
         };
         static const std::set<std::string> watched = {
             "A:BRAKE PARKING POSITION",       "A:SIM ON GROUND",
@@ -374,6 +376,8 @@ private:
     FlightScenario scenario_;
     /** The Fenix A320 flight (--aircraft a32x) instead of the 737 one */
     bool fenix_;
+    /** The FAP of the Fenix (no network in the testbench), given to the A32X module */
+    std::shared_ptr<SimulatedCabinPanel> cabinPanel_;
     std::unique_ptr<app::CrewSession> session_;
 
     // recorder
@@ -422,6 +426,9 @@ private:
     bool engineStartBegan_ = false;
     bool secondEngineStarted_ = false;
     bool spoilersDisarmed_ = false;
+    /** The captain starts the APU and sets the seat belts himself during the preflight */
+    bool apuStarted_ = false;
+    bool seatBeltsSet_ = false;
 };
 
 void parkAircraft(SimulatedAircraft& simulator, bool night) {
@@ -494,7 +501,7 @@ void parkAircraft(SimulatedAircraft& simulator, bool night) {
 
 void Timeline::initializeCockpit() {
     if (fenix_) {
-        initializeParkedFenix(simulator_);
+        initializeParkedFenix(simulator_, options_.night);
     } else {
         parkAircraft(simulator_, options_.night);
     }
@@ -860,6 +867,21 @@ void Timeline::pilotFenix() {
         session_->signLoadSheet("J. Mba");
     }
 
+    // The captain starts the APU himself (master, START, bleed) about 6 minutes before the end of the preflight and sets
+    // the seat belts before the start: the first officer does neither
+    if (phase == FlightPhase::Preflight && status.preflightDurationS > 0) {
+        if (!apuStarted_ && status.preflightRemainingS <= 360) {
+            apuStarted_ = true;
+            pilotSets(std::string(fx::ApuMaster), 1.0, "APU MASTER ON");
+            pilotSets(std::string(fx::ApuStart), value(fx::ApuStart) + 1.0, "APU START pushed");
+            pilotSets(std::string(fx::ApuBleed), 1.0, "APU BLEED ON");
+        }
+        if (!seatBeltsSet_ && status.preflightRemainingS <= 240) {
+            seatBeltsSet_ = true;
+            pilotSets(std::string(fx::Signs), 1.0, "SEAT BELTS ON");
+        }
+    }
+
     // Departure briefing during the preflight
     if (!briefedTakeoff_ && status.takeoffBriefingAvailable && !status.takeoffBriefingDone &&
         now - t0_ >= 20000 && now - briefTryMs_ >= 5000 && quiet) {
@@ -886,10 +908,11 @@ void Timeline::pilotFenix() {
     if (phase == FlightPhase::Cruise && status.approachBriefingAvailable && !status.approachBriefingDone &&
         held("approachBriefing", quiet && foIdle, 20000)) {
         fire("approachBriefing");
-        pilotAction(std::string("Arrival briefing (runway 09, ILS, minimums 200, CONF FULL, autobrake MED, VAPP 138, "
+        pilotAction(std::string("Arrival briefing (runway 09, transition level FL070, ILS, minimums 200, CONF FULL, autobrake MED, VAPP 138, "
                                 "go-around altitude 3000, ") +
                     (options_.lastFlight ? "last flight YES)" : "last flight NO)"));
         session_->performBriefing(domain::BriefingKind::Approach, {{"runway", "09"},
+                                                                   {"transitionLevel", "70"},
                                                                    {"approach", "ILS"},
                                                                    {"minimums", "200"},
                                                                    {"conf", "FULL"},

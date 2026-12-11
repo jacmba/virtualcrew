@@ -8,7 +8,15 @@
 
 namespace vc::testbench {
 
-void initializeParkedFenix(SimulatedAircraft& simulator) {
+void SimulatedCabinPanel::setCabinReady(bool ready) {
+    simulator_.setValue(CABIN_READY, ready ? 1.0 : 0.0);
+}
+
+void SimulatedCabinPanel::setVirtualPurserEnabled(bool enabled) {
+    simulator_.setValue(VIRTUAL_PURSER, enabled ? 1.0 : 0.0);
+}
+
+void initializeParkedFenix(SimulatedAircraft& simulator, bool night) {
     namespace var = a32x::var;
     const auto set = [&simulator](std::string_view name, double value) { simulator.setValue(std::string(name), value); };
 
@@ -16,7 +24,7 @@ void initializeParkedFenix(SimulatedAircraft& simulator) {
     // cold and dark: batteries, ADIRS, APU, lights and signs off
     for (const auto name : {var::Battery1, var::Battery2, var::Irs1, var::Irs2, var::Irs3, var::ApuMaster, var::ApuBleed,
                             var::Strobe, var::Beacon, var::WingLights, var::RunwayTurnoff, var::NoseLight, var::NavLogo,
-                            var::Signs, var::DomeLight, var::TcasMode, var::EngineMaster1, var::EngineMaster2}) {
+                            var::Signs, var::SignsSmoking, var::DomeLight, var::TcasMode, var::EngineMaster1, var::EngineMaster2}) {
         set(name, 0.0);
     }
     for (const auto pump : var::FuelPumps) {
@@ -27,7 +35,26 @@ void initializeParkedFenix(SimulatedAircraft& simulator) {
     set(var::EngineMode, a32x::position::EngineModeNormal);
     set(var::Pack1, a32x::position::On);
     set(var::Pack2, a32x::position::On);
-    set(var::PredictiveWindshear, a32x::position::On);
+    // weather radar off, the transponder in STBY with ALT RPTG off, the baros in QNH 1017 hPa (29.92 inHg unit: hPa)
+    set(var::WeatherRadarSys, a32x::position::RadarOff);
+    set(var::PredictiveWindshear, a32x::position::Off);
+    set(var::WeatherRadarMultiscan, a32x::position::Off);
+    set(var::WeatherRadarGcs, a32x::position::Off);
+    set(var::XpdrOperation, a32x::position::XpdrStandby);
+    set(var::XpdrAltReporting, a32x::position::Off);
+    set(var::TerrainOnNdFo, 0.0);
+    set(var::TerrainOnNdFoLamp, 0.0);
+    set(var::Efis1BaroStd, 0.0);
+    set(var::Efis2BaroStd, 0.0);
+    set(var::Efis1Qnh, 1.0);
+    set(var::Efis2Qnh, 1.0);
+    set(var::Efis1BaroHpa, 1017.0);
+    set(var::Efis2BaroHpa, 1017.0);
+    set(var::Efis1BaroMode, 1.0);
+    set(var::Efis1BaroInch, 30.03);
+    set(var::TimeOfDay, night ? 3.0 : 1.0);
+    set(SimulatedCabinPanel::CABIN_READY, 0.0);
+    set(SimulatedCabinPanel::VIRTUAL_PURSER, 1.0);
     set(var::ParkingBrake, 1.0);
     set(var::GearLever, 1.0);
     set(var::GearPosition, 1.0);
@@ -36,7 +63,7 @@ void initializeParkedFenix(SimulatedAircraft& simulator) {
     set(var::ThrottleLeft, 2.0);
     set(var::ThrottleRight, 2.0);
     // the press counters and the lamps start at 0
-    for (const auto name : {var::EcamTo, var::ApuStart, var::Ap1, var::FlightDirector1, var::FlightDirector2}) {
+    for (const auto name : {var::EcamTo, var::ApuStart, var::ExtPwr, var::Ap1, var::FlightDirector1, var::FlightDirector2}) {
         set(name, 0.0);
     }
     for (const auto name : var::Autobrake) {
@@ -48,6 +75,24 @@ void initializeParkedFenix(SimulatedAircraft& simulator) {
     for (const auto name : {var::MasterWarningCapt, var::MasterCautionCapt, var::MasterWarningFo, var::MasterCautionFo}) {
         set(name, 0.0);
     }
+    // the ground power unit is connected at the gate: the AVAIL lamp of the EXT PWR pushbutton is on, the ON lamp is off
+    // the FCU: windows managed (dashed), the lamps out, the altitude scale at 100 ft
+    set(var::FcuSpeed, 100.0);
+    set(var::FcuHeading, 0.0);
+    set(var::FcuVerticalSpeed, 0.0);
+    set(var::SpeedManaged, 1.0);
+    set(var::HeadingManaged, 1.0);
+    set(var::AltitudeManaged, 1.0);
+    set(var::MachMode, 0.0);
+    set(var::VerticalSpeedDashed, 1.0);
+    set(var::AltitudeScale, 0.0);
+    for (const auto name : {var::LampAp1, var::LampAp2, var::LampAthr, var::Ap2, var::Athr, var::Loc, var::Appr, var::Exped,
+                            var::SpeedMach, var::KnobSpeed, var::KnobHeading, var::KnobAltitude, var::KnobVerticalSpeed,
+                            var::EncoderSpeed, var::EncoderHeading, var::EncoderAltitude, var::EncoderVerticalSpeed}) {
+        set(name, 0.0);
+    }
+    set(var::ExtPwrAvail, 1.0);
+    set(var::ExtPwrOn, 0.0);
     set(var::Qnh, 1013.0);
     set(var::ElevatorPosition, 0.0);
     set(var::AileronPosition, 0.0);

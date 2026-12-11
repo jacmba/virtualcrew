@@ -14,6 +14,36 @@ namespace vc::infra {
 
 namespace {
 
+/** The OEM key that usually types a character, for a layout that does not have it (Spanish keys, then US punctuation) */
+unsigned fallbackVirtualKey(char32_t character) {
+    switch (character) {
+        case U'\u00BA':  // masculine ordinal, left of 1
+        case U'\u00AA':
+        case U'\\':
+        case U'|': return VK_OEM_5;
+        case U'\u00F1':  // n with tilde
+        case U'\u00D1':
+        case U'`':
+        case U'~': return VK_OEM_3;
+        case U'\u00E7':  // c with cedilla
+        case U'\u00C7':
+        case U'/':
+        case U'?': return VK_OEM_2;
+        case U'\u00A1':  // inverted exclamation mark
+        case U']': return VK_OEM_6;
+        case U'\u00B4':  // acute accent
+        case U'\'':
+        case U'"': return VK_OEM_7;
+        case U';': return VK_OEM_1;
+        case U'=': return VK_OEM_PLUS;
+        case U',': return VK_OEM_COMMA;
+        case U'-': return VK_OEM_MINUS;
+        case U'.': return VK_OEM_PERIOD;
+        case U'[': return VK_OEM_4;
+        default: return 0;
+    }
+}
+
 /** Virtual key of a Qt key, 0 if unknown */
 unsigned virtualKeyOf(Qt::Key key) {
     if (key >= Qt::Key_A && key <= Qt::Key_Z) {
@@ -58,17 +88,26 @@ unsigned virtualKeyOf(Qt::Key key) {
         case Qt::Key_Meta: return VK_LWIN;
         default: break;
     }
-    // Other printable keys (punctuation): the virtual key of the character in the current keyboard layout
-    if (key >= 0x20 && key < 0x7f) {
-        const SHORT scan = VkKeyScanW(static_cast<WCHAR>(key));
-        if (scan != -1) {
-            return static_cast<unsigned>(scan & 0xff);
-        }
+    // Other printable keys (punctuation, and the letters and signs of other layouts: Qt::Key is their Unicode value)
+    if (key >= 0x20 && key <= 0xffff && key != 0x7f) {
+        return virtualKeyForCharacter(static_cast<char32_t>(key));
     }
     return 0;
 }
 
 }  // namespace
+
+unsigned virtualKeyForCharacter(char32_t character, void* layout) {
+    if (character == 0 || character > 0xffff) {
+        return 0;
+    }
+    const HKL hkl = layout != nullptr ? static_cast<HKL>(layout) : GetKeyboardLayout(0);
+    const SHORT scan = VkKeyScanExW(static_cast<WCHAR>(character), hkl);
+    if (scan != -1) {
+        return static_cast<unsigned>(scan & 0xff);
+    }
+    return fallbackVirtualKey(character);
+}
 
 std::optional<Hotkey> parseHotkey(const QString& text) {
     // a modifier key on its own: that key, whichever side (only observed, e.g. a push-to-talk key)

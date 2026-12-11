@@ -25,6 +25,7 @@
 
 #include "application/probe/AircraftProbe.h"
 #include "application/probe/ProbeCandidates.h"
+#include "presentation/AircraftControlsDialog.h"
 #include "presentation/BindingCaptureButton.h"
 #include "presentation/ProbeWriteDialog.h"
 
@@ -83,7 +84,8 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
       queries_(queries),
       languages_(std::move(languages)),
       controllers_(controllers),
-      settings_(queries.settings()) {
+      settings_(queries.settings()),
+      aircraftControls_(settings_.aircraftControls) {
     setWindowTitle(tr("Settings"));
     resize(440, 620);
 
@@ -204,10 +206,16 @@ SettingsDialog::SettingsDialog(app::CrewCommands& commands, const app::CrewQueri
     auto* buttonsLayout = new QVBoxLayout(buttons);
     buildBindingEditor(buttonsLayout, tr("Primary button"), settings_.primaryButton, primary_);
     buildBindingEditor(buttonsLayout, tr("Secondary button"), settings_.secondaryButton, secondary_);
+    auto* perAircraft = new QPushButton(tr("Aircraft-specific controls…"), buttons);
+    perAircraft->setToolTip(tr("Other buttons for one aircraft, e.g. the stick of the Airbus and the one of the Boeing. "
+                               "An aircraft without its own buttons uses the general ones."));
+    connect(perAircraft, &QPushButton::clicked, this, &SettingsDialog::editAircraftControls);
+    buttonsLayout->addWidget(perAircraft, 0, Qt::AlignLeft);
     layout->addWidget(buttons);
 
     buildVoiceGroup(layout);
 
+    buildSsrGroup(layout);
     buildAircraftOptions(layout, settings_);
     buildTestActions(layout);
     layout->addStretch(1);
@@ -465,6 +473,35 @@ void SettingsDialog::buildBindingEditor(QLayout* parent, const QString& title, c
     update();
 }
 
+void SettingsDialog::buildSsrGroup(QLayout* parent) {
+    auto* group = new QGroupBox(tr("Transponder"), this);
+    auto* form = new QFormLayout(group);
+    form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
+    ssrPolicy_ = new QComboBox(group);
+    ssrPolicy_->addItem(tr("VATSIM: TA/RA before start, STBY at the parking"), static_cast<int>(app::SsrPolicy::Vatsim));
+    ssrPolicy_->addItem(tr("IVAO: TA/RA at the line-up, STBY after landing"), static_cast<int>(app::SsrPolicy::Ivao));
+    ssrPolicy_->setCurrentIndex(std::max(0, ssrPolicy_->findData(static_cast<int>(settings_.ssrPolicy))));
+    ssrPolicy_->setToolTip(tr("When the crew sets the TCAS and the transponder. The same for every aircraft."));
+    form->addRow(tr("SSR policy"), ssrPolicy_);
+    parent->addWidget(group);
+}
+
+void SettingsDialog::editAircraftControls() {
+    std::vector<AircraftControlsDialog::Aircraft> aircraft;
+    for (const auto& module : queries_.aircraftModules().modules()) {
+        aircraft.push_back({module->id(), QString::fromStdString(module->displayName())});
+    }
+    // the general bindings as they are edited now, which may not be applied yet
+    app::EffectiveBindings general;
+    general.primary = bindingOf(primary_);
+    general.secondary = bindingOf(secondary_);
+    general.softMute = bindingOf(softMute_);
+    AircraftControlsDialog dialog(std::move(aircraft), general, aircraftControls_, controllers_, this);
+    if (dialog.exec() == QDialog::Accepted) {
+        aircraftControls_ = dialog.controls();
+    }
+}
+
 void SettingsDialog::buildAircraftOptions(QLayout* parent, const app::Settings& settings) {
     for (const auto& module : queries_.aircraftModules().modules()) {
         const auto options = module->options();
@@ -550,6 +587,8 @@ app::Settings SettingsDialog::collect() const {
     settings.operationMode = static_cast<app::OperationMode>(operationMode_->currentData().toInt());
     settings.audioInputDevice = audioInput_->currentData().toString().toStdString();
     settings.softMuteButton = bindingOf(softMute_);
+    settings.aircraftControls = aircraftControls_;
+    settings.ssrPolicy = static_cast<app::SsrPolicy>(ssrPolicy_->currentData().toInt());
     for (const auto& [moduleId, combos] : optionCombos_) {
         for (const auto& [key, combo] : combos) {
             settings.aircraftOptions[moduleId][key] = combo->currentData().toString().toStdString();

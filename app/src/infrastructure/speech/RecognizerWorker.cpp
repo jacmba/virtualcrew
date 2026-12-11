@@ -3,11 +3,19 @@
 #include <QAudioSource>
 #include <QDebug>
 #include <QIODevice>
+#include <QTimer>
+
+#include <algorithm>
+#include <cmath>
 
 namespace vc::infra {
 
 RecognizerWorker::RecognizerWorker(std::shared_ptr<VoskApi> api, std::shared_ptr<RecognizerShared> shared)
-    : api_(std::move(api)), shared_(std::move(shared)) {}
+    : api_(std::move(api)), shared_(std::move(shared)) {
+    watchdog_ = new QTimer(this);
+    watchdog_->setInterval(WATCHDOG_MS);
+    connect(watchdog_, &QTimer::timeout, this, &RecognizerWorker::watchAudio);
+}
 
 RecognizerWorker::~RecognizerWorker() {
     stop();
@@ -19,9 +27,7 @@ void RecognizerWorker::fail(const QString& message) {
     shared_->error = message.toStdString();
 }
 
-void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QString>& models,
-                             const QString& voiceLanguage) {
-    stop();
+bool RecognizerWorker::loadModels(const QMap<QString, QString>& models, const QString& voiceLanguage) {
     if (!decoder_ || models != models_) {
         decoder_ = std::make_unique<MultiDecoder>(api_);
         for (auto it = models.begin(); it != models.end(); ++it) {
@@ -29,7 +35,7 @@ void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QSt
             if (!decoder_->addModel(it.key().toStdString(), it.value(), &error)) {
                 decoder_.reset();
                 fail(error);
-                return;
+                return false;
             }
             qInfo().noquote() << "Speech recognition: model" << it.key() << "loaded from" << it.value();
         }
@@ -37,7 +43,15 @@ void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QSt
     }
     voiceLanguage_ = voiceLanguage;
     modeChanged();
+    return true;
+}
 
+void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QString>& models,
+                             const QString& voiceLanguage) {
+    stop();
+    if (!loadModels(models, voiceLanguage)) {
+        return;
+    }
     if (device.isNull()) {
         fail(QStringLiteral("no audio input device"));
         return;
@@ -72,19 +86,43 @@ void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QSt
     }
     wasSuspended_ = shared_->suspended.load();
     connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
+    beginStats();
     qInfo().noquote() << "Speech recognition: listening on" << device.description() << "at" << format_.sampleRate()
                       << "Hz," << format_.channelCount() << "channel(s)";
 }
 
+void RecognizerWorker::startFromSource(QIODevice* source, const QAudioFormat& format,
+                                       const QMap<QString, QString>& models, const QString& voiceLanguage) {
+    stop();
+    if (!loadModels(models, voiceLanguage)) {
+        return;
+    }
+    format_ = format;
+    resampler_ = format_.sampleRate() != VoskDecoder::SAMPLE_RATE
+                     ? std::make_unique<Resampler>(format_.sampleRate(), VoskDecoder::SAMPLE_RATE)
+                     : nullptr;
+    io_ = source;
+    wasSuspended_ = shared_->suspended.load();
+    connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
+    beginStats();
+    qInfo().noquote() << "Speech recognition: listening on an audio source at" << format_.sampleRate() << "Hz";
+}
+
 void RecognizerWorker::stop() {
-    if (source_) {
-        source_->stop();
-        source_.reset();
+    if (source_ || io_ != nullptr) {
+        if (source_) {
+            source_->stop();
+            source_.reset();
+        } else {
+            disconnect(io_, nullptr, this, nullptr);  // a source of the caller (tests): not ours to close
+        }
         io_ = nullptr;
         if (decoder_) {
             decoder_->reset();
         }
-        qInfo() << "Speech recognition: microphone closed";
+        qInfo().noquote() << "Speech recognition: microphone closed," << statsSummary();
+        setMicrophoneProblem(app::MicrophoneProblem::None);
+        watchdog_->stop();
     }
     resampler_.reset();
 }
@@ -141,21 +179,118 @@ void RecognizerWorker::onReadyRead() {
     feed(mono.data(), mono.size());
 }
 
+void RecognizerWorker::setMicrophoneProblem(app::MicrophoneProblem problem) {
+    shared_->microphoneProblem = static_cast<int>(problem);
+}
+
+void RecognizerWorker::beginStats() {
+    setMicrophoneProblem(app::MicrophoneProblem::None);
+    stats_ = AudioStats{};
+    watchdog_->start();
+}
+
+QString RecognizerWorker::statsSummary() const {
+    return QStringLiteral("heard %1 s of audio (%2 s of it not listened to: soft mute or the crew speaking), peak %3, "
+                          "%4 result(s)")
+        .arg(stats_.seconds, 0, 'f', 0)
+        .arg(stats_.suspendedSeconds, 0, 'f', 0)
+        .arg(stats_.peak)
+        .arg(stats_.results);
+}
+
+void RecognizerWorker::watchAudio() {
+    if (io_ == nullptr) {
+        return;
+    }
+    if (stats_.chunks == stats_.chunksAtLastWatch) {
+        setMicrophoneProblem(app::MicrophoneProblem::NoAudio);
+        if (!stats_.silentWarned) {
+            stats_.silentWarned = true;
+            qWarning().noquote() << "Speech recognition: no audio from the microphone for" << WATCHDOG_MS / 1000
+                                 << "s (muted in Windows, or another program uses it exclusively?)";
+        }
+    } else {
+        stats_.silentWarned = false;
+    }
+    stats_.chunksAtLastWatch = stats_.chunks;
+    if (stats_.seconds >= SILENT_AFTER_S && stats_.peak < MIN_PEAK && !stats_.quietWarned) {
+        stats_.quietWarned = true;
+        qWarning().noquote() << "Speech recognition: the microphone delivers (almost) only silence, peak" << stats_.peak
+                             << "(muted in Windows, wrong device, or its level is at zero?)";
+    }
+    if (stats_.suspendedRunSeconds >= LONG_SUSPENSION_S && !stats_.suspensionWarned) {
+        stats_.suspensionWarned = true;
+        qWarning().noquote() << "Speech recognition: the captain has not been listened to for" << LONG_SUSPENSION_S
+                             << "s (soft mute held, or the crew keeps speaking)";
+    }
+}
+
 void RecognizerWorker::feed(const std::int16_t* samples, std::size_t count) {
     if (!decoder_ || count == 0) {
         return;
     }
+    // the level of the audio in windows of 20 ms: the speech energy is counted by what is loud, not by the chunk
+    constexpr std::size_t WINDOW = VoskDecoder::SAMPLE_RATE / 50;
+    int peak = 0;
+    double loudSeconds = 0.0;
+    for (std::size_t at = 0; at < count; at += WINDOW) {
+        const std::size_t n = std::min(WINDOW, count - at);
+        double sumSquares = 0.0;
+        for (std::size_t i = at; i < at + n; ++i) {
+            const int v = std::abs(static_cast<int>(samples[i]));
+            peak = std::max(peak, v);
+            sumSquares += static_cast<double>(v) * v;
+        }
+        if (std::sqrt(sumSquares / static_cast<double>(n)) >= SPEECH_RMS) {
+            loudSeconds += static_cast<double>(n) / VoskDecoder::SAMPLE_RATE;
+        }
+    }
+    const double seconds = static_cast<double>(count) / VoskDecoder::SAMPLE_RATE;
+    ++stats_.chunks;
+    stats_.seconds += seconds;
+    stats_.peak = std::max(stats_.peak, peak);
+    // what the user is told: real audio clears the problem at once; only silence for a while is a problem
+    if (peak >= MIN_PEAK ||
+        shared_->microphoneProblem.load() == static_cast<int>(app::MicrophoneProblem::NoAudio)) {
+        setMicrophoneProblem(app::MicrophoneProblem::None);  // (NoAudio: audio arrives again, its level is judged below)
+    }
+    if (stats_.seconds >= SILENT_AFTER_S && stats_.peak < MIN_PEAK) {
+        setMicrophoneProblem(app::MicrophoneProblem::Silent);
+    }
+
     const bool suspended = shared_->suspended.load();
     if (suspended) {
         if (!wasSuspended_) {
             decoder_->reset();
         }
         wasSuspended_ = true;
+        stats_.suspendedSeconds += seconds;
+        stats_.suspendedRunSeconds += seconds;
         return;  // soft mute: nothing is heard
     }
     wasSuspended_ = false;
+    stats_.suspendedRunSeconds = 0.0;
+    stats_.suspensionWarned = false;
+    if (loudSeconds > 0.0) {
+        stats_.loudSinceResult += loudSeconds;
+        if (stats_.loudSinceResult >= stats_.nextWarnAt) {
+            QStringList grammars;
+            for (const auto& language : decoder_->activeLanguages()) {
+                grammars << QString::fromStdString(language);
+            }
+            qWarning().noquote() << "Speech recognition: no result after" << static_cast<int>(stats_.loudSinceResult)
+                                 << "s of audio with speech energy (peak" << stats_.peak << ", models listening:"
+                                 << (grammars.isEmpty() ? QStringLiteral("none") : grammars.join(QLatin1Char('+')))
+                                 << ")";
+            stats_.nextWarnAt = std::min(stats_.nextWarnAt * 2.0, 240.0);
+        }
+    }
     if (auto result = decoder_->accept(samples, count)) {
-        qInfo().noquote() << "Speech recognition:" << QString::fromStdString(result->text) << result->confidence;
+        qInfo().noquote() << "Speech recognition:" << QString::fromStdString(result->text) << result->confidence
+                          << QStringLiteral("[%1]").arg(QString::fromStdString(result->language));
+        ++stats_.results;
+        stats_.loudSinceResult = 0.0;
+        stats_.nextWarnAt = LOUD_WITHOUT_RESULT_S;
         std::lock_guard lock(shared_->mutex);
         shared_->results.push_back(std::move(*result));
     }

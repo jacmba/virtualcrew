@@ -138,6 +138,12 @@ void MainWindow::buildUi() {
     sayText_->setAlignment(Qt::AlignCenter);
     sayText_->setVisible(false);
     layout->addWidget(sayText_);
+    micWarning_ = makeLabel(QString(), nullptr, central);
+    micWarning_->setProperty("state", QStringLiteral("error"));
+    micWarning_->setWordWrap(true);
+    micWarning_->setAlignment(Qt::AlignCenter);
+    micWarning_->setVisible(false);
+    layout->addWidget(micWarning_);
 
     secondary_ = new QPushButton(tr("Secondary"), central);
     secondary_->setProperty("role", "secondary");
@@ -365,6 +371,11 @@ void MainWindow::statusChanged(const app::CrewStatusView& status) {
         primary_->setToolTip(hasAction ? fromStd(action) : QString());
         sayText_->setVisible(false);
     }
+    // a microphone that is open but delivers nothing: the recognizer hears nothing and the user must know why
+    setText(micWarning_, voice.microphoneProblem != app::MicrophoneProblem::None
+                             ? QStringLiteral("\u26A0 ") + fromStd(voice.microphoneProblemText())
+                             : QString());
+    micWarning_->setVisible(!micWarning_->text().isEmpty());
     if (primary_->isEnabled() != hasAction) {
         primary_->setEnabled(hasAction);
     }

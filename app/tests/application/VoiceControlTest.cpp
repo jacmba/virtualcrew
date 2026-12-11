@@ -155,6 +155,35 @@ TEST_F(VoiceControlTest, WithoutEngineTheModeReportsWhy) {
     EXPECT_FALSE(control.status().listening());
 }
 
+TEST_F(VoiceControlTest, AMicrophoneProblemIsShownWhileListeningAndClearsWithRealAudio) {
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::None);
+    control.toggleHardMute();  // listening
+    recognizer.problem = app::MicrophoneProblem::Silent;
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::None);  // known at the next poll
+    control.poll();
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::Silent);
+    EXPECT_NE(control.status().microphoneProblemText().find("antivirus"), std::string::npos);
+    recognizer.problem = app::MicrophoneProblem::NoAudio;
+    control.poll();
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::NoAudio);
+    EXPECT_NE(control.status().microphoneProblemText().find("input device"), std::string::npos);
+    recognizer.problem = app::MicrophoneProblem::None;  // real audio again
+    control.poll();
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::None);
+    EXPECT_TRUE(control.status().microphoneProblemText().empty());
+}
+
+TEST_F(VoiceControlTest, AMicrophoneProblemIsNotShownWhenTheMicrophoneIsClosed) {
+    control.toggleHardMute();
+    recognizer.problem = app::MicrophoneProblem::Silent;
+    control.poll();
+    ASSERT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::Silent);
+    control.toggleHardMute();  // muted: the microphone closes
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::None);
+    control.poll();
+    EXPECT_EQ(control.status().microphoneProblem, app::MicrophoneProblem::None);
+}
+
 TEST(VoiceControlWithoutRecognizer, ReportsNoSpeechRecognizer) {
     app::VoiceControl control;
     app::Settings settings;

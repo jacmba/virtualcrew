@@ -20,7 +20,8 @@ public:
 
     explicit WindowsButtonInput(QObject* parent = nullptr);
 
-    void bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override;
+    void bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary, std::string_view primaryNote = {},
+              std::string_view secondaryNote = {}) override;
     [[nodiscard]] std::vector<app::SimulatorRequest> takeRequests() override;
 
 private:
@@ -36,7 +37,8 @@ private:
     static void bindJoystick(JoystickButton& button, const app::ButtonBinding& binding);
     /** Updates present/wasPressed from the states; returns true on a rising edge of a present device */
     static bool update(JoystickButton& button, const std::vector<JoystickState>& states);
-    static void logBinding(const char* name, const JoystickButton& button, const std::vector<JoystickState>& states);
+    static void logBinding(const char* name, const JoystickButton& button, const std::vector<JoystickState>& states,
+                           std::string_view note);
 
     static constexpr int kPrimaryHotkey = 1;
     static constexpr int kSecondaryHotkey = 2;

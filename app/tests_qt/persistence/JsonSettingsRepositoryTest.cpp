@@ -144,3 +144,82 @@ TEST(JsonSettingsRepository, DispatcherSettingDefaultsToOnIndependentOfTheCabinC
     writeFile(path, R"({"dispatcher":"no"})");  // not a boolean: the default
     EXPECT_TRUE(JsonSettingsRepository(path).load().dispatcher);
 }
+
+TEST(JsonSettingsRepository, SsrPolicyIsGlobalAndDefaultsToVatsim) {
+    EXPECT_EQ(Settings{}.ssrPolicy, vc::app::SsrPolicy::Vatsim);
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"volume":0.5})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().ssrPolicy, vc::app::SsrPolicy::Vatsim);
+
+    JsonSettingsRepository repo(path);
+    Settings s;
+    s.ssrPolicy = vc::app::SsrPolicy::Ivao;
+    repo.save(s);
+    EXPECT_EQ(repo.load().ssrPolicy, vc::app::SsrPolicy::Ivao);
+    writeFile(path, R"({"ssrPolicy":"bogus"})");
+    EXPECT_EQ(repo.load().ssrPolicy, vc::app::SsrPolicy::Vatsim);
+}
+
+TEST(JsonSettingsRepository, MigratesThePerAircraftSsrPolicyToTheGlobalOne) {
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    // the first aircraft found (by module id) gives the policy; the per-aircraft values are dropped
+    writeFile(path, R"({"aircraftOptions":{"a32x":{"ssrPolicy":"ivao","other":"x"},"b38m":{"ssrPolicy":"vatsim"}}})");
+    Settings s = JsonSettingsRepository(path).load();
+    EXPECT_EQ(s.ssrPolicy, vc::app::SsrPolicy::Ivao);
+    ASSERT_EQ(s.aircraftOptions.count("a32x"), 1u);
+    EXPECT_EQ(s.aircraftOptions.at("a32x").count("ssrPolicy"), 0u);
+    EXPECT_EQ(s.aircraftOptions.at("a32x").at("other"), "x");
+    EXPECT_EQ(s.aircraftOptions.count("b38m"), 0u);  // nothing else in it
+
+    // saving writes the global policy and no per-aircraft one
+    JsonSettingsRepository repo(path);
+    repo.save(s);
+    QFile file(path);
+    ASSERT_TRUE(file.open(QIODevice::ReadOnly));
+    const QByteArray text = file.readAll();
+    EXPECT_NE(text.indexOf("\"ssrPolicy\": \"ivao\""), -1);
+    EXPECT_EQ(text.count("ssrPolicy"), 1);
+
+    // an explicit global setting wins over the old per-aircraft ones
+    writeFile(path, R"({"ssrPolicy":"vatsim","aircraftOptions":{"b38m":{"ssrPolicy":"ivao"}}})");
+    EXPECT_EQ(JsonSettingsRepository(path).load().ssrPolicy, vc::app::SsrPolicy::Vatsim);
+}
+
+TEST(JsonSettingsRepository, AircraftControlOverridesRoundTripAndAreBackwardCompatible) {
+    QTemporaryDir dir;
+    const QString path = dir.filePath("settings.json");
+    writeFile(path, R"({"volume":0.5})");  // settings written by a version without the overrides
+    EXPECT_TRUE(JsonSettingsRepository(path).load().aircraftControls.empty());
+
+    Settings s;
+    s.aircraftControls["a32x"].primary = ButtonBinding{ButtonBinding::Kind::Joystick, "VID_044F&PID_0405#0/3|T.A320 Pilot"};
+    s.aircraftControls["a32x"].softMute = ButtonBinding{ButtonBinding::Kind::None, ""};  // set: disabled for the aircraft
+    s.aircraftControls["b38m"].secondary = ButtonBinding{ButtonBinding::Kind::Keyboard, "F9"};
+    JsonSettingsRepository repo(path);
+    repo.save(s);
+    const Settings loaded = repo.load();
+    EXPECT_EQ(loaded, s);
+    EXPECT_FALSE(loaded.aircraftControls.at("a32x").secondary.has_value());  // unset stays unset
+    ASSERT_TRUE(loaded.aircraftControls.at("a32x").softMute.has_value());
+    EXPECT_EQ(loaded.aircraftControls.at("a32x").softMute->kind, ButtonBinding::Kind::None);
+
+    // tolerant: entries that are not objects, and aircraft without any binding, are ignored
+    writeFile(path, R"({"aircraftControls":{"a32x":{"primaryButton":3,"secondaryButton":{"kind":"keyboard","value":"F1"}},
+        "b38m":{},"x":5}})");
+    const Settings tolerant = repo.load();
+    ASSERT_EQ(tolerant.aircraftControls.size(), 1u);
+    EXPECT_FALSE(tolerant.aircraftControls.at("a32x").primary.has_value());
+    EXPECT_EQ(tolerant.aircraftControls.at("a32x").secondary, (ButtonBinding{ButtonBinding::Kind::Keyboard, "F1"}));
+}
+
+TEST(JsonSettingsRepository, NonAsciiKeysSurviveTheRoundTrip) {
+    QTemporaryDir dir;
+    JsonSettingsRepository repo(dir.filePath("settings.json"));
+    Settings s;
+    s.softMuteButton = {ButtonBinding::Kind::Keyboard, "\xC2\xBA"};  // the key left of 1 of the Spanish keyboard
+    s.audioInputDevice = "Micr\xC3\xB3" "fono (USB)";
+    repo.save(s);
+    EXPECT_EQ(repo.load(), s);
+}

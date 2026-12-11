@@ -1,7 +1,9 @@
 #pragma once
 
+#include <map>
 #include <memory>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "application/Settings.h"
@@ -33,6 +35,8 @@ struct VoiceHeard {
         BriefingStart,
         /** The captain speaks in free dictation (a briefing): every utterance, whatever the words */
         Dictation,
+        /** Understood: an order of the autopilot panel (FCU/MCP), `text` is what was said */
+        Order,
     };
 
     std::string text;
@@ -42,7 +46,8 @@ struct VoiceHeard {
     int decodeMs = 0;
 
     [[nodiscard]] bool accepted() const { return outcome == Outcome::NoAction || outcome == Outcome::Primary ||
-                                          outcome == Outcome::BriefingStart || outcome == Outcome::Dictation;
+                                          outcome == Outcome::BriefingStart || outcome == Outcome::Dictation ||
+                                          outcome == Outcome::Order;
     }
     /** One line for the logs: text (confidence), verdict */
     [[nodiscard]] std::string describe() const;
@@ -99,6 +104,14 @@ public:
     void setBriefingPhrases(const std::vector<RecognizedPhrase>& phrases);
 
     /**
+     * The orders of the autopilot panel the captain can say (any case, punctuation is dropped): in the grammar of their
+     * models next to the others, reported as VoiceHeard::Outcome::Order with the text as it was said. Only exact
+     * phrases count, however the engine of the language drops words: a number must not lose a digit. A long list (a
+     * few thousand phrases): hand it over when it changes, not at every tick.
+     */
+    void setOrderPhrases(const std::vector<RecognizedPhrase>& phrases, const std::string& key = {});
+
+    /**
      * Free dictation (the briefing said by the captain) instead of the grammar. What is heard is then reported as
      * VoiceHeard::Outcome::Dictation, with the same mute and crew-speaking rules.
      */
@@ -141,10 +154,11 @@ private:
     /**
      * The phrase the model of `language` heard: the primary ones first, then the briefing ones and the global ones. An
      * exact one, or for the languages whose engine drops words (allowsPartialMatch) the only phrase of which the
-     * words are a part, in order, at least two words and half of them.
+     * words are a part, in order, at least two words and half of them. An order of the panel (exact, after the exact
+     * phrases and before the partial ones) is returned in `order`, with the outcome Order, and the result is null.
      */
     [[nodiscard]] const Entry* find(const std::string& heard, const std::string& language,
-                                    VoiceHeard::Outcome* outcome) const;
+                                    VoiceHeard::Outcome* outcome, const std::string** order = nullptr) const;
 
     SpeechRecognizerPort* recognizer_ = nullptr;
     HoldObserverPort* softMute_ = nullptr;
@@ -161,6 +175,10 @@ private:
     std::vector<std::string> shown_;
     std::vector<Entry> briefing_;
     std::vector<Entry> global_;
+    /** The orders of the panel by language of the model: what the model is asked for -> the text of the order */
+    std::map<std::string, std::unordered_map<std::string, std::string>> orders_;
+    /** Identity of the phrases `orders_` was built from (a long list: it is not built again for the same key) */
+    std::string ordersKey_;
     GrammarByLanguage grammar_;
     bool dictation_ = false;
     bool crewSpeaking_ = false;

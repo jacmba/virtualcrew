@@ -21,6 +21,7 @@ class StubCrew final : public domain::CrewState {
 public:
     [[nodiscard]] FlightPhase phase() const override { return phaseValue; }
     [[nodiscard]] domain::TimeMs preflightElapsedMs() const override { return elapsed; }
+    [[nodiscard]] domain::TimeMs preflightDurationMs() const override { return duration; }
     [[nodiscard]] bool isPreflightComplete() const override { return false; }
     [[nodiscard]] bool isChecklistDone(const std::string&) const override { return false; }
     [[nodiscard]] bool isChecklistRunning() const override { return false; }
@@ -34,6 +35,8 @@ public:
 
     FlightPhase phaseValue = FlightPhase::Preflight;
     domain::TimeMs elapsed = 0;
+    /** Duration of the preflight of the aircraft: 0 = none (the absolute times) */
+    domain::TimeMs duration = 0;
 };
 
 /** The facts of an imaginary aircraft: whatever the test sets */
@@ -75,6 +78,30 @@ TEST_F(SharedCabinMonitorTest, BoardingIsDrivenByThePreflightClockOnly) {
     EXPECT_EQ(said(run(1000)), (Said{"FX:doorKnock", "FA:attendantCabinReady", "PF:boardingApproved"}));
     EXPECT_TRUE(run(2000).empty());
     crew.elapsed = app::crew::BOARDING_WELCOME_AT_MS;
+    EXPECT_EQ(said(run(3000)), (Said{"FX:paChime", "PA:attendantBoardingWelcome"}));
+}
+
+TEST_F(SharedCabinMonitorTest, TheThirtyMinutePreflightKeepsTheReferenceTimes) {
+    crew.duration = 30 * 60 * 1000;
+    crew.elapsed = 5 * 60 * 1000 - 1;
+    EXPECT_TRUE(run(0).empty());
+    crew.elapsed = 5 * 60 * 1000;
+    EXPECT_FALSE(run(1000).empty());
+    crew.elapsed = 20 * 60 * 1000 - 1;
+    EXPECT_TRUE(run(2000).empty());
+    crew.elapsed = 20 * 60 * 1000;
+    EXPECT_EQ(said(run(3000)), (Said{"FX:paChime", "PA:attendantBoardingWelcome"}));
+}
+
+TEST_F(SharedCabinMonitorTest, TheTwentyMinutePreflightScalesTheBoardingTimes) {
+    crew.duration = 20 * 60 * 1000;
+    crew.elapsed = 200 * 1000 - 1;  // 3:20
+    EXPECT_TRUE(run(0).empty());
+    crew.elapsed = 200 * 1000;
+    EXPECT_EQ(said(run(1000)), (Said{"FX:doorKnock", "FA:attendantCabinReady", "PF:boardingApproved"}));
+    crew.elapsed = 800 * 1000 - 1;  // 13:20
+    EXPECT_TRUE(run(2000).empty());
+    crew.elapsed = 800 * 1000;
     EXPECT_EQ(said(run(3000)), (Said{"FX:paChime", "PA:attendantBoardingWelcome"}));
 }
 

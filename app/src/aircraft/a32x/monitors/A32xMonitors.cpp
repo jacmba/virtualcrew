@@ -4,6 +4,7 @@
 
 #include "aircraft/a32x/A32xControls.h"
 #include "aircraft/a32x/A32xVariables.h"
+#include "domain/Phrases.h"
 
 namespace vc::a32x {
 
@@ -31,6 +32,8 @@ constexpr domain::TimeMs DECEL_LATEST_MS = 5000;
 /** Interval of the ground speed samples of the deceleration, in milliseconds */
 constexpr domain::TimeMs DECEL_SAMPLE_MS = 1000;
 constexpr double SEVENTY_KNOTS = 70.0;
+/** The transition is called when the aircraft was this far below the altitude (or above the level) before, in feet */
+constexpr double TRANSITION_MARGIN = 500.0;
 
 bool phaseIn(const domain::SopContext& context, std::initializer_list<FlightPhase> phases) {
     const auto phase = context.crew.phase();
@@ -40,6 +43,17 @@ bool phaseIn(const domain::SopContext& context, std::initializer_list<FlightPhas
         }
     }
     return false;
+}
+
+/** The pilot monitoring says the phrases in a row; the gestures start with the first one */
+void speak(CrewOutput& output, const std::vector<domain::PhraseId>& parts, domain::Gestures gestures) {
+    auto utterances = domain::phrases::say(domain::CrewRole::PilotMonitoring, parts);
+    if (!utterances.empty()) {
+        utterances.front().actions = std::move(gestures);
+    }
+    for (auto& utterance : utterances) {
+        output.say(std::move(utterance));
+    }
 }
 
 }  // namespace
@@ -76,6 +90,64 @@ CrewOutput TenThousandMonitor::update(const domain::SopContext& context) {
 }
 
 void TenThousandMonitor::reset() {
+    belowSeen_ = false;
+    aboveSeen_ = false;
+}
+
+CrewOutput TransitionMonitor::update(const domain::SopContext& context) {
+    CrewOutput output;
+    const auto& aircraft = context.aircraft;
+    if (!state::airborne(aircraft)) {
+        reset();
+        return output;
+    }
+    const bool firstOfficer = context.virtualSeat == domain::Seat::FirstOfficer;
+    const double indicated = state::value(aircraft, var::IndicatedAltitude);
+    // the flight level is read from the pressure altitude (independent of the baro setting)
+    const double pressure = aircraft.read(var::PressureAltitude);
+    const double flightLevelAltitude = std::isnan(pressure) ? indicated : pressure;
+    const double vs = state::value(aircraft, var::VerticalSpeed);
+    const double transitionAltitude = state::transitionAltitude(aircraft);
+    const double transitionLevel = state::transitionLevelFeet(aircraft);
+
+    if (indicated < transitionAltitude - TRANSITION_MARGIN) {
+        belowSeen_ = true;
+    }
+    if (flightLevelAltitude > transitionLevel + TRANSITION_MARGIN) {
+        aboveSeen_ = true;
+    }
+    const bool climbPhase = phaseIn(context, {FlightPhase::Takeoff, FlightPhase::AfterTakeoff, FlightPhase::Climb,
+                                              FlightPhase::GoAround, FlightPhase::Cruise});
+    const bool descentPhase = phaseIn(context, {FlightPhase::Cruise, FlightPhase::DescentPreparation,
+                                                FlightPhase::Descent, FlightPhase::Approach});
+    if (belowSeen_ && climbPhase && indicated >= transitionAltitude && vs > 0.0) {
+        belowSeen_ = false;
+        domain::Gestures gestures;
+        if (state::baroInQnh(aircraft, firstOfficer).value_or(false)) {
+            gestures = controls::baroStandard(firstOfficer);
+        }
+        speak(output, {"transitionStandardSet"}, std::move(gestures));
+    } else if (aboveSeen_ && descentPhase && flightLevelAltitude <= transitionLevel && vs < 0.0) {
+        aboveSeen_ = false;
+        domain::Gestures gestures;
+        if (!state::baroInQnh(aircraft, firstOfficer).value_or(true)) {
+            gestures = controls::baroQnh(firstOfficer);
+        }
+        std::vector<domain::PhraseId> parts;
+        if (const auto readout = state::baroReadout(aircraft, firstOfficer)) {
+            parts.emplace_back(readout->inches ? "transitionAltimeter" : "transitionQnh");
+            const auto digits = domain::phrases::digits(readout->digits);
+            parts.insert(parts.end(), digits.begin(), digits.end());
+        } else {
+            parts.emplace_back("transitionQnh");
+        }
+        parts.emplace_back("afSet");
+        speak(output, parts, std::move(gestures));
+    }
+    return output;
+}
+
+void TransitionMonitor::reset() {
     belowSeen_ = false;
     aboveSeen_ = false;
 }

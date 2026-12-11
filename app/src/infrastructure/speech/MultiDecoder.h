@@ -30,6 +30,8 @@ class MultiDecoder {
 public:
     /** How long, in seconds of audio, a result waits for the other models */
     static constexpr double MERGE_WINDOW_S = 0.4;
+    /** The same when the result held is not a phrase of its grammar: the other model may still have the right one */
+    static constexpr double MERGE_WINDOW_UNSURE_S = 1.5;
     /** A result of this confidence that is a phrase of its grammar is not held for the others */
     static constexpr double SURE_CONFIDENCE = 0.9;
 

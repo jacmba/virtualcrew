@@ -19,8 +19,9 @@ void DispatcherMonitor::reset() {
 
 CrewOutput DispatcherMonitor::update(const domain::SopContext& context) {
     CrewOutput output;
-    if (arrived_ || context.crew.phase() != FlightPhase::Preflight ||
-        context.crew.preflightElapsedMs() < DISPATCHER_AT_MS) {
+    const auto& crew = context.crew;
+    if (arrived_ || crew.phase() != FlightPhase::Preflight ||
+        crew.preflightElapsedMs() < scaledPreflightTime(DISPATCHER_AT_MS, crew.preflightDurationMs())) {
         return output;
     }
     // an aircraft reader that does not know the setting (NaN): the dispatcher is there

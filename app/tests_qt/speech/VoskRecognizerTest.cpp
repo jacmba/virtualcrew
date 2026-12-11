@@ -15,6 +15,7 @@
 
 #include "application/VoiceControl.h"
 #include "application/voice/SpeechText.h"
+#include "application/voice/SpokenAutoflightOrder.h"
 #include "application/voice/VoiceTestGrammar.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/speech/OfflineFeed.h"
@@ -258,6 +259,56 @@ TEST_F(VoskRecognizerTest, ThePhrasesOfTheCaptainAreRecognizedWithTheFullTestGra
     RecordProperty("full_grammar_accuracy_percent", static_cast<int>(100.0 * stats.correct / stats.total));
     EXPECT_GE(100.0 * stats.correct / stats.total, 90.0);
     EXPECT_LT(Stats::maximum(stats.decodeMs), 250.0);
+}
+
+/** The accuracy of the phrases of the captain with the grammar `grammar`: how many of the recordings come out right */
+static void recognitionRate(infra::VoskDecoder& decoder, const std::vector<std::string>& grammar, int* correct, int* total,
+                            std::vector<std::string>* misses) {
+    decoder.setGrammar(grammar);
+    for (const char* voice : {"male", "female"}) {
+        for (const auto& id : app::testGrammarPhraseIds()) {
+            const auto path = infra::QtVoicePlayer::filePath(QStringLiteral(VC_VOICES_DIR), "en", QString::fromStdString(voice),
+                                                             QString::fromStdString(id));
+            const auto audio = infra::readWav(path);
+            const auto text = infra::QtVoicePlayer(QStringLiteral(VC_VOICES_DIR)).text(id);
+            if (!audio || !text) {
+                continue;
+            }
+            const auto expected = app::normalizeSpeech(*text);
+            const auto report = infra::feedOffline(decoder, *audio);
+            ++*total;
+            const bool ok = report.results.size() == 1 && report.results[0].text == expected && accepted(report.results[0]);
+            *correct += ok ? 1 : 0;
+            if (!ok && misses != nullptr) {
+                misses->push_back(std::string(voice) + " " + id + ": expected \"" + expected + "\"");
+            }
+        }
+    }
+}
+
+TEST_F(VoskRecognizerTest, TheOrdersOfThePanelDoNotCostTheChecklistPhrasesTheirRecognition) {
+    auto grammar = testGrammar();
+    int baseCorrect = 0;
+    int baseTotal = 0;
+    recognitionRate(*decoder_, grammar, &baseCorrect, &baseTotal, nullptr);
+    ASSERT_GT(baseTotal, 40);
+    for (const auto& phrase : app::autoflightOrderPhrases("en")) {
+        grammar.push_back(phrase);
+    }
+    for (const auto& phrase : app::autoflightModePhrases()) {
+        grammar.push_back(phrase);
+    }
+    int correct = 0;
+    int total = 0;
+    std::vector<std::string> misses;
+    recognitionRate(*decoder_, grammar, &correct, &total, &misses);
+    std::cout << "[speech] test grammar alone: " << baseCorrect << "/" << baseTotal << "; with the autopilot orders ("
+              << grammar.size() << " phrases): " << correct << "/" << total << "\n";
+    for (const auto& miss : misses) {
+        std::cout << "[speech]   miss: " << miss << "\n";
+    }
+    EXPECT_EQ(total, baseTotal);
+    EXPECT_GE(correct, baseCorrect - 1);
 }
 
 TEST_F(VoskRecognizerTest, EachPhraseIsRecognizedWhenItIsTheOnlyOneThatCanBeSaid) {

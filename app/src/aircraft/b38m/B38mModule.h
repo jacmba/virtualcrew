@@ -12,11 +12,14 @@ public:
     [[nodiscard]] bool matches(const app::AircraftIdentity& aircraft) const override;
     [[nodiscard]] std::vector<app::VariableSpec> variables() const override;
     [[nodiscard]] std::unique_ptr<domain::Sop> createSop() const override;
-    [[nodiscard]] std::vector<app::AircraftOption> options() const override;
     [[nodiscard]] std::vector<app::TestAction> testActions() const override;
     [[nodiscard]] std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind,
                                                                  const domain::VariableReader& aircraft) const override;
     [[nodiscard]] bool understandsSpokenBriefing() const override { return true; }
+    [[nodiscard]] bool understandsAutoflight() const override { return true; }
+    [[nodiscard]] domain::AutoflightPlan planAutoflight(const domain::AutoflightOrder& order,
+                                                        const domain::VariableReader& aircraft,
+                                                        bool correction) const override;
     [[nodiscard]] domain::BriefingValues parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript,
                                                              std::string_view language) const override;
 };

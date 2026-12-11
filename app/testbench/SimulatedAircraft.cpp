@@ -5,6 +5,7 @@
 #include <utility>
 
 #include "aircraft/a32x/A32xVariables.h"
+#include "aircraft/b38m/B38mVariables.h"
 
 namespace vc::testbench {
 
@@ -169,8 +170,28 @@ void SimulatedAircraft::apply(const domain::CockpitAction& action) {
             if (action.name == "FCC_ALTITUDE_SEL") {
                 setValue("A:AUTOPILOT ALTITUDE LOCK VAR:3", action.value);
             }
+            applyMcpEvent(action);
             break;
         case Kind::KeyEvent: applyKeyEvent(action); break;
+    }
+}
+
+void SimulatedAircraft::applyMcpEvent(const domain::CockpitAction& action) {
+    namespace var = b38m::var;
+    const bool inMach = value(std::string(var::SpeedInMach)) > 0.5;
+    if (action.name == "FCC_SPEED_SEL") {
+        // knots, or the Mach number times 100 when the display is in Mach
+        if (inMach) {
+            setValue(std::string(var::SelectedMach), action.value / 100.0);
+        } else {
+            setValue(std::string(var::SelectedSpeed), action.value);
+        }
+    } else if (action.name == "FCC_VERTICAL_SPEED_SEL") {
+        setValue(std::string(var::SelectedVerticalSpeed), action.value);
+    } else if (action.name == "FCC_HEADING_SEL") {
+        setValue(std::string(var::HeadingBug), action.value);
+    } else if (action.name == "FCC_CHANGEOVER" && action.value > 0.5) {
+        setValue(std::string(var::SpeedInMach), inMach ? 0.0 : 1.0);
     }
 }
 
@@ -179,20 +200,105 @@ void SimulatedAircraft::applyFenixVariable(const domain::CockpitAction& action) 
     if (!action.name.starts_with("L:")) {
         return;
     }
+    if (applyFcu(action)) {
+        return;
+    }
     if (action.name == var::GearLever) {
         // the gear follows its lever (at once: the simulation has no gear travel time)
         setValue(std::string(var::GearPosition), action.value > 0.5 ? 1.0 : 0.0);
         return;
     }
+    // EXT PWR pushbutton: with the ground power connected (AVAIL lamp) a press supplies the aircraft (ON lamp on, AVAIL
+    // lamp out); pressing the ON button again disconnects it. A press with the ground power not available does nothing
+    if (action.name == var::ExtPwr) {
+        const bool on = value(std::string(var::ExtPwrOn)) > 0.5;
+        const bool available = value(std::string(var::ExtPwrAvail)) > 0.5;
+        if (on) {
+            setValue(std::string(var::ExtPwrOn), 0.0);
+            setValue(std::string(var::ExtPwrAvail), 1.0);
+        } else if (available) {
+            setValue(std::string(var::ExtPwrOn), 1.0);
+            setValue(std::string(var::ExtPwrAvail), 0.0);
+        }
+        return;
+    }
+    // the MIP pushbuttons are clicked: each click adds 2 to their counter (press and release, as the real Fenix), the button
+    // acts when the counter becomes odd (the press)
+    const bool pressed = action.kind == domain::CockpitAction::Kind::StepVariable &&
+                         std::lround(value(action.name)) % 2 != 0;
+    // GPWS TERRAIN ON ND of the first officer: toggles its lamp
+    if (action.name == var::TerrainOnNdFo) {
+        if (pressed) {
+            setValue(std::string(var::TerrainOnNdFoLamp), value(std::string(var::TerrainOnNdFoLamp)) > 0.5 ? 0.0 : 1.0);
+        }
+        return;
+    }
+    // EFIS baro STD pushbuttons: the counter goes up with the pull (STD) and down with the push (QNH)
+    for (const auto& [counter, lamp] : {std::pair{var::Efis1BaroStd, var::Efis1Qnh}, std::pair{var::Efis2BaroStd, var::Efis2Qnh}}) {
+        if (action.name == counter && action.kind == domain::CockpitAction::Kind::StepVariable) {
+            setValue(std::string(lamp), action.value > 0.0 ? 0.0 : 1.0);
+            return;
+        }
+    }
     // autobrake pushbuttons: pressing one lights its lamp and puts the others out, pressing the lit one again disarms it
     for (std::size_t i = 0; i < std::size(var::Autobrake); ++i) {
-        if (action.name == var::Autobrake[i]) {
+        if (action.name == var::Autobrake[i] && pressed) {
             const bool wasLit = value(std::string(var::AutobrakeLamp[i])) > 0.5;
             for (std::size_t other = 0; other < std::size(var::AutobrakeLamp); ++other) {
                 setValue(std::string(var::AutobrakeLamp[other]), other == i && !wasLit ? 1.0 : 0.0);
             }
         }
     }
+}
+
+bool SimulatedAircraft::applyFcu(const domain::CockpitAction& action) {
+    namespace var = a32x::var;
+    const std::string& name = action.name;
+    const bool step = action.kind == domain::CockpitAction::Kind::StepVariable;
+    const auto add = [this](std::string_view variable, double delta, double wrap) {
+        double next = value(std::string(variable));
+        next = (std::isnan(next) ? 0.0 : next) + delta;
+        if (wrap > 0.0) {
+            next = std::fmod(std::fmod(next, wrap) + wrap, wrap);
+        }
+        setValue(std::string(variable), next);
+    };
+    // the knobs: the counters go up with the pull and down with the push, the windows follow
+    const auto knob = [&](std::string_view managed) { setValue(std::string(managed), action.value > 0.0 ? 0.0 : 1.0); };
+    const auto lamp = [&](std::string_view lampName) {
+        setValue(std::string(lampName), value(std::string(lampName)) > 0.5 ? 0.0 : 1.0);
+    };
+    if (name == var::EncoderHeading && step) {
+        add(var::FcuHeading, action.value, 360.0);
+    } else if (name == var::EncoderSpeed && step) {
+        const bool mach = value(std::string(var::MachMode)) > 0.5;
+        add(var::FcuSpeed, mach ? action.value / 100.0 : action.value, 0.0);
+    } else if (name == var::EncoderAltitude && step) {
+        add(var::FcuAltitude, action.value * (value(std::string(var::AltitudeScale)) > 0.5 ? 1000.0 : 100.0), 0.0);
+    } else if (name == var::EncoderVerticalSpeed && step) {
+        add(var::FcuVerticalSpeed, action.value * 100.0, 0.0);
+    } else if (name == var::KnobHeading && step) {
+        knob(var::HeadingManaged);
+    } else if (name == var::KnobSpeed && step) {
+        knob(var::SpeedManaged);
+    } else if (name == var::KnobAltitude && step) {
+        knob(var::AltitudeManaged);
+    } else if (name == var::KnobVerticalSpeed && step) {
+        setValue(std::string(var::VerticalSpeedDashed), action.value > 0.0 ? 0.0 : 1.0);
+    } else if (name == var::Ap1 && step) {
+        lamp(var::LampAp1);
+    } else if (name == var::Ap2 && step) {
+        lamp(var::LampAp2);
+    } else if (name == var::Athr && step) {
+        lamp(var::LampAthr);
+    } else if (name == var::SpeedMach && step) {
+        const bool mach = value(std::string(var::MachMode)) > 0.5;
+        setValue(std::string(var::MachMode), mach ? 0.0 : 1.0);
+        setValue(std::string(var::FcuSpeed), mach ? 250.0 : 0.78);
+    } else {
+        return false;
+    }
+    return true;
 }
 
 void SimulatedAircraft::applyKeyEvent(const domain::CockpitAction& action) {

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 
+#include "B38mAutoflight.h"
 #include "B38mControls.h"
 #include "B38mSop.h"
 #include "B38mVariables.h"
@@ -121,6 +122,21 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::FlightDirector2, "number"),
         spec(var::Autothrottle, "number"),
         spec(var::Lnav, "number"),
+        spec(var::McpSpeed, "number"),
+        spec(var::McpVerticalSpeed, "number"),
+        spec(var::McpVnav, "number"),
+        spec(var::McpLevelChange, "number"),
+        spec(var::McpHeadingSelect, "number"),
+        spec(var::McpVerticalSpeedButton, "number"),
+        spec(var::McpApproach, "number"),
+        spec(var::McpVorLoc, "number"),
+        spec(var::McpChangeover, "number"),
+        spec(var::McpCommandA, "number"),
+        spec(var::McpDisengage, "number"),
+        spec(var::SelectedSpeed, "knots"),
+        spec(var::SelectedMach, "mach"),
+        spec(var::SelectedVerticalSpeed, "feet per minute"),
+        spec(var::SpeedInMach, "number"),
         spec(var::EfisMinimumsReset2, "number"),
         spec(var::VorAdf1Captain, "number"),
         spec(var::VorAdf2Captain, "number"),
@@ -172,16 +188,6 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
 
 std::unique_ptr<domain::Sop> B38mModule::createSop() const {
     return std::make_unique<B38mSop>();
-}
-
-std::vector<app::AircraftOption> B38mModule::options() const {
-    return {
-        {"ssrPolicy",
-         "SSR policy",
-         {{"vatsim", "VATSIM: TA/RA before start, STBY at the parking"},
-          {"ivao", "IVAO: TA/RA at the line-up, STBY after landing"}},
-         "vatsim"},
-    };
 }
 
 std::vector<app::TestAction> B38mModule::testActions() const {
@@ -250,6 +256,11 @@ std::vector<app::TestAction> B38mModule::testActions() const {
 std::vector<app::BriefingField> B38mModule::briefingFields(domain::BriefingKind kind,
                                                            const domain::VariableReader& aircraft) const {
     return b38m::briefingFields(kind, aircraft);
+}
+
+domain::AutoflightPlan B38mModule::planAutoflight(const domain::AutoflightOrder& order,
+                                                  const domain::VariableReader& aircraft, bool correction) const {
+    return b38m::planAutoflight(order, aircraft, correction);
 }
 
 domain::BriefingValues B38mModule::parseSpokenBriefing(domain::BriefingKind kind, std::string_view transcript,

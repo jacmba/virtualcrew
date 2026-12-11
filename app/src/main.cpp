@@ -1,5 +1,7 @@
 // Composition root of virtualcrew.exe: wires the adapters to the session and the UI.
 
+#include <memory>
+
 #include <QApplication>
 #include <QCommandLineParser>
 #include <QDesktopServices>
@@ -18,6 +20,7 @@
 #include "application/probe/AircraftProbe.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/clock/SteadyClock.h"
+#include "infrastructure/fenix/FenixGateway.h"
 #include "infrastructure/input/JoystickCapture.h"
 #include "infrastructure/input/WindowsButtonInput.h"
 #include "infrastructure/input/WindowsHoldObserver.h"
@@ -89,7 +92,9 @@ int main(int argc, char* argv[]) {
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
-    registry.add(std::make_unique<vc::a32x::A32xModule>());
+    // the FAP of the Fenix (its GraphQL gateway) for the CABIN READY of the flight attendant: only the A32X gets it
+    auto fenixGateway = std::make_shared<vc::infra::FenixGateway>();
+    registry.add(std::make_unique<vc::a32x::A32xModule>(fenixGateway));
 
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;

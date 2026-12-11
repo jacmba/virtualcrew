@@ -30,6 +30,8 @@ constexpr double SPOILERS_DEPLOYED = 50.0;
 constexpr double SPEEDBRAKE_DEPLOYED = 1.5;
 /** Delay between the master and the START pushbutton of the APU, in milliseconds */
 constexpr int APU_START_AFTER_MASTER_MS = 1500;
+/** Transition altitude when the departure briefing has none, in feet (the cruise fallback altitude of the SOP) */
+constexpr double DEFAULT_TRANSITION_ALTITUDE = 18000.0;
 /** Gear position of a gear down and locked */
 constexpr double GEAR_DOWN_POSITION = 0.99;
 
@@ -51,6 +53,17 @@ Gestures set(std::string_view variable, int position) {
 
 Gestures press(std::string_view variable) {
     return oneGesture({CockpitAction::stepVariable(std::string(variable), 1.0)});
+}
+
+Gestures click(std::string_view variable) {
+    return oneGesture({CockpitAction::stepVariable(std::string(variable), 1.0),
+                       CockpitAction::stepVariable(std::string(variable), 1.0)});
+}
+
+Gestures click(std::string_view variable, const VariableReader& aircraft) {
+    const double counter = aircraft.read(variable);
+    const bool inProgress = !std::isnan(counter) && std::lround(counter) % 2 != 0;
+    return inProgress ? press(variable) : click(variable);
 }
 
 Gestures gearUp() {
@@ -106,6 +119,14 @@ Gestures signs(bool on) {
     return set(var::Signs, on ? position::On : position::Off);
 }
 
+Gestures noSmokingAuto() {
+    return set(var::SignsSmoking, position::SmokingAuto);
+}
+
+Gestures noSmokingOff() {
+    return set(var::SignsSmoking, position::SmokingOff);
+}
+
 Gestures irsNav() {
     return separately({set(var::Irs1, position::IrsNav), set(var::Irs2, position::IrsNav),
                        set(var::Irs3, position::IrsNav)});
@@ -132,6 +153,10 @@ Gestures apuStart() {
 
 Gestures apuMaster(bool on) {
     return set(var::ApuMaster, on ? position::On : position::Off);
+}
+
+Gestures extPwrPress() {
+    return press(var::ExtPwr);
 }
 
 Gestures apuBleed(bool on) {
@@ -161,11 +186,51 @@ Gestures packs(bool on) {
 }
 
 Gestures autobrake(int level) {
-    return press(var::Autobrake[level < 0 ? 0 : (level > 2 ? 2 : level)]);
+    return click(var::Autobrake[level < 0 ? 0 : (level > 2 ? 2 : level)]);
+}
+
+Gestures autobrake(int level, const VariableReader& aircraft) {
+    return click(var::Autobrake[level < 0 ? 0 : (level > 2 ? 2 : level)], aircraft);
+}
+
+Gestures terrainOnNd(const VariableReader& aircraft) {
+    return click(var::TerrainOnNdFo, aircraft);
+}
+
+Gestures xpdrOperation(int position) {
+    return set(var::XpdrOperation, position);
+}
+
+Gestures xpdrAltReporting(bool on) {
+    return set(var::XpdrAltReporting, on ? position::On : position::Off);
+}
+
+Gestures weatherRadarSys(int position) {
+    return set(var::WeatherRadarSys, position);
+}
+
+Gestures weatherRadarPredictiveWindshear(bool on) {
+    return predictiveWindshear(on);
+}
+
+Gestures weatherRadarMultiscan(bool automatic) {
+    return set(var::WeatherRadarMultiscan, automatic ? position::On : position::Off);
+}
+
+Gestures weatherRadarGcsAuto() {
+    return set(var::WeatherRadarGcs, position::On);
+}
+
+Gestures baroStandard(bool firstOfficer) {
+    return oneGesture({CockpitAction::stepVariable(std::string(firstOfficer ? var::Efis2BaroStd : var::Efis1BaroStd), 1.0)});
+}
+
+Gestures baroQnh(bool firstOfficer) {
+    return oneGesture({CockpitAction::stepVariable(std::string(firstOfficer ? var::Efis2BaroStd : var::Efis1BaroStd), -1.0)});
 }
 
 Gestures takeoffConfigTest() {
-    return press(var::EcamTo);
+    return click(var::EcamTo);
 }
 
 }  // namespace controls
@@ -278,6 +343,20 @@ bool signsOn(const VariableReader& aircraft) {
     return switchedOn(aircraft, var::Signs);
 }
 
+bool noSmokingAuto(const VariableReader& aircraft) {
+    const double read = aircraft.read(var::SignsSmoking);
+    return !std::isnan(read) && std::lround(read) == position::SmokingAuto;
+}
+
+bool noSmokingOff(const VariableReader& aircraft) {
+    const double read = aircraft.read(var::SignsSmoking);
+    return !std::isnan(read) && std::lround(read) == position::SmokingOff;
+}
+
+bool extPwrAvailable(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::ExtPwrAvail) && !switchedOn(aircraft, var::ExtPwrOn);
+}
+
 bool irsNav(const VariableReader& aircraft) {
     return switchedOn(aircraft, var::Irs1) && switchedOn(aircraft, var::Irs2) && switchedOn(aircraft, var::Irs3);
 }
@@ -298,6 +377,79 @@ int autobrakeLevel(const VariableReader& aircraft) {
         }
     }
     return 0;
+}
+
+bool terrainOnNdLit(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::TerrainOnNdFoLamp);
+}
+
+int xpdrOperation(const VariableReader& aircraft) {
+    const double read = aircraft.read(var::XpdrOperation);
+    return std::isnan(read) ? -1 : static_cast<int>(std::lround(read));
+}
+
+bool xpdrAltReportingOn(const VariableReader& aircraft) {
+    return switchedOn(aircraft, var::XpdrAltReporting);
+}
+
+int weatherRadarSys(const VariableReader& aircraft) {
+    const double read = aircraft.read(var::WeatherRadarSys);
+    return std::isnan(read) ? -1 : static_cast<int>(std::lround(read));
+}
+
+bool night(const VariableReader& aircraft) {
+    const double time = aircraft.read(var::TimeOfDay);
+    return time == 2.0 || time == 3.0;
+}
+
+std::optional<bool> baroInQnh(const VariableReader& aircraft, bool firstOfficer) {
+    double lamp = aircraft.read(firstOfficer ? var::Efis2Qnh : var::Efis1Qnh);
+    if (std::isnan(lamp) && firstOfficer) {
+        lamp = aircraft.read(var::Efis1Qnh);
+    }
+    if (std::isnan(lamp)) {
+        return std::nullopt;
+    }
+    return lamp > 0.5;
+}
+
+std::optional<BaroReadout> baroReadout(const VariableReader& aircraft, bool firstOfficer) {
+    // inHg only when the captain's unit says so (the unit selector is common to both EFIS)
+    const double unit = aircraft.read(var::Efis1BaroMode);
+    if (!std::isnan(unit) && unit < 0.5) {
+        const double inches = aircraft.read(var::Efis1BaroInch);
+        if (std::isnan(inches) || inches < 20.0 || inches > 35.0) {
+            return std::nullopt;
+        }
+        return BaroReadout{true, std::to_string(std::lround(inches * 100.0))};
+    }
+    double hpa = aircraft.read(firstOfficer ? var::Efis2BaroHpa : var::Efis1BaroHpa);
+    if (std::isnan(hpa) || hpa < 500.0) {
+        hpa = aircraft.read(firstOfficer ? var::Efis1BaroHpa : var::Efis2BaroHpa);
+    }
+    if (std::isnan(hpa) || hpa < 500.0 || hpa > 1200.0) {
+        return std::nullopt;
+    }
+    return BaroReadout{false, std::to_string(std::lround(hpa))};
+}
+
+double transitionAltitude(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::TransitionAltitude));
+    return !std::isnan(read) && read >= 1000.0 ? read : DEFAULT_TRANSITION_ALTITUDE;
+}
+
+double transitionLevelFeet(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, briefed::TransitionLevel));
+    if (!std::isnan(read) && read >= 10.0) {
+        return read * 100.0;
+    }
+    // not briefed: the first thousand feet above the transition altitude (6000 ft is FL070, 13000 ft is FL140); the level
+    // of the default altitude (18000 ft, nothing briefed) is FL180
+    const double altitude = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::TransitionAltitude));
+    if (std::isnan(altitude) || altitude < 1000.0) {
+        return DEFAULT_TRANSITION_ALTITUDE;
+    }
+    return (std::floor(altitude / 1000.0) + 1.0) * 1000.0;
 }
 
 namespace {

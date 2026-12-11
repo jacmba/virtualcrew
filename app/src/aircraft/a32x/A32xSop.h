@@ -1,5 +1,8 @@
 #pragma once
 
+#include <memory>
+
+#include "application/ports/CabinPanelPort.h"
 #include "domain/Sop.h"
 
 namespace vc::a32x {
@@ -12,6 +15,9 @@ namespace vc::a32x {
  */
 class A32xSop final : public domain::Sop {
 public:
+    /** `cabinPanel`: the FAP of the Fenix for the CABIN READY of the flight attendant (none: nothing is pressed) */
+    explicit A32xSop(std::shared_ptr<app::CabinPanelPort> cabinPanel = nullptr) : cabinPanel_(std::move(cabinPanel)) {}
+
     [[nodiscard]] std::optional<domain::FlightPhase> nextPhase(const domain::SopContext& context) const override;
     domain::CrewOutput onPhaseChanged(domain::FlightPhase from, domain::FlightPhase to,
                                       const domain::SopContext& context,
@@ -42,6 +48,9 @@ public:
 
     /** The checklist the pilot flying can request now, empty if none */
     [[nodiscard]] static std::optional<std::string> availableChecklist(const domain::SopContext& context);
+
+private:
+    std::shared_ptr<app::CabinPanelPort> cabinPanel_;
 };
 
 }  // namespace vc::a32x

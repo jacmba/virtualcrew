@@ -139,8 +139,12 @@ TEST_F(CrewSessionVoiceEsTest, TheBriefingIsAskedForInSpanishAndTheEnglishModelH
     // the departure briefing is asked for in Spanish, with the global words of the Spanish voice
     EXPECT_TRUE(contains(recognizer.grammars.at("es"), "preparado para el briefing de salida"));
     EXPECT_TRUE(contains(recognizer.grammars.at("es"), "repite"));
-    // nothing in English is to be said now: that model is not given anything to listen for
-    EXPECT_TRUE(!recognizer.grammars.contains("en") || recognizer.grammars.at("en").empty());
+    // no checklist is to be said in English now: that model only listens for the autopilot modes (orders by voice)
+    if (recognizer.grammars.contains("en")) {
+        EXPECT_FALSE(contains(recognizer.grammars.at("en"), "before start checklist"));
+        EXPECT_FALSE(contains(recognizer.grammars.at("en"), "checked"));
+        EXPECT_TRUE(contains(recognizer.grammars.at("en"), "level change"));
+    }
 }
 
 TEST_F(CrewSessionVoiceEsTest, TheChecklistRequestIsListenedForByTheEnglishModel) {

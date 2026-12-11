@@ -17,6 +17,10 @@ public:
     [[nodiscard]] virtual FlightPhase phase() const = 0;
     /** Time elapsed since the start of the preflight, in milliseconds (the countdown may be accelerated); 0 outside it */
     [[nodiscard]] virtual TimeMs preflightElapsedMs() const { return 0; }
+    /** Time left of the preflight countdown, in milliseconds (the countdown may be accelerated); 0 outside it */
+    [[nodiscard]] virtual TimeMs preflightRemainingMs() const { return 0; }
+    /** Duration of the preflight countdown of the aircraft, in milliseconds; 0 if the SOP has none */
+    [[nodiscard]] virtual TimeMs preflightDurationMs() const { return 0; }
     /** The preflight countdown is over and every preflight flow has been performed */
     [[nodiscard]] virtual bool isPreflightComplete() const = 0;
     [[nodiscard]] virtual bool isChecklistDone(const std::string& id) const = 0;

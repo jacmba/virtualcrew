@@ -51,6 +51,20 @@ void readBinding(const QJsonValue& json, ButtonBinding& binding) {
     }
 }
 
+/** A binding written only if present in the JSON: an absent or malformed one stays unset */
+void readOptionalBinding(const QJsonValue& json, std::optional<ButtonBinding>& binding) {
+    if (!json.isObject()) {
+        return;
+    }
+    ButtonBinding read;
+    readBinding(json, read);
+    binding = read;
+}
+
+QString policyToString(app::SsrPolicy policy) {
+    return policy == app::SsrPolicy::Ivao ? "ivao" : "vatsim";
+}
+
 void readString(const QJsonValue& json, std::string& target) {
     if (json.isString()) {
         target = json.toString().toStdString();
@@ -121,6 +135,7 @@ Settings JsonSettingsRepository::load() const {
     readBinding(root.value("softMuteButton"), settings.softMuteButton);
     readString(root.value("audioInputDevice"), settings.audioInputDevice);
 
+    std::optional<app::SsrPolicy> legacyPolicy;
     if (const auto options = root.value("aircraftOptions"); options.isObject()) {
         const QJsonObject modules = options.toObject();
         for (auto module = modules.begin(); module != modules.end(); ++module) {
@@ -130,9 +145,43 @@ Settings JsonSettingsRepository::load() const {
             const QJsonObject choices = module.value().toObject();
             auto& target = settings.aircraftOptions[module.key().toStdString()];
             for (auto choice = choices.begin(); choice != choices.end(); ++choice) {
-                if (choice.value().isString()) {
-                    target[choice.key().toStdString()] = choice.value().toString().toStdString();
+                if (!choice.value().isString()) {
+                    continue;
                 }
+                if (choice.key() == "ssrPolicy") {
+                    // Migration: the SSR policy was an option of each aircraft, it is now a single setting. The first
+                    // one found is kept (there is no record of the last aircraft used), the others are dropped.
+                    if (!legacyPolicy) {
+                        legacyPolicy = choice.value().toString() == "ivao" ? app::SsrPolicy::Ivao : app::SsrPolicy::Vatsim;
+                    }
+                    continue;
+                }
+                target[choice.key().toStdString()] = choice.value().toString().toStdString();
+            }
+            if (target.empty()) {
+                settings.aircraftOptions.erase(module.key().toStdString());
+            }
+        }
+    }
+    if (const auto policy = root.value("ssrPolicy"); policy.isString()) {
+        settings.ssrPolicy = policy.toString() == "ivao" ? app::SsrPolicy::Ivao : app::SsrPolicy::Vatsim;
+    } else if (legacyPolicy) {
+        settings.ssrPolicy = *legacyPolicy;
+    }
+
+    if (const auto controls = root.value("aircraftControls"); controls.isObject()) {
+        const QJsonObject modules = controls.toObject();
+        for (auto module = modules.begin(); module != modules.end(); ++module) {
+            if (!module.value().isObject()) {
+                continue;
+            }
+            const QJsonObject bindings = module.value().toObject();
+            app::AircraftControls overrides;
+            readOptionalBinding(bindings.value("primaryButton"), overrides.primary);
+            readOptionalBinding(bindings.value("secondaryButton"), overrides.secondary);
+            readOptionalBinding(bindings.value("softMuteButton"), overrides.softMute);
+            if (!overrides.empty()) {
+                settings.aircraftControls[module.key().toStdString()] = overrides;
             }
         }
     }
@@ -147,6 +196,23 @@ void JsonSettingsRepository::save(const Settings& settings) {
             choicesJson[QString::fromStdString(key)] = QString::fromStdString(value);
         }
         options[QString::fromStdString(module)] = choicesJson;
+    }
+
+    QJsonObject controls;
+    for (const auto& [module, overrides] : settings.aircraftControls) {
+        QJsonObject bindings;
+        if (overrides.primary) {
+            bindings["primaryButton"] = toJson(*overrides.primary);
+        }
+        if (overrides.secondary) {
+            bindings["secondaryButton"] = toJson(*overrides.secondary);
+        }
+        if (overrides.softMute) {
+            bindings["softMuteButton"] = toJson(*overrides.softMute);
+        }
+        if (!bindings.isEmpty()) {
+            controls[QString::fromStdString(module)] = bindings;
+        }
     }
 
     const QJsonObject root{
@@ -168,6 +234,8 @@ void JsonSettingsRepository::save(const Settings& settings) {
         {"softMuteButton", toJson(settings.softMuteButton)},
         {"audioInputDevice", QString::fromStdString(settings.audioInputDevice)},
         {"aircraftOptions", options},
+        {"ssrPolicy", policyToString(settings.ssrPolicy)},
+        {"aircraftControls", controls},
     };
 
     QDir().mkpath(QFileInfo(path_).absolutePath());

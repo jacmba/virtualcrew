@@ -50,6 +50,11 @@ public:
     static constexpr domain::TimeMs FLIGHT_PLAN_WAIT_MS = 2500;
     /** A spoken briefing is dropped after this long without a word of the captain */
     static constexpr domain::TimeMs BRIEFING_TIMEOUT_MS = 180000;
+    /** The panel is looked at again this long after the knobs of a spoken order, to correct what they missed */
+    static constexpr domain::TimeMs AUTOFLIGHT_SETTLE_MS = 1500;
+    /** The orders of the panel are listened for when the crew has been idle this long (nothing else is expected) */
+    static constexpr domain::TimeMs AUTOFLIGHT_IDLE_MS = 1500;
+    static constexpr int AUTOFLIGHT_MAX_CORRECTIONS = 2;
 
     CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRepository& settingsRepository,
                 const Clock& clock, const AircraftRegistry& registry, ButtonInputPort* buttons = nullptr);
@@ -117,6 +122,10 @@ private:
     void checkInputEvents(domain::TimeMs now);
     void activate(const AircraftModule* module);
     void bindButtons();
+    /** Binds the buttons and the soft mute again if the bindings of the active aircraft are not the ones in force */
+    void applyAircraftBindings(bool configureVoice = true);
+    /** Id of the active aircraft module, empty without one */
+    [[nodiscard]] std::string moduleId() const { return module_ != nullptr ? module_->id() : std::string(); }
     void handleSimulatorRequests();
     void handleRequest(SimulatorRequest request);
     void runCommands(domain::TimeMs now);
@@ -134,6 +143,24 @@ private:
         /** Everything heard during the dictation, utterances separated by a space */
         std::string transcript;
     };
+    /** The phrases of the autopilot orders the recognizer listens for (of the module and the language), kept until they change */
+    [[nodiscard]] const std::vector<RecognizedPhrase>& autoflightPhrases();
+    /**
+     * The orders of the panel (FCU/MCP) are heard only when nothing else is expected from the captain: no checklist, flow
+     * or check running, no response or order expected (what the primary button would do is empty), no briefing being said, not on the
+     * takeoff roll, the landing roll or the go-around, and the crew has been that way for AUTOFLIGHT_IDLE_MS. Then their
+     * words are not in the grammar, so that they cannot be taken for a response.
+     */
+    [[nodiscard]] bool autoflightOrdersOpen(domain::TimeMs now, bool somethingExpected);
+public:
+    /** The phases where the orders of the panel are never listened for: no flight, the takeoff roll, the landing, the go-around */
+    [[nodiscard]] static bool autoflightPhaseAllowed(domain::FlightPhase phase);
+
+private:
+    /** An order of the panel said by the captain: the aircraft sets it, the first officer reads it back */
+    void hearAutoflightOrder(const std::string& text, domain::TimeMs now);
+    /** The panel shows the value that was ordered? Otherwise the knobs are turned again (twice at most) */
+    void checkAutoflight(domain::TimeMs now);
     [[nodiscard]] bool spokenBriefingPossible() const;
     /** The phrases that start a briefing now, empty if none can (and which briefing each one asks for) */
     [[nodiscard]] std::vector<RecognizedPhrase> briefingStartPhrases();
@@ -183,7 +210,24 @@ private:
     Settings settings_;
     SpeechQueue speech_;
     VoiceControl voice_;
+    /** The bindings in force (general ones with the overrides of the active aircraft) */
+    EffectiveBindings bound_;
     std::optional<SpokenBriefing> spokenBriefing_;
+    /** The orders of the panel the recognizer listens for: for this module and language */
+    std::vector<RecognizedPhrase> autoflightPhrases_;
+    std::string autoflightPhrasesKey_;
+    /** The last value order, to look at the panel again after its gestures */
+    struct AutoflightCheck {
+        domain::AutoflightOrder order;
+        domain::TimeMs dueMs = 0;
+        int corrections = 0;
+    };
+    std::optional<AutoflightCheck> autoflightCheck_;
+    /** Since when the crew expects nothing from the captain (the orders open after AUTOFLIGHT_IDLE_MS) */
+    std::optional<domain::TimeMs> autoflightIdleSince_;
+    bool autoflightOpen_ = false;
+    /** What the log last said about the orders ("listening", "not listening (why)"): it says it when it changes */
+    std::string autoflightState_;
     /** The text of each phrase that asks for a briefing and the briefing it asks for */
     std::vector<std::pair<std::string, domain::BriefingKind>> briefingStartKinds_;
     DiagnosticLog* diagnostics_ = nullptr;

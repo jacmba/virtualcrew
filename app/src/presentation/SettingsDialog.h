@@ -68,6 +68,8 @@ private:
                             bool observedOnly = false);
     void buildVoiceGroup(QLayout* parent);
     void buildAircraftOptions(QLayout* parent, const app::Settings& settings);
+    void buildSsrGroup(QLayout* parent);
+    void editAircraftControls();
     void buildTestActions(QLayout* parent);
     [[nodiscard]] app::ButtonBinding bindingOf(const BindingEditor& editor) const;
     [[nodiscard]] app::Settings collect() const;
@@ -95,6 +97,9 @@ private:
     BindingEditor secondary_;
     QComboBox* operationMode_ = nullptr;
     BindingEditor softMute_;
+    /** Control bindings of each aircraft (module id), edited in the aircraft-specific controls dialog */
+    std::map<std::string, app::AircraftControls> aircraftControls_;
+    QComboBox* ssrPolicy_ = nullptr;
     QComboBox* audioInput_ = nullptr;
     /** module id → option key → combo */
     std::map<std::string, std::map<std::string, QComboBox*>> optionCombos_;

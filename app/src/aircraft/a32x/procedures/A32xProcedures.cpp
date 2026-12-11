@@ -34,8 +34,6 @@ constexpr double VFE_CONF_2 = 200.0;
 constexpr double VFE_CONF_3 = 185.0;
 constexpr double VFE_FULL = 177.0;
 constexpr double GEAR_EXTENSION_SPEED = 250.0;
-/** The ground spoilers are disarmed this long after the flaps lever, in milliseconds */
-constexpr int SPOILERS_AFTER_FLAPS_MS = 1000;
 
 using state::airborne;
 using state::flapsPosition;
@@ -105,16 +103,8 @@ OrderStep retractFlaps(const std::string& id, const PhraseId& phrase, int positi
     step.done = [position](const VariableReader& a) { return flapsPosition(a) <= position; };
     step.order = phrase;
     step.confirmation = confirm(phrase);
-    step.actions = [position](const VariableReader&) {
-        auto gestures = controls::flaps(position);
-        if (position == flaps::Up) {
-            // S speed: the ground spoilers are disarmed with the clean configuration
-            auto spoilers = controls::speedbrakeRetract();
-            spoilers.front().pauseBeforeMs = SPOILERS_AFTER_FLAPS_MS;
-            gestures.insert(gestures.end(), spoilers.begin(), spoilers.end());
-        }
-        return gestures;
-    };
+    // with the flaps at zero the Flaps zero flow disarms the ground spoilers and puts the nose and turnoff lights out
+    step.actions = [position](const VariableReader&) { return controls::flaps(position); };
     return step;
 }
 

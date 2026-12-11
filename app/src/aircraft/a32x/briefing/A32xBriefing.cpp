@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <string>
 
 #include "aircraft/a32x/A32xVariables.h"
@@ -135,6 +136,27 @@ std::vector<PhraseId> approachWords(const std::string& text) {
     return {};
 }
 
+/**
+ * The transition level as the flight level number: "70", "FL070", "070" are 70; "7000" (feet) is 70 as well; 0 if it is not a
+ * level (10 to 600)
+ */
+int transitionLevelNumber(const std::string& text) {
+    std::string digits;
+    for (const char c : text) {
+        if (std::isdigit(static_cast<unsigned char>(c))) {
+            digits.push_back(c);
+        }
+    }
+    if (digits.empty() || digits.size() > 5) {
+        return 0;
+    }
+    int value = std::stoi(digits);
+    if (value >= 1000 && value % 100 == 0) {
+        value /= 100;
+    }
+    return value >= 10 && value <= 600 ? value : 0;
+}
+
 std::vector<PhraseId> withFeet(std::vector<PhraseId> words) {
     if (!words.empty()) {
         words.emplace_back("numFeet");
@@ -164,6 +186,7 @@ std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::
     }
     return {
         {"runway", "Runway", ""},
+        {"transitionLevel", "Transition level (FL, e.g. 70 for FL070)", "", Type::Number},
         {"approach", "Approach", "ILS", Type::Choice, {"ILS", "RNAV", "VOR", "LOC", "NDB", "VISUAL"}},
         {"minimums", "Minimums (ft)", "", Type::Number},
         {"conf", "Landing CONF", "FULL", Type::Choice, {"3", "FULL"}},
@@ -200,6 +223,9 @@ domain::BriefingValues briefingVariables(BriefingKind kind, domain::BriefingValu
         if (const auto brake = values.find(briefed::Autobrake); brake != values.end()) {
             brake->second = std::to_string(autobrakeLevel(brake->second));
         }
+        if (const auto level = values.find(briefed::TransitionLevel); level != values.end()) {
+            level->second = std::to_string(transitionLevelNumber(level->second));
+        }
     }
     return values;
 }
@@ -233,6 +259,11 @@ Utterances briefingSpeech(BriefingKind kind, const domain::BriefingValues& value
     } else {
         briefing.item("brApproach", approachWords(briefing.value("approach")));
         briefing.item("brRunway", phrases::runway(briefing.value("runway")));
+        if (const int level = transitionLevelNumber(briefing.value("transitionLevel")); level > 0) {
+            char text[8];
+            std::snprintf(text, sizeof text, "FL%03d", level);
+            briefing.item("brTransitionLevel", phrases::altitude(text));
+        }
         briefing.item("brMinimums", withFeet(numberWords(briefing.value("minimums"))));
         briefing.item("brConf", confWords(briefing.value("conf")));
         briefing.item("brAutobrake", autobrakeWords(briefing.value("autobrake")));

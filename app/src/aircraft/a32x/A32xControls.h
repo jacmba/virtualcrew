@@ -1,6 +1,7 @@
 #pragma once
 
 #include <optional>
+#include <string>
 #include <string_view>
 
 #include "domain/CockpitAction.h"
@@ -18,6 +19,13 @@ namespace controls {
 domain::Gestures set(std::string_view variable, int position);
 /** One press of a momentary push button (counter + 1) */
 domain::Gestures press(std::string_view variable);
+/**
+ * One click of a pushbutton of the MIP or the ECAM: the Fenix counts the press and the release, so a click is the counter
+ * + 1 then + 2 (one gesture, GESTURE_STEP_MS apart). With the aircraft given, a counter that is odd (a click in progress)
+ * is only stepped once.
+ */
+domain::Gestures click(std::string_view variable);
+domain::Gestures click(std::string_view variable, const domain::VariableReader& aircraft);
 
 /** Gear lever: the L-var S_MIP_GEAR, 0 UP / 1 DOWN (unverified in the simulator) */
 domain::Gestures gearUp();
@@ -37,6 +45,10 @@ domain::Gestures landingLights(bool on);
 domain::Gestures landingLightsRetract();
 domain::Gestures noseLight(int position);
 domain::Gestures signs(bool on);
+/** NO SMOKING selector to AUTO (unverified order) */
+domain::Gestures noSmokingAuto();
+/** NO SMOKING selector to OFF */
+domain::Gestures noSmokingOff();
 domain::Gestures irsNav();
 domain::Gestures irsOff();
 domain::Gestures batteries(bool on);
@@ -45,6 +57,8 @@ domain::Gestures engineModeNormal();
 /** APU: master ON, then the START pushbutton (the start is pressed after the master has taken effect) */
 domain::Gestures apuStart();
 domain::Gestures apuMaster(bool on);
+/** EXT PWR pushbutton: one press (connects the ground power when it is available, disconnects it when it is on) */
+domain::Gestures extPwrPress();
 domain::Gestures apuBleed(bool on);
 /** TCAS mode of the transponder panel: 0 STBY, 1 TA, 2 TA/RA (unverified order) */
 domain::Gestures tcasMode(int mode);
@@ -53,6 +67,20 @@ domain::Gestures fuelPumps(bool on);
 domain::Gestures packs(bool on);
 /** Autobrake pushbutton: 0 LO, 1 MED, 2 MAX */
 domain::Gestures autobrake(int level);
+domain::Gestures autobrake(int level, const domain::VariableReader& aircraft);
+/** GPWS TERRAIN ON ND of the first officer */
+domain::Gestures terrainOnNd(const domain::VariableReader& aircraft);
+/** XPDR operation selector: position::XpdrStandby, XpdrAuto, XpdrOn */
+domain::Gestures xpdrOperation(int position);
+domain::Gestures xpdrAltReporting(bool on);
+/** Weather radar: SYS selector (position::RadarSys1, RadarOff), MULTISCAN AUTO, GCS AUTO */
+domain::Gestures weatherRadarSys(int position);
+domain::Gestures weatherRadarPredictiveWindshear(bool on);
+domain::Gestures weatherRadarMultiscan(bool automatic);
+domain::Gestures weatherRadarGcsAuto();
+/** STD (pull) or QNH (push) on the EFIS of the first officer (`firstOfficer`) or the captain: counter + 1 / - 1 */
+domain::Gestures baroStandard(bool firstOfficer);
+domain::Gestures baroQnh(bool firstOfficer);
 /** T.O. CONFIG test: the T.O. CONFIG button of the ECAM */
 domain::Gestures takeoffConfigTest();
 
@@ -103,12 +131,41 @@ bool enginesStable(const domain::VariableReader& aircraft);
 /** A switch reads on (not NaN, above 0.5) */
 bool switchedOn(const domain::VariableReader& aircraft, std::string_view name);
 bool signsOn(const domain::VariableReader& aircraft);
+/** The NO SMOKING selector is at AUTO (unverified order) */
+bool noSmokingAuto(const domain::VariableReader& aircraft);
+/** The NO SMOKING selector is at OFF (unverified order) */
+bool noSmokingOff(const domain::VariableReader& aircraft);
+/** Ground power connected (AVAIL lamp on) and not yet supplying the aircraft (ON lamp off): the EXT PWR button connects it */
+bool extPwrAvailable(const domain::VariableReader& aircraft);
 bool irsNav(const domain::VariableReader& aircraft);
 bool engineModeNormal(const domain::VariableReader& aircraft);
 /** TCAS mode selector (0 STBY, 1 TA, 2 TA/RA), -1 if unknown */
 int tcasMode(const domain::VariableReader& aircraft);
 /** The autobrake selected, read from its lamps: 0 none, 1 LO, 2 MED, 3 MAX */
 int autobrakeLevel(const domain::VariableReader& aircraft);
+/** The GPWS TERRAIN ON ND lamp of the first officer is lit */
+bool terrainOnNdLit(const domain::VariableReader& aircraft);
+/** XPDR operation selector (position::XpdrStandby..XpdrOn), -1 if unknown */
+int xpdrOperation(const domain::VariableReader& aircraft);
+/** ALT RPTG reads on */
+bool xpdrAltReportingOn(const domain::VariableReader& aircraft);
+/** Weather radar SYS selector (position::RadarSys1, RadarOff, RadarSys2), -1 if unknown */
+int weatherRadarSys(const domain::VariableReader& aircraft);
+/** Dusk or night (E:TIME OF DAY 2 or 3) */
+bool night(const domain::VariableReader& aircraft);
+/** The baro of an EFIS is in QNH (true), in STD (false), nullopt if the lamp is unknown (the captain's lamp is the fallback) */
+std::optional<bool> baroInQnh(const domain::VariableReader& aircraft, bool firstOfficer);
+/** The QNH setting of the baro as pilots read it: hPa as an integer, or inHg (inches true, value as digits "2992") */
+struct BaroReadout {
+    bool inches = false;
+    /** The digits said: "1013" or "2992" */
+    std::string digits;
+};
+std::optional<BaroReadout> baroReadout(const domain::VariableReader& aircraft, bool firstOfficer);
+/** Transition altitude of the departure briefing in feet (18000 if not briefed) */
+double transitionAltitude(const domain::VariableReader& aircraft);
+/** Transition level of the arrival briefing as feet (FL x 100); derived from the transition altitude if not briefed */
+double transitionLevelFeet(const domain::VariableReader& aircraft);
 
 /** Takeoff speeds: the briefed value first, then the MCDU's (N_MISC_PERF_TO_*); nullopt if unknown */
 std::optional<double> v1(const domain::VariableReader& aircraft);

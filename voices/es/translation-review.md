@@ -369,3 +369,51 @@ Labels read by the pilot flying in the briefing, followed by the value (runway, 
 
 | parkingChecklist | Parking checklist. | Parking checklist. | Párkin chéklist. |
 | parkingChecklistComplete | Parking checklist complete. | Parking checklist complete. | Párkin chéklist complít. |
+
+
+## 12. Autopilot orders by voice (FCU / MCP readbacks)
+
+Readbacks of the first officer after he sets an order of the captain on the FCU (Airbus) or the MCP (Boeing), composed with the number phrases: "Rumbo dos siete cero fijado", "Altitud cinco mil fijado", "Nivel de vuelo uno dos cero fijado" (numFlightLevel), "Velocidad dos cinco cero fijado", "Mach punto siete ocho fijado", "Velocidad vertical menos mil fijado". The mode names are English with a Spanish accent (what the FMA says; the captain says them in English too): the **speak** column is what the Spanish voice reads, `recognize` is `en`. The Spanish suffix "fijado" (set) is open: alternatives "puesto", "listo". Piper only (no ElevenLabs).
+
+| id | English | Spanish text | speak (if different) |
+| --- | --- | --- | --- |
+| afHeading | Heading | Rumbo |  |
+| afAltitude | Altitude | Altitud |  |
+| afSpeed | Speed | Velocidad |  |
+| afMach | Mach | Mach | Mac |
+| afVerticalSpeed | Vertical speed | Velocidad vertical |  |
+| afPoint | point | punto |  |
+| afMinus | minus | menos |  |
+| afPlus | plus | más |  |
+| afSet | set | fijado |  |
+| afEngaged | engaged | Engaged | Enguéiyd |
+| afLnav | L nav | L nav | El nav |
+| afVnav | V nav | V nav | Vi nav |
+| afLevelChange | Level change | Level change | Lével chéinch |
+| afHeadingSelect | Heading select | Heading select | Jéding silect |
+| afVerticalSpeedMode | V S | V S | Vi es |
+| afApproach | Approach | Approach | Aprouch |
+| afLocalizer | Localizer | Localizer | Lóucalaiser |
+| afAutopilot | Autopilot | Autopilot | Ótopailot |
+| afAutopilotOne | Autopilot one | Autopilot one | Ótopailot uan |
+| afAutopilotTwo | Autopilot two | Autopilot two | Ótopailot tu |
+| afAutothrottle | Autothrottle | Autothrottle | Ótozrotl |
+| afManagedSpeed | Managed speed | Managed speed | Mánayd espíid |
+| afSelectedSpeed | Selected speed | Selected speed | Siléctid espíid |
+| afManagedHeading | Managed heading | Managed heading | Mánayd jéding |
+| afSelectedHeading | Selected heading | Selected heading | Siléctid jéding |
+| afManagedAltitude | Managed altitude | Managed altitude | Mánayd áltitiud |
+| afOpenClimb | Open climb | Open climb | Óupen cláim |
+| afOpenDescent | Open descent | Open descent | Óupen disént |
+| afExpedite | Expedite | Expedite | Ékspedait |
+
+## 13. Transition (Fenix A32X)
+
+New lines of the first officer when the aircraft passes the transition altitude (climb) and the transition level (descent), and the transition level of the arrival briefing. Said with the number phrases and the existing `afSet` ("fijado"): "Transición. Estándar fijado.", "Transición. QNH uno cero uno tres fijado.", "Transición. Altímetro dos nueve nueve dos fijado." (inHg). Open decision: "fijado" or "puesto" (as in section 12); "Estándar" or "Standard". Piper only (no ElevenLabs).
+
+| id | English | Spanish text | speak (if different) |
+| --- | --- | --- | --- |
+| transitionStandardSet | Transition. Standard set. | Transición. Estándar fijado. |  |
+| transitionQnh | Transition. QNH | Transición. QNH | Transición. Cu ene ache |
+| transitionAltimeter | Transition. Altimeter | Transición. Altímetro |  |
+| brTransitionLevel | Transition level | Nivel de transición |  |

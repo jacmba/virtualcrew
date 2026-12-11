@@ -36,6 +36,17 @@ FieldParser altitude(bool feetOnly = false) {
     };
 }
 
+
+/** The transition level as the flight level number ("70" is FL070): "flight level seven zero" or just "seven zero" */
+FieldParser transitionLevel() {
+    return [](const Words& words, std::size_t position) -> std::optional<Found> {
+        if (const auto level = altitude()(words, position); level && level->value.starts_with("FL")) {
+            return Found{std::to_string(std::stol(level->value.substr(2))), level->words};
+        }
+        return numberInRange(words, position, 3, 10, 600);
+    };
+}
+
 /** "27L", "09": a runway number of 1 to 36 with an optional side */
 std::optional<Found> runway(const Words& words, std::size_t position) {
     const auto number = app::parseSpokenNumberEs(words, position, 2);
@@ -261,6 +272,8 @@ BriefingValues parseSpokenBriefingEs(BriefingKind kind, std::string_view transcr
              "packs", values);
     } else {
         approachType(words, values);
+        scan(words, {{"nivel", "de", "transicion"}, {"nivel", "transicion"}}, with({"nivel", "vuelo"}), 3,
+             transitionLevel(), "transitionLevel", values);
         scan(words,
              {{"minimos"}, {"minimo"}, {"altitud", "de", "decision"}, {"altura", "de", "decision"},
               {"altitud", "decision"}, {"altura", "decision"}, {"da"}, {"dh"}, {"mda"}},

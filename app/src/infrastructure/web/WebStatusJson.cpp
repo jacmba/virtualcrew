@@ -109,6 +109,7 @@ QJsonObject statusToJson(const app::CrewStatusView& status) {
     QJsonArray say;
     for (const std::string& phrase : status.voice.say) say.append(text(phrase));
     voice["say"] = say;
+    voice["micProblem"] = text(status.voice.microphoneProblemText());
     // a briefing said by the captain: "dictating" until "any questions", then "waiting" for "briefing complete"
     voice["briefing"] = status.voice.briefingStage == app::VoiceStatus::BriefingStage::Dictating            ? "dictating"
                         : status.voice.briefingStage == app::VoiceStatus::BriefingStage::AwaitingCompletion ? "waiting"

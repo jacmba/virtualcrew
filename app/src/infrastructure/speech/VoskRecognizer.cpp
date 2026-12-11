@@ -153,11 +153,31 @@ void VoskRecognizer::start(const std::string& inputDevice) {
         Qt::QueuedConnection);
 }
 
+void VoskRecognizer::startFromSource(QIODevice* source, const QAudioFormat& format) {
+    if (!available() || running_) {
+        return;
+    }
+    ensureWorker();
+    running_ = true;
+    QMap<QString, QString> models;
+    for (const auto& language : neededLanguages()) {
+        models.insert(QString::fromStdString(language), modelPath(language));
+    }
+    const QString voiceLanguage = QString::fromStdString(language_);
+    QMetaObject::invokeMethod(
+        worker_,
+        [worker = worker_, source, format, models, voiceLanguage] {
+            worker->startFromSource(source, format, models, voiceLanguage);
+        },
+        Qt::QueuedConnection);
+}
+
 void VoskRecognizer::stop() {
     if (!running_) {
         return;
     }
     running_ = false;
+    shared_->microphoneProblem = static_cast<int>(app::MicrophoneProblem::None);
     QMetaObject::invokeMethod(worker_, &RecognizerWorker::stop, Qt::QueuedConnection);
 }
 
@@ -171,6 +191,11 @@ void VoskRecognizer::setSuspended(bool suspended) {
     if (worker_ != nullptr) {
         QMetaObject::invokeMethod(worker_, &RecognizerWorker::suspendedChanged, Qt::QueuedConnection);
     }
+}
+
+app::MicrophoneProblem VoskRecognizer::microphoneProblem() const {
+    return running_ ? static_cast<app::MicrophoneProblem>(shared_->microphoneProblem.load())
+                    : app::MicrophoneProblem::None;
 }
 
 std::vector<app::SpeechResult> VoskRecognizer::takeResults() {

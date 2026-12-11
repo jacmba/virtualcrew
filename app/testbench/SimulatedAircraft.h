@@ -112,6 +112,8 @@ private:
     void apply(const domain::CockpitAction& action);
     void applyKeyEvent(const domain::CockpitAction& action);
     /** What the Fenix cockpit does on its own when a switch is written: the gear follows its lever, the pushbutton lamps */
+    void applyMcpEvent(const domain::CockpitAction& action);
+    bool applyFcu(const domain::CockpitAction& action);
     void applyFenixVariable(const domain::CockpitAction& action);
     void setFlaps(int index);
 

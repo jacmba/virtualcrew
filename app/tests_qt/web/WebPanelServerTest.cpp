@@ -144,6 +144,16 @@ TEST(WebStatusJson, VoiceRecognitionIsInTheStatusForTheMicrophoneIcon) {
     EXPECT_TRUE(voice["muted"].toBool());
     EXPECT_FALSE(voice["listening"].toBool());
 
+    EXPECT_EQ(voice["micProblem"].toString(), "");
+    view.voice.microphoneProblem = app::MicrophoneProblem::Silent;
+    voice = infra::statusToJson(view)["voice"].toObject();
+    EXPECT_EQ(voice["micProblem"].toString().toStdString(), app::microphoneProblemText(app::MicrophoneProblem::Silent));
+    EXPECT_TRUE(voice["micProblem"].toString().contains("antivirus"));
+    view.voice.microphoneProblem = app::MicrophoneProblem::NoAudio;
+    voice = infra::statusToJson(view)["voice"].toObject();
+    EXPECT_TRUE(voice["micProblem"].toString().contains("No audio"));
+    view.voice.microphoneProblem = app::MicrophoneProblem::None;
+
     view.voice.available = false;
     view.voice.unavailableReason = "no model";
     voice = infra::statusToJson(view)["voice"].toObject();

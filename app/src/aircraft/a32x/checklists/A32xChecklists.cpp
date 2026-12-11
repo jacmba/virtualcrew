@@ -122,6 +122,35 @@ std::vector<PhraseId> autobrakeResponse(const VariableReader& aircraft) {
     }
 }
 
+/** The parking brake as it is set: "set", or "off" */
+std::vector<PhraseId> parkingBrakeResponse(const VariableReader& aircraft) {
+    return {state::parkingBrakeSet(aircraft) ? "respSet" : "respOff"};
+}
+
+/** The ENG MODE selector: "normal", otherwise (IGN/START or CRANK) just "set" */
+std::vector<PhraseId> engineModeResponse(const VariableReader& aircraft) {
+    return {state::engineModeNormal(aircraft) ? "respNormal" : "respSet"};
+}
+
+/** The packs as they are: on or off (both read), the briefing's packs when the aircraft does not tell */
+std::vector<PhraseId> packsResponse(const VariableReader& aircraft) {
+    const double pack1 = aircraft.read(var::Pack1);
+    const double pack2 = aircraft.read(var::Pack2);
+    if (!std::isnan(pack1) && !std::isnan(pack2)) {
+        return {pack1 > 0.5 && pack2 > 0.5 ? "respOn" : (pack1 < 0.5 && pack2 < 0.5 ? "respOff" : "respSet")};
+    }
+    return {state::briefedPacksOff(aircraft) ? "respOff" : "respOn"};
+}
+
+/** The exterior lights: on when the beacon, a wing, nose, turnoff or landing light is on, otherwise off */
+std::vector<PhraseId> exteriorLightsResponse(const VariableReader& aircraft) {
+    const bool on = state::switchedOn(aircraft, var::Beacon) || state::switchedOn(aircraft, var::WingLights) ||
+                    state::switchedOn(aircraft, var::RunwayTurnoff) || state::value(aircraft, var::NoseLight) > 0.5 ||
+                    state::value(aircraft, var::LandingLeft) > position::LandingOff + 0.5 ||
+                    state::value(aircraft, var::LandingRight) > position::LandingOff + 0.5;
+    return {on ? "respOn" : "respOff"};
+}
+
 domain::Condition levelFlaps() {
     return [](const VariableReader& a) { return state::flapsPosition(a) > flaps::Up; };
 }
@@ -152,7 +181,7 @@ std::vector<domain::Checklist> normalChecklists() {
                           fixed("Beacon ... On", "clBeacon", pf, "respOn",
                                 [](const VariableReader& a) { return state::switchedOn(a, var::Beacon); }),
                           fixed("Thrust levers ... Idle", "clThrustLevers", pf, "respIdle", state::thrustLeversIdle),
-                          fixed("Parking brake ... As required", "clParkingBrake", pf, "respAsRequired"),
+                          item("Parking brake ... As required", "clParkingBrake", pf, parkingBrakeResponse),
                       }});
 
     result.push_back({checklist::BeforeTakeoffAbove, "BEFORE TAKEOFF (down to the line)", "beforeTakeoffDownToLine",
@@ -177,8 +206,8 @@ std::vector<domain::Checklist> normalChecklists() {
                                 [](const VariableReader& a) { return !state::masterLampLit(a); }),
                           fixed("TCAS ... TA/RA", "clTcas", pf, "respTaRa",
                                 [](const VariableReader& a) { return state::tcasMode(a) >= tcas::TraOnly; }),
-                          fixed("Engine mode selector ... As required", "clEngineMode", pf, "respAsRequired"),
-                          fixed("Packs ... As required", "clPacks", pf, "respAsRequired"),
+                          item("Engine mode selector ... As required", "clEngineMode", pf, engineModeResponse),
+                          item("Packs ... As required", "clPacks", pf, packsResponse),
                       }});
 
     result.push_back({checklist::AfterTakeoff, "AFTER TAKEOFF", "afterTakeoffChecklist", "afterTakeoffChecklistComplete",
@@ -197,7 +226,7 @@ std::vector<domain::Checklist> normalChecklists() {
                           fixed("Seat belts ... On", "clSeatBelts", pf, "respOn", state::signsOn),
                           item("Baro ref ... __ Set", "clBaroRef", both, baroResponse, {}, baroAlternatives),
                           fixed("Minimum ... Set", "clMinimum", both, "respSet"),
-                          fixed("Engine mode selector ... As required", "clEngineMode", pf, "respAsRequired"),
+                          item("Engine mode selector ... As required", "clEngineMode", pf, engineModeResponse),
                       }});
 
     result.push_back({checklist::Landing, "LANDING", "landingChecklist", "landingChecklistComplete",
@@ -215,9 +244,9 @@ std::vector<domain::Checklist> normalChecklists() {
                           fixed("Engines ... Off", "clEngines", pf, "respOff", state::enginesShutDown),
                           fixed("Seat belts ... Off", "clSeatBelts", pf, "respOff",
                                 [](const VariableReader& a) { return !state::signsOn(a); }),
-                          fixed("Exterior lights ... As required", "clExtLights", pf, "respAsRequired"),
+                          item("Exterior lights ... As required", "clExtLights", pf, exteriorLightsResponse),
                           fixed("Fuel pumps ... Off", "clFuelPumps", pf, "respOff"),
-                          fixed("Parking brake and chocks ... As required", "clParkBrakeChocks", pf, "respAsRequired"),
+                          item("Parking brake and chocks ... As required", "clParkBrakeChocks", pf, parkingBrakeResponse),
                       }});
 
     result.push_back({checklist::Secure, "SECURE", "secureChecklist", "secureChecklistComplete",

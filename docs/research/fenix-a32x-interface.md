@@ -456,3 +456,41 @@ Written with `SimConnect_SetDataOnSimObject` on an `L:` definition (no WASM modu
 - `E_FCU_SPEED` current + 1 (step): the FCU speed went up.
 
 So: position switches are written with their target value; momentary buttons are pressed by writing their counter + 1; encoders by stepping their counter.
+
+## Radar, transponder, baro, lights and cabin ready (0.7.x, from the documentation and other projects, NOT yet verified in the aircraft)
+
+Written by the A32X module of Virtual Crew. Every variable marked UNVERIFIED must be confirmed with a live probe; the code keeps the markers in `A32xVariables.h`.
+
+### Variable maps
+
+| Function | Variable | Values |
+| --- | --- | --- |
+| Weather radar system | `L:S_WR_SYS` | 0 SYS 1, 1 OFF, 2 SYS 2 (UNVERIFIED) |
+| Predictive windshear | `L:S_WR_PRED_WS` | 0 OFF, 1 AUTO (UNVERIFIED) |
+| Multiscan | `L:S_WR_MULTISCAN` | 0 OFF, 1 AUTO (UNVERIFIED) |
+| GCS | `L:S_WR_GCS` | written 1 only when it reads 0 (UNVERIFIED) |
+| Transponder operation | `L:S_XPDR_OPERATION` | 0 STBY, 1 AUTO, 2 ON (UNVERIFIED) |
+| ALT RPTG | `L:S_XPDR_ALTREPORTING` | 1 ON (guess, UNVERIFIED) |
+| TCAS mode | `L:S_XPDR_MODE` | as before (STBY / TA / TA-RA) |
+| TERRAIN ON ND (FO) | `L:S_MIP_GPWS_TERRAIN_ON_ND_FO`, lamp `L:I_MIP_GPWS_TERRAIN_ON_ND_FO_L` | press counter, lamp 1 = ON; pressed only when the lamp is off (UNVERIFIED) |
+| AUTOBRAKE MAX | `L:S_MIP_AUTOBRAKE_MAX`, lamp `L:I_MIP_AUTOBRAKE_MAX_L` | lamp 1 = armed; no press when it is already armed |
+| EFIS 2 baro STD | `L:S_FCU_EFIS2_BARO_STD` | counter +1 = pull (STD), -1 = push (QNH); lamp `L:I_FCU_EFIS2_QNH` 1 = QNH, 0 = STD (UNVERIFIED) |
+| Baro readout | `L:N_FCU_EFIS2_BARO_HPA`, `L:N_FCU_EFIS1_BARO_HPA`, `L:N_FCU_EFIS1_BARO_INCH`, mode `L:S_FCU_EFIS1_BARO_MODE` (0 = inHg) | UNVERIFIED |
+| Wing lights | `L:S_OH_EXT_LT_WING` | 0 OFF, 1 ON |
+| Nose light | `L:S_OH_EXT_LT_NOSE` | 0 OFF, 1 TAXI, 2 T.O. |
+| Landing lights | `L:S_OH_EXT_LT_LANDING_L/_R` | 0 RETRACT, 1 OFF, 2 ON |
+| Ground spoilers | `L:A_FC_SPEEDBRAKE` | written 1 (lever retracted) = DISARM when it reads 0 |
+| Time of day | `E:TIME OF DAY` | 2 or 3 = night |
+
+### The +2 click pattern of the MIP buttons
+
+One physical click on a MIP button (AUTOBRAKE, TERRAIN ON ND, T.O. CONFIG) adds +2 to its counter (press and release). The module writes current + 1 and, 250 ms later in the same gesture, current + 2. When the counter reads odd it writes only the +1. The lamp changes with the press. The overhead and FCU buttons (APU START, EXT PWR, AP1) count +1 per press.
+
+### GraphQL gateway: cabin ready and virtual purser
+
+The Fenix gateway answers at `http://127.0.0.1:8083/graphql` (headers: bare `application/json`). The formats come from msfs-blind-assist (GPL-3.0), which the adapter acknowledges in its header.
+
+- Read: `query { dataRef { r0: dataRef(name: "aircraft.communication.cids.cabinReady") { value } r1: dataRef(name: "aircraft.communication.cids.cabinReady.available") { value } } }`
+- Write: `mutation ($name: String!, $value: Boolean!) { dataRef { writeBool(name: $name, value: $value) } }` with variables `{name, value}`.
+- Cabin ready is only writable while `.available` is true; the adapter retries every 3 s (up to 20 times). It is set when our flight attendant reports the cabin secure (takeoff and landing) and cleared after the takeoff and after the landing (our design, UNVERIFIED against the real aircraft).
+- Virtual purser settings (adapter method `setVirtualPurserEnabled`, not wired to any UI): the `setSetting` mutation with `persist: false` for `virtual_purser_announcements_enabled`, `virtual_purser_doors_arming_enabled`, `virtual_purser_cabin_lights_control_enabled`, `virtual_purser_fap_control_enabled` and `cabin_ready_call_enabled`. The value type (sent as text "true"/"false") is UNVERIFIED: the mutation was not found in msfs-blind-assist.

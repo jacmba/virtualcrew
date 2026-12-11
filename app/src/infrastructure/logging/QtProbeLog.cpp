@@ -17,6 +17,7 @@ std::string QtProbeLog::open() {
     if (!file_.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {
         return {};
     }
+    file_.write("\xEF\xBB\xBF");  // UTF-8 byte order mark, as virtualcrew.log: Windows tools then do not read it as ANSI
     return QDir::toNativeSeparators(path).toStdString();
 }
 

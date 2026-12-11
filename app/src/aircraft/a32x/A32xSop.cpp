@@ -99,6 +99,24 @@ std::optional<FlightPhase> fromGroundBeforeTakeoff(const SopContext& context) {
     return std::nullopt;
 }
 
+/** The nose light is at TAXI or T.O. and the runway turnoff lights are on */
+bool taxiLightsOn(const VariableReader& aircraft) {
+    return state::value(aircraft, var::NoseLight) >= position::NoseTaxi && state::switchedOn(aircraft, var::RunwayTurnoff);
+}
+
+/**
+ * "Clear on the left" (taxi lights): offered once the after start flow is done, while the aircraft is not taxiing
+ * (stopped or about to move) and until the BEFORE TAKEOFF checklist (down to the line) is done, unless the nose and runway
+ * turnoff lights are on already. Offered once: asking for it, or switching the lights on himself, ends the offer.
+ */
+bool taxiLightsOffered(const SopContext& context) {
+    const auto& crew = context.crew;
+    const auto& aircraft = context.aircraft;
+    return in(phaseOf(context), {FlightPhase::AfterStart, FlightPhase::Taxi}) && crew.isFlowDone(flow::AfterStart) &&
+           !crew.isChecklistDone(checklist::BeforeTakeoffAbove) && !crew.isFlowStarted(flow::TaxiLights) &&
+           state::groundSpeed(aircraft) < TAXI_SPEED && !taxiLightsOn(aircraft);
+}
+
 }  // namespace
 
 std::optional<FlightPhase> A32xSop::nextPhase(const SopContext& context) const {
@@ -208,6 +226,7 @@ domain::CrewOutput A32xSop::onPhaseChanged(FlightPhase from, FlightPhase to, con
         control.forgetChecklist(checklist::Landing);
         // the lights of the gear are changed again with the gear of the go-around and of the next approach
         control.forgetFlow(flow::GearUpLights);
+        control.forgetFlow(flow::CleanConfiguration);
         control.forgetFlow(flow::GearDownConfiguration);
     }
     if (to == FlightPhase::Taxi && from == FlightPhase::Takeoff) {
@@ -254,6 +273,7 @@ void A32xSop::onPhaseForced(FlightPhase from, FlightPhase to, const SopContext& 
         {FlightPhase::Taxi, Kind::Flow, flow::LineUp},
         {FlightPhase::BeforeTakeoff, Kind::Checklist, checklist::BeforeTakeoffBelow},
         {FlightPhase::AfterTakeoff, Kind::Flow, flow::GearUpLights},
+        {FlightPhase::AfterTakeoff, Kind::Flow, flow::CleanConfiguration},
         {FlightPhase::AfterTakeoff, Kind::Checklist, checklist::AfterTakeoff},
         {FlightPhase::Climb, Kind::Flow, flow::ClimbTenThousand},
         {FlightPhase::Descent, Kind::Flow, flow::DescentTenThousand},
@@ -343,8 +363,9 @@ std::vector<std::unique_ptr<domain::CalloutMonitor>> A32xSop::createMonitors() c
     std::vector<std::unique_ptr<domain::CalloutMonitor>> monitors;
     // no engine start monitor: the start is the user's, the phase follows it (nextPhase) and the PM makes no standard call
     monitors.push_back(std::make_unique<TenThousandMonitor>());
+    monitors.push_back(std::make_unique<TransitionMonitor>());
     monitors.push_back(std::make_unique<LandingMonitor>());
-    monitors.push_back(std::make_unique<app::crew::CabinMonitor>(std::make_shared<A32xCabinFacts>()));
+    monitors.push_back(std::make_unique<app::crew::CabinMonitor>(std::make_shared<A32xCabinFacts>(cabinPanel_)));
     monitors.push_back(std::make_unique<app::crew::DispatcherMonitor>(loadSheetProfile()));
     return monitors;
 }
@@ -412,6 +433,10 @@ std::optional<std::string> A32xSop::availableChecklist(const SopContext& context
 PrimaryAction A32xSop::primaryAction(const SopContext& context) const {
     const auto phase = phaseOf(context);
     const auto& crew = context.crew;
+    // "Clear on the left" comes before the flight control check and the checklist, which it does not block more than once
+    if (taxiLightsOffered(context)) {
+        return PrimaryAction::flow(flow::TaxiLights, "Clear on the left", "clearLeft");
+    }
     if (const auto id = availableChecklist(context)) {
         return PrimaryAction::checklist(*id, CHECKLIST_LABELS.at(*id));
     }

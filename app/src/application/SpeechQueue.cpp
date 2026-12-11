@@ -13,6 +13,16 @@ void SpeechQueue::enqueue(domain::Utterances utterances) {
     }
 }
 
+void SpeechQueue::act(const domain::Gestures& gestures, domain::TimeMs now, std::string_view seed) {
+    if (gestures.empty()) {
+        return;
+    }
+    plan_.add(domain::ActionPlan::of(gestures, now, domain::seedOf(seed)));
+    if (auto due = plan_.takeDue(now); !due.empty() && executeActions_) {
+        executeActions_(due);
+    }
+}
+
 void SpeechQueue::clear() {
     queue_.clear();
     cabinQueue_.clear();

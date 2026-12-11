@@ -46,6 +46,9 @@ inline constexpr std::string_view ElevatorPosition = "A:ELEVATOR POSITION";
 inline constexpr std::string_view AileronPosition = "A:AILERON POSITION";
 inline constexpr std::string_view RudderPosition = "A:RUDDER POSITION";
 
+/** Dusk or night: 0 dawn, 1 day, 2 dusk, 3 night (the same simulation variable as the 737 module) */
+inline constexpr std::string_view TimeOfDay = "E:TIME OF DAY";
+
 // --- identity / gate -----------------------------------------------------------------------------------------------
 /** 1 A318, 2 A319, 3 A320, 4 A321: 1..4 once the Fenix has finished loading ("Fenix ready"), 0 before */
 inline constexpr std::string_view AircraftType = "L:N_CONFIG_AIRCRAFT_TYPE";
@@ -60,7 +63,9 @@ inline constexpr std::string_view LandingLeft = "L:S_OH_EXT_LT_LANDING_L";   // 
 inline constexpr std::string_view LandingRight = "L:S_OH_EXT_LT_LANDING_R";
 inline constexpr std::string_view NoseLight = "L:S_OH_EXT_LT_NOSE";          // 0 OFF, 1 TAXI, 2 T.O.
 inline constexpr std::string_view NavLogo = "L:S_OH_EXT_LT_NAV_LOGO";        // 0, 1, 2
-inline constexpr std::string_view Signs = "L:S_OH_SIGNS";                    // 0 OFF, 1 ON
+inline constexpr std::string_view Signs = "L:S_OH_SIGNS";                    // SEAT BELTS: 0 OFF, 1 ON
+/** NO SMOKING selector, 3 positions. Unverified order: 0 OFF, 1 AUTO, 2 ON (the research notes the order as to be confirmed) */
+inline constexpr std::string_view SignsSmoking = "L:S_OH_SIGNS_SMOKING";
 inline constexpr std::string_view DomeLight = "L:S_OH_INT_LT_DOME";          // 0, 1, 2
 
 // --- systems --------------------------------------------------------------------------------------------------------
@@ -74,10 +79,23 @@ inline constexpr std::string_view Battery1 = "L:S_OH_ELEC_BAT1";             // 
 inline constexpr std::string_view Battery2 = "L:S_OH_ELEC_BAT2";             // 0 OFF, 1 AUTO (seen 0 -> 1)
 inline constexpr std::string_view ApuMaster = "L:S_OH_ELEC_APU_MASTER";      // 0 OFF, 1 ON (latching pushbutton, seen 0 -> 1)
 inline constexpr std::string_view ApuBleed = "L:S_OH_PNEUMATIC_APU_BLEED";   // 0 OFF, 1 ON (latching pushbutton, seen 0 -> 1)
-/** Transponder panel, unverified order: S_XPDR_MODE is the TCAS selector 0 STBY, 1 TA, 2 TA/RA (label order) */
+/**
+ * Transponder panel. S_XPDR_MODE is the TCAS selector: 0 STBY, 1 TA, 2 TA/RA (label order, already used). Unverified.
+ */
 inline constexpr std::string_view TcasMode = "L:S_XPDR_MODE";
-/** Weather radar predictive windshear: 0 OFF, 1 AUTO (label order, unverified) */
+/** XPDR operation selector, 3 positions: 0 STBY, 1 AUTO, 2 ON (position count confirmed in the probe, labels documented only) */
+inline constexpr std::string_view XpdrOperation = "L:S_XPDR_OPERATION";
+/** ALT RPTG switch: 1 ON, 0 OFF. GUESS, never probed */
+inline constexpr std::string_view XpdrAltReporting = "L:S_XPDR_ALTREPORTING";
+/**
+ * Weather radar panel (all UNVERIFIED in the simulator: HubHop / msfs-blind-assist names and values only).
+ * SYS selector: 0 SYS 1, 1 OFF, 2 SYS 2. PRED W/S: 0 OFF, 1 AUTO. MULTISCAN: 0 MAN, 1 AUTO. GCS: 1 AUTO, 0 OFF per HubHop
+ * (msfs-blind-assist says momentary: it is only written to 1 when it reads 0).
+ */
+inline constexpr std::string_view WeatherRadarSys = "L:S_WR_SYS";
 inline constexpr std::string_view PredictiveWindshear = "L:S_WR_PRED_WS";
+inline constexpr std::string_view WeatherRadarMultiscan = "L:S_WR_MULTISCAN";
+inline constexpr std::string_view WeatherRadarGcs = "L:S_WR_GCS";
 /** Gear lever: 0 UP, 1 DOWN. UNVERIFIED (the research says the 0/1 order is not confirmed, the lever was not probed) */
 inline constexpr std::string_view GearLever = "L:S_MIP_GEAR";
 inline constexpr std::string_view FuelPumps[] = {"L:S_OH_FUEL_LEFT_1", "L:S_OH_FUEL_LEFT_2", "L:S_OH_FUEL_RIGHT_1",
@@ -86,6 +104,12 @@ inline constexpr std::string_view FuelPumps[] = {"L:S_OH_FUEL_LEFT_1", "L:S_OH_F
 inline constexpr std::string_view Pack1 = "L:S_OH_PNEUMATIC_PACK_1";        // unverified
 inline constexpr std::string_view Pack2 = "L:S_OH_PNEUMATIC_PACK_2";        // unverified
 inline constexpr std::string_view ApuStart = "L:S_OH_ELEC_APU_START";        // press counter
+/** EXT PWR pushbutton: a press counter, momentary (the ground power is connected through the EFB or GSX) */
+inline constexpr std::string_view ExtPwr = "L:S_OH_ELEC_EXT_PWR";
+/** EXT PWR AVAIL lamp (upper half of the pushbutton): ground power connected. Unverified name and behaviour */
+inline constexpr std::string_view ExtPwrAvail = "L:I_OH_ELEC_EXT_PWR_U";
+/** EXT PWR ON lamp (lower half of the pushbutton): the aircraft is supplied by the ground power. Unverified name */
+inline constexpr std::string_view ExtPwrOn = "L:I_OH_ELEC_EXT_PWR_L";
 inline constexpr std::string_view ParkingBrake = "L:S_MIP_PARKING_BRAKE";    // 1 set
 inline constexpr std::string_view Flaps = "L:S_FC_FLAPS";                    // 0..4 (UP, 1, 2, 3, FULL), writing moves the lever
 inline constexpr std::string_view Speedbrake = "L:A_FC_SPEEDBRAKE";          // 0 ARMED, 1 RET, >1 deployed
@@ -96,6 +120,14 @@ inline constexpr std::string_view Autobrake[] = {"L:S_MIP_AUTOBRAKE_LO", "L:S_MI
 /** Autobrake pushbutton lamps (L = ON light), unverified names */
 inline constexpr std::string_view AutobrakeLamp[] = {"L:I_MIP_AUTOBRAKE_LO_L", "L:I_MIP_AUTOBRAKE_MED_L",
                                                      "L:I_MIP_AUTOBRAKE_MAX_L"};
+/**
+ * Pushbuttons of the MIP (autobrake, GPWS) and the ECAM are CLICKED: one physical click adds +2 to the counter (the press and
+ * the release each count, probe of the real Fenix), so a click writes the counter + 1 then + 2 (controls::click). A
+ * counter that is odd is a click in progress: only +1 then.
+ */
+/** GPWS TERRAIN ON ND, first officer side (button and its ON lamp, 1 = ON). Names from HubHop / msfs-blind-assist, UNVERIFIED */
+inline constexpr std::string_view TerrainOnNdFo = "L:S_MIP_GPWS_TERRAIN_ON_ND_FO";
+inline constexpr std::string_view TerrainOnNdFoLamp = "L:I_MIP_GPWS_TERRAIN_ON_ND_FO_L";
 inline constexpr std::string_view EcamTo = "L:S_ECAM_TO";                    // press counter (T.O. CONFIG test)
 inline constexpr std::string_view MasterWarningCapt = "L:I_MIP_MASTER_WARNING_CAPT";
 inline constexpr std::string_view MasterCautionCapt = "L:I_MIP_MASTER_CAUTION_CAPT";
@@ -110,6 +142,65 @@ inline constexpr std::string_view PerfV2 = "L:N_MISC_PERF_TO_V2";
 inline constexpr std::string_view Ap1 = "L:S_FCU_AP1";                         // press counter
 inline constexpr std::string_view FlightDirector1 = "L:S_FCU_EFIS1_FD";        // press counter
 inline constexpr std::string_view FlightDirector2 = "L:S_FCU_EFIS2_FD";
+
+// --- FCU of the orders by voice (A32xAutoflight.h) ----------------------------------------------------------------------
+// Confirmed live (docs/research/fenix-a32x-interface.md, write test): S_FCU_AP1 + 1 engaged AP1, E_FCU_SPEED + 1 raised the
+// FCU speed. Everything else in this section is UNVERIFIED: the names come from the research notes (HubHop, msfs-blind-
+// assist) and have not been tried in the simulator.
+/** Encoders: +1 per detent, -1 the other way. Heading 1 degree, speed 1 kt (0.01 in Mach), altitude 100 ft (1000 ft with the scale at 1000), V/S 100 ft/min */
+inline constexpr std::string_view EncoderSpeed = "L:E_FCU_SPEED";
+inline constexpr std::string_view EncoderHeading = "L:E_FCU_HEADING";
+inline constexpr std::string_view EncoderAltitude = "L:E_FCU_ALTITUDE";
+inline constexpr std::string_view EncoderVerticalSpeed = "L:E_FCU_VS";
+/** Push / pull of the knobs, counters: pull is + 1 (selected, open), push - 1 (managed), per the research notes. Unverified direction */
+inline constexpr std::string_view KnobSpeed = "L:S_FCU_SPEED";
+inline constexpr std::string_view KnobHeading = "L:S_FCU_HEADING";
+inline constexpr std::string_view KnobAltitude = "L:S_FCU_ALTITUDE";
+inline constexpr std::string_view KnobVerticalSpeed = "L:S_FCU_VERTICAL_SPEED";
+/** Altitude scale switch: 0 = 100 ft, 1 = 1000 ft per detent */
+inline constexpr std::string_view AltitudeScale = "L:S_FCU_ALTITUDE_SCALE";
+/** Push buttons, press counters */
+inline constexpr std::string_view Ap2 = "L:S_FCU_AP2";
+inline constexpr std::string_view Athr = "L:S_FCU_ATHR";
+inline constexpr std::string_view Loc = "L:S_FCU_LOC";
+inline constexpr std::string_view Appr = "L:S_FCU_APPR";
+inline constexpr std::string_view Exped = "L:S_FCU_EXPED";
+/** SPD/MACH changeover, press counter */
+inline constexpr std::string_view SpeedMach = "L:S_FCU_SPD_MACH";
+/** Displayed values: speed (knots, or Mach in hundredths or as a fraction in Mach), heading, vertical speed (feet per minute) */
+inline constexpr std::string_view FcuSpeed = "L:N_FCU_SPEED";
+inline constexpr std::string_view FcuHeading = "L:N_FCU_HEADING";
+inline constexpr std::string_view FcuVerticalSpeed = "L:N_FCU_VS";
+/** Lamps, above 0.5 is lit */
+inline constexpr std::string_view LampAp1 = "L:I_FCU_AP1";
+inline constexpr std::string_view LampAp2 = "L:I_FCU_AP2";
+inline constexpr std::string_view LampAthr = "L:I_FCU_ATHR";
+/** Managed (dot lit) 1, selected 0 */
+inline constexpr std::string_view SpeedManaged = "L:I_FCU_SPEED_MANAGED";
+inline constexpr std::string_view HeadingManaged = "L:I_FCU_HEADING_MANAGED";
+inline constexpr std::string_view AltitudeManaged = "L:I_FCU_ALTITUDE_MANAGED";
+/** The speed window is in Mach */
+inline constexpr std::string_view MachMode = "L:I_FCU_MACH_MODE";
+/** The vertical speed window shows dashes (V/S not selected) */
+inline constexpr std::string_view VerticalSpeedDashed = "L:B_FCU_VERTICALSPEED_DASHED";
+/**
+ * Barometric reference (EFIS). The STD buttons are relative counters: pull (STD) is the counter + 1, push (QNH) the counter
+ * - 1. The QNH lamp reads 1 in QNH, 0 in STD (confirmed for EFIS 1, the EFIS 2 name follows the pattern). In this Fenix build
+ * the first officer's baro follows the captain's: the lamp is read before a pull or a push.
+ */
+inline constexpr std::string_view Efis1BaroStd = "L:S_FCU_EFIS1_BARO_STD";
+inline constexpr std::string_view Efis2BaroStd = "L:S_FCU_EFIS2_BARO_STD";
+inline constexpr std::string_view Efis1Qnh = "L:I_FCU_EFIS1_QNH";
+inline constexpr std::string_view Efis2Qnh = "L:I_FCU_EFIS2_QNH";
+/** The QNH setting in hPa (integer), still showing the QNH value while the display is in STD */
+inline constexpr std::string_view Efis1BaroHpa = "L:N_FCU_EFIS1_BARO_HPA";
+inline constexpr std::string_view Efis2BaroHpa = "L:N_FCU_EFIS2_BARO_HPA";
+/** Unit of the EFIS 1 baro: 1 hPa, 0 inHg; the value in inHg is N_FCU_EFIS1_BARO_INCH (e.g. 29.92) */
+inline constexpr std::string_view Efis1BaroMode = "L:S_FCU_EFIS1_BARO_MODE";
+inline constexpr std::string_view Efis1BaroInch = "L:N_FCU_EFIS1_BARO_INCH";
+/** Stock: compass heading and Mach, to start from when a window shows dashes */
+inline constexpr std::string_view Heading = "A:PLANE HEADING DEGREES MAGNETIC";
+inline constexpr std::string_view Mach = "A:AIRSPEED MACH";
 
 // --- modules options ------------------------------------------------------------------------------------------------
 inline constexpr std::string_view SsrPolicy = "VC:OPTION:ssrPolicy";
@@ -126,6 +217,10 @@ namespace briefed {
 inline constexpr const char* V1 = "v1";
 inline constexpr const char* Vr = "vr";
 inline constexpr const char* V2 = "v2";
+/** Takeoff briefing: transition altitude in feet (18000 if not briefed) */
+inline constexpr const char* TransitionAltitude = "transitionAltitude";
+/** Approach briefing: transition level as the flight level number (70 is FL070); derived from the transition altitude if not briefed */
+inline constexpr const char* TransitionLevel = "transitionLevel";
 /** Takeoff briefing: takeoff configuration as the flaps lever position: 1 (CONF 1+F), 2 or 3 */
 inline constexpr const char* TakeoffConf = "conf";
 /** Takeoff briefing: packs OFF for the takeoff (1) or ON (0, default) */
@@ -143,6 +238,9 @@ namespace position {
 inline constexpr int Off = 0;
 inline constexpr int On = 1;
 inline constexpr int StrobeAuto = 1;
+/** NO SMOKING selector (unverified order) */
+inline constexpr int SmokingOff = 0;
+inline constexpr int SmokingAuto = 1;
 inline constexpr int StrobeOn = 2;
 inline constexpr int LandingRetract = 0;
 inline constexpr int LandingOff = 1;
@@ -151,6 +249,14 @@ inline constexpr int NoseTaxi = 1;
 inline constexpr int NoseTakeoff = 2;
 inline constexpr int IrsNav = 1;
 inline constexpr int EngineModeNormal = 1;
+/** XPDR operation selector */
+inline constexpr int XpdrStandby = 0;
+inline constexpr int XpdrAuto = 1;
+inline constexpr int XpdrOn = 2;
+/** Weather radar SYS selector */
+inline constexpr int RadarSys1 = 0;
+inline constexpr int RadarOff = 1;
+inline constexpr int RadarSys2 = 2;
 }  // namespace position
 
 /** Flaps lever of the Fenix: S_FC_FLAPS */

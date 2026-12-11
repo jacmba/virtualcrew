@@ -23,12 +23,17 @@ struct ListenOptions {
     int leadMs = 1000;
     /** `--listen-file`: free dictation (the briefing mode) instead of the grammar; prints what the briefing parsers understand */
     bool dictation = false;
+    /** `--order`: the words of an autopilot order (FCU/MCP) to parse, as the recognizer would have heard them */
+    QString order;
     /** `--listen-file --dictation`: the aircraft module whose briefing parser is used ("b38m", "a32x") */
     QString aircraft = QStringLiteral("b38m");
 };
 
 /** `--listen`: opens the microphone and prints every recognition until Ctrl+C. Needs a QApplication */
 int runListen(const ListenOptions& options);
+
+/** `--order`: what the order parser makes of a text, its readback and whether the grammar offers it. No models needed */
+int runOrder(const ListenOptions& options);
 
 /** `--listen-file`: recognizes a WAV file with the same grammar and prints the results and the timing */
 int runListenFile(const ListenOptions& options);

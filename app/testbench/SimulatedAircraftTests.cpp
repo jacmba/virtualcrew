@@ -162,13 +162,18 @@ TEST(SimulatedFenix, AnAutobrakeButtonLightsItsLampAndPutsTheOthersOut) {
     namespace var = vc::a32x::var;
     SimulatedAircraft sim;
     const auto lamp = [&](int level) { return sim.value(std::string(var::AutobrakeLamp[level])); };
-    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[2]), 1.0)});
+    // a click is two steps of the counter (press and release): the lamp changes with the press
+    const auto click = [&](int level) {
+        sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[level]), 1.0)});
+        sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[level]), 1.0)});
+    };
+    click(2);
     EXPECT_EQ(lamp(2), 1.0);
-    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[1]), 1.0)});
+    click(1);
     EXPECT_EQ(lamp(1), 1.0);
     EXPECT_EQ(lamp(2), 0.0);
     // pressed again: disarmed
-    sim.execute({CockpitAction::stepVariable(std::string(var::Autobrake[1]), 1.0)});
+    click(1);
     EXPECT_EQ(lamp(1), 0.0);
-    EXPECT_EQ(sim.value(std::string(var::Autobrake[1])), 2.0);
+    EXPECT_EQ(sim.value(std::string(var::Autobrake[1])), 4.0);
 }

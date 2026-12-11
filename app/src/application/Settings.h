@@ -1,7 +1,9 @@
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
+#include <string_view>
 
 #include "domain/CrewTypes.h"
 
@@ -39,6 +41,30 @@ enum class OperationMode {
      * of the microphone, the secondary button keeps its function.
      */
     VoiceRecognition,
+};
+
+/** Name under which the SOP reads the SSR policy: 0 VATSIM, 1 IVAO (the index of the enumerator) */
+inline constexpr std::string_view SSR_POLICY_VARIABLE = "VC:OPTION:ssrPolicy";
+
+/** When the TCAS and the transponder are set: the practice of the online network the user flies on */
+enum class SsrPolicy {
+    /** TA/RA before start, STBY at the parking */
+    Vatsim,
+    /** TA/RA at the line-up, STBY after landing */
+    Ivao,
+};
+
+/**
+ * Bindings of the controls that the user sets for one aircraft only (e.g. another stick for the Airbus). A binding that
+ * is not set falls back to the general one; one set with kind None disables that control for the aircraft.
+ */
+struct AircraftControls {
+    std::optional<ButtonBinding> primary;
+    std::optional<ButtonBinding> secondary;
+    std::optional<ButtonBinding> softMute;
+
+    [[nodiscard]] bool empty() const { return !primary && !secondary && !softMute; }
+    bool operator==(const AircraftControls&) const = default;
 };
 
 /** User settings (value object) */
@@ -81,6 +107,10 @@ struct Settings {
     std::string audioInputDevice;
     /** Options of the aircraft modules, by module id then option key, value = choice key */
     std::map<std::string, std::map<std::string, std::string>> aircraftOptions;
+    /** Practice of the online network, the same for every aircraft */
+    SsrPolicy ssrPolicy = SsrPolicy::Vatsim;
+    /** Control bindings that override the general ones, by module id (an aircraft without an entry uses the general) */
+    std::map<std::string, AircraftControls> aircraftControls;
 
     /** Voice (recordings folder) of the flight attendant */
     [[nodiscard]] std::string attendantVoiceName() const {
@@ -95,5 +125,50 @@ struct Settings {
 
     bool operator==(const Settings&) const = default;
 };
+
+/** The bindings in force for an aircraft: the override of the aircraft where there is one, else the general binding */
+struct EffectiveBindings {
+    ButtonBinding primary;
+    ButtonBinding secondary;
+    ButtonBinding softMute;
+    /** Whether each one comes from the override of the aircraft */
+    bool primaryOverridden = false;
+    bool secondaryOverridden = false;
+    bool softMuteOverridden = false;
+
+    bool operator==(const EffectiveBindings&) const = default;
+};
+
+/** `moduleId` empty or without overrides: the general bindings */
+[[nodiscard]] inline EffectiveBindings effectiveBindings(const Settings& settings, std::string_view moduleId) {
+    EffectiveBindings effective{settings.primaryButton, settings.secondaryButton, settings.softMuteButton};
+    if (moduleId.empty()) {
+        return effective;
+    }
+    const auto it = settings.aircraftControls.find(std::string(moduleId));
+    if (it == settings.aircraftControls.end()) {
+        return effective;
+    }
+    const auto pick = [](const std::optional<ButtonBinding>& override, ButtonBinding& target, bool& overridden) {
+        if (override) {
+            target = *override;
+            overridden = true;
+        }
+    };
+    pick(it->second.primary, effective.primary, effective.primaryOverridden);
+    pick(it->second.secondary, effective.secondary, effective.secondaryOverridden);
+    pick(it->second.softMute, effective.softMute, effective.softMuteOverridden);
+    return effective;
+}
+
+/** The settings as the session applies them to an aircraft: the general ones with its control overrides */
+[[nodiscard]] inline Settings effectiveSettings(const Settings& settings, std::string_view moduleId) {
+    Settings effective = settings;
+    const EffectiveBindings bindings = effectiveBindings(settings, moduleId);
+    effective.primaryButton = bindings.primary;
+    effective.secondaryButton = bindings.secondary;
+    effective.softMuteButton = bindings.softMute;
+    return effective;
+}
 
 }  // namespace vc::app

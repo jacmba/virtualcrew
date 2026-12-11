@@ -22,6 +22,7 @@ class StubCrew final : public domain::CrewState {
 public:
     [[nodiscard]] FlightPhase phase() const override { return phaseValue; }
     [[nodiscard]] domain::TimeMs preflightElapsedMs() const override { return elapsed; }
+    [[nodiscard]] domain::TimeMs preflightDurationMs() const override { return duration; }
     [[nodiscard]] bool isPreflightComplete() const override { return false; }
     [[nodiscard]] bool isChecklistDone(const std::string&) const override { return false; }
     [[nodiscard]] bool isChecklistRunning() const override { return false; }
@@ -35,6 +36,7 @@ public:
 
     FlightPhase phaseValue = FlightPhase::Preflight;
     domain::TimeMs elapsed = 0;
+    domain::TimeMs duration = 0;
 };
 
 class DispatcherMonitorTest : public ::testing::Test {
@@ -77,6 +79,22 @@ TEST_F(DispatcherMonitorTest, ComesFifteenMinutesIntoThePreflightWithTheDoorKnoc
     EXPECT_TRUE(update(3000).empty());
     crew.elapsed += 60000;
     EXPECT_TRUE(update(4000).empty());
+}
+
+TEST_F(DispatcherMonitorTest, TheThirtyMinutePreflightKeepsFifteenMinutes) {
+    crew.duration = 30 * 60 * 1000;
+    crew.elapsed = 15 * 60 * 1000 - 1;
+    EXPECT_TRUE(update(1000).empty());
+    crew.elapsed = 15 * 60 * 1000;
+    EXPECT_FALSE(update(2000).empty());
+}
+
+TEST_F(DispatcherMonitorTest, TheTwentyMinutePreflightBringsHimTenMinutesIn) {
+    crew.duration = 20 * 60 * 1000;
+    crew.elapsed = 10 * 60 * 1000 - 1;
+    EXPECT_TRUE(update(1000).empty());
+    crew.elapsed = 10 * 60 * 1000;
+    EXPECT_EQ(said(update(2000)), (Said{"FX:doorKnock", "DI:dispatcherLoadSheet", "PF:thankYou"}));
 }
 
 TEST_F(DispatcherMonitorTest, TheDispatcherIsNotATalkingCabinCrew) {

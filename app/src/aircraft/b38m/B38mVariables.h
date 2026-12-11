@@ -170,6 +170,36 @@ inline constexpr std::string_view FlightDirector2 = "B:FCC_FD_2";
 inline constexpr std::string_view Autothrottle = "B:FCC_AUTOTHROTTLE";
 /** LNAV push button, input event: held at 1 for about 2 s then released to 0 to engage it (not verified in the simulator) */
 inline constexpr std::string_view Lnav = "B:FCC_LNAV";
+/**
+ * MCP of the voice orders (see B38mAutoflight.h). The names come from the behaviour files of the Asobo 737 in the SDK
+ * (Samples/ModelBehavior/SimObjects/Asobo_B737Max, interior_Behavior.xml: IE_ID_SOURCE FCC + IE_NAME); the ones marked
+ * "unverified" were not tried in the simulator yet (the altitude selector, HEADING_BUG_SET, the autothrottle switch and
+ * LNAV are in use by the SOP).
+ *
+ * Value selectors, input events: the value is written as the knob would show it (knots, or the Mach number times 100 when
+ * the display is in Mach; the vertical speed in feet per minute). Unverified.
+ */
+inline constexpr std::string_view McpSpeed = "B:FCC_SPEED_SEL";
+inline constexpr std::string_view McpVerticalSpeed = "B:FCC_VERTICAL_SPEED_SEL";
+/** MCP push buttons, input events: 1 pushed, 0 released (unverified, except LNAV). The IAS/MACH changeover toggles the display */
+inline constexpr std::string_view McpVnav = "B:FCC_VNAV";
+inline constexpr std::string_view McpLevelChange = "B:FCC_LVL_CHG";
+inline constexpr std::string_view McpHeadingSelect = "B:FCC_HDG_SEL";
+inline constexpr std::string_view McpVerticalSpeedButton = "B:FCC_VS";
+inline constexpr std::string_view McpApproach = "B:FCC_APP";
+inline constexpr std::string_view McpVorLoc = "B:FCC_VOR_LOC";
+inline constexpr std::string_view McpChangeover = "B:FCC_CHANGEOVER";
+/** CMD A push button (CMD B is FCC_CMD_2). Unverified */
+inline constexpr std::string_view McpCommandA = "B:FCC_CMD_1";
+/** A/P DISENGAGE bar, input event: 1 down (disengaged), 0 up (re-armed to engage). Unverified */
+inline constexpr std::string_view McpDisengage = "B:FCC_DISENGAGE";
+/** Speed selected on the MCP in knots / in Mach (the simulation variables the selector reads), index 1. Unverified, from the SDK behaviour */
+inline constexpr std::string_view SelectedSpeed = "A:AUTOPILOT AIRSPEED HOLD VAR:1";
+inline constexpr std::string_view SelectedMach = "A:AUTOPILOT MACH HOLD VAR:1";
+/** Vertical speed selected on the MCP, feet per minute. Unverified, from the SDK behaviour */
+inline constexpr std::string_view SelectedVerticalSpeed = "A:AUTOPILOT VERTICAL HOLD VAR:1";
+/** The MCP speed display is in Mach (1) or IAS (0): the local variable of the behaviour. Unverified (the name may need an index) */
+inline constexpr std::string_view SpeedInMach = "L:XMLVAR_AirSpeedIsInMach";
 /** Minimums reset push button of the first officer EFIS, input event: 1 pushed, 0 released */
 inline constexpr std::string_view EfisMinimumsReset2 = "B:EFIS_RST_2";
 /** VOR/ADF pointer selectors of the EFIS, input events (see vorAdf::): pointer 1 and 2 of the captain, then of the first officer */

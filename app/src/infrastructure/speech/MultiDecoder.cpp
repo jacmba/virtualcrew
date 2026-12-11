@@ -132,12 +132,17 @@ std::optional<app::SpeechResult> MultiDecoder::accept(const std::int16_t* sample
         return std::nullopt;
     }
     const bool everyone = std::all_of(slots_.begin(), slots_.end(), [](const Slot& s) { return !s.active || s.pending; });
-    const bool expired =
-        static_cast<double>(fed_ - *pendingSince_) / VoskDecoder::SAMPLE_RATE >= MERGE_WINDOW_S;
     bool sure = false;
+    bool match = false;
     for (const auto& slot : slots_) {
-        sure = sure || (slot.pending && isGrammarMatch(slot, *slot.pending) && slot.pending->confidence >= SURE_CONFIDENCE);
+        const bool isMatch = slot.pending && isGrammarMatch(slot, *slot.pending);
+        match = match || isMatch;
+        sure = sure || (isMatch && slot.pending->confidence >= SURE_CONFIDENCE);
     }
+    // a result that is not a phrase of its grammar ("altitude [unk]" of the English model for a Spanish "altitud cinco
+    // mil") is not worth more than the one of the model that has not closed the utterance yet: it waits longer for it
+    const double window = match ? MERGE_WINDOW_S : MERGE_WINDOW_UNSURE_S;
+    const bool expired = static_cast<double>(fed_ - *pendingSince_) / VoskDecoder::SAMPLE_RATE >= window;
     if (everyone || expired || sure) {
         return takeBest();
     }

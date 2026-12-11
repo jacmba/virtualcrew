@@ -60,6 +60,7 @@ html,body{margin:0;padding:0;height:100%;background:#0b0f14;color:#d7e0ea;font-f
 #info .lbl{font-size:11px;color:#8fa3b8}
 #item{font-size:16px;color:#ffd54f}
 #item.disc{color:#ff7043}
+#primary .hint.warn{color:#ff7043;font-weight:bold}
 #log{background:#0d1319;border:1px solid #1f2d3b;border-radius:4px;margin-top:6px;padding:4px 6px;min-height:84px;-webkit-flex:1 1 auto;flex:1 1 auto;overflow:hidden;font-size:11px;color:#9fb2c5}
 #log div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #log .speech{color:#a5d6a7}
@@ -234,6 +235,10 @@ constexpr const char* kScript = R"HTML(<script>
                         : v.say && v.say.length ? 'Say: "' + v.say.join('" or "') + '"' : 'Press to mute');
       }
     }
+    // a microphone that is open but delivers nothing: shown instead of the hint, in red
+    var micWarn = voiceOn && v.available && !v.muted && v.micProblem ? v.micProblem : '';
+    if (micWarn !== '') { setText('hint', '\u26A0 ' + micWarn); }
+    el('hint').className = micWarn !== '' ? 'hint warn' : 'hint';
     var info = '', lbl = 'Checklist', disc = false;
     if (s.checklist.name !== '') {
       lbl = s.checklist.name + ' checklist';

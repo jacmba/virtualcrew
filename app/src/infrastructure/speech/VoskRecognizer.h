@@ -2,6 +2,7 @@
 
 #include <memory>
 
+#include <QAudioFormat>
 #include <QObject>
 #include <QStringList>
 #include <QThread>
@@ -45,10 +46,13 @@ public:
     void setGrammars(const app::GrammarByLanguage& grammars) override;
     void setDictation(bool dictation) override;
     void start(const std::string& inputDevice) override;
+    /** Listens to `source` (raw PCM of `format`, owned by the caller, readyRead when it has more) instead of a microphone: tests */
+    void startFromSource(QIODevice* source, const QAudioFormat& format);
     void stop() override;
     [[nodiscard]] bool running() const override { return running_; }
     void setSuspended(bool suspended) override;
     [[nodiscard]] std::vector<app::SpeechResult> takeResults() override;
+    [[nodiscard]] app::MicrophoneProblem microphoneProblem() const override;
 
     /** The model folder for a language, empty if it is not installed */
     [[nodiscard]] QString modelPath(const std::string& language) const;

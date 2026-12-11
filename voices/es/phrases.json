@@ -1313,6 +1313,147 @@
       "text": "Config full.",
       "speak": "Cónfig ful.",
       "recognize": "en"
+    },
+    "afHeading": {
+      "text": "Rumbo"
+    },
+    "afAltitude": {
+      "text": "Altitud"
+    },
+    "afSpeed": {
+      "text": "Velocidad"
+    },
+    "afMach": {
+      "text": "Mach",
+      "speak": "Mac"
+    },
+    "afVerticalSpeed": {
+      "text": "Velocidad vertical"
+    },
+    "afPoint": {
+      "text": "punto"
+    },
+    "afMinus": {
+      "text": "menos"
+    },
+    "afPlus": {
+      "text": "más"
+    },
+    "afSet": {
+      "text": "fijado"
+    },
+    "afEngaged": {
+      "text": "Engaged",
+      "speak": "Enguéiyd",
+      "recognize": "en"
+    },
+    "afLnav": {
+      "text": "L nav",
+      "speak": "El nav",
+      "recognize": "en"
+    },
+    "afVnav": {
+      "text": "V nav",
+      "speak": "Vi nav",
+      "recognize": "en"
+    },
+    "afLevelChange": {
+      "text": "Level change",
+      "speak": "Lével chéinch",
+      "recognize": "en"
+    },
+    "afHeadingSelect": {
+      "text": "Heading select",
+      "speak": "Jéding silect",
+      "recognize": "en"
+    },
+    "afVerticalSpeedMode": {
+      "text": "V S",
+      "speak": "Vi es",
+      "recognize": "en"
+    },
+    "afApproach": {
+      "text": "Approach",
+      "speak": "Aprouch",
+      "recognize": "en"
+    },
+    "afLocalizer": {
+      "text": "Localizer",
+      "speak": "Lóucalaiser",
+      "recognize": "en"
+    },
+    "afAutopilot": {
+      "text": "Autopilot",
+      "speak": "Ótopailot",
+      "recognize": "en"
+    },
+    "afAutopilotOne": {
+      "text": "Autopilot one",
+      "speak": "Ótopailot uan",
+      "recognize": "en"
+    },
+    "afAutopilotTwo": {
+      "text": "Autopilot two",
+      "speak": "Ótopailot tu",
+      "recognize": "en"
+    },
+    "afAutothrottle": {
+      "text": "Autothrottle",
+      "speak": "Ótozrotl",
+      "recognize": "en"
+    },
+    "afManagedSpeed": {
+      "text": "Managed speed",
+      "speak": "Mánayd espíid",
+      "recognize": "en"
+    },
+    "afSelectedSpeed": {
+      "text": "Selected speed",
+      "speak": "Siléctid espíid",
+      "recognize": "en"
+    },
+    "afManagedHeading": {
+      "text": "Managed heading",
+      "speak": "Mánayd jéding",
+      "recognize": "en"
+    },
+    "afSelectedHeading": {
+      "text": "Selected heading",
+      "speak": "Siléctid jéding",
+      "recognize": "en"
+    },
+    "afManagedAltitude": {
+      "text": "Managed altitude",
+      "speak": "Mánayd áltitiud",
+      "recognize": "en"
+    },
+    "afOpenClimb": {
+      "text": "Open climb",
+      "speak": "Óupen cláim",
+      "recognize": "en"
+    },
+    "afOpenDescent": {
+      "text": "Open descent",
+      "speak": "Óupen disént",
+      "recognize": "en"
+    },
+    "afExpedite": {
+      "text": "Expedite",
+      "speak": "Ékspedait",
+      "recognize": "en"
+    },
+    "transitionStandardSet": {
+      "text": "Transición. Estándar fijado."
+    },
+    "transitionQnh": {
+      "text": "Transición. QNH",
+      "speak": "Transición. Cu ene ache"
+    },
+    "transitionAltimeter": {
+      "text": "Transición. Altímetro"
+    },
+    "brTransitionLevel": {
+      "text": "Nivel de transición"
     }
   }
 }

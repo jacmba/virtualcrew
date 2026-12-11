@@ -1,5 +1,6 @@
 #include <gtest/gtest.h>
 
+#include "aircraft/a32x/A32xModule.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "aircraft/b38m/B38mVariables.h"
 #include "application/crew/DispatcherMonitor.h"
@@ -19,6 +20,7 @@ protected:
         settings.stored.cabinCrew = false;  // the cabin crew has its own tests
         settings.stored.dispatcher = false; // and so has the dispatcher
         registry.add(std::make_unique<b38m::B38mModule>());
+        registry.add(std::make_unique<a32x::A32xModule>());
         session = std::make_unique<app::CrewSession>(simulator, voices, settings, clock, registry, &buttons);
     }
 
@@ -52,6 +54,28 @@ TEST_F(CrewSessionTest, The737MaxActivatesItsModuleAndSubscribesItsVariables) {
 
     EXPECT_EQ(session->status().moduleId, "b38m");
     EXPECT_FALSE(simulator.subscriptions.empty());
+}
+
+TEST_F(CrewSessionTest, SwitchingToTheFenixActivatesItsCrewWithTheTwentyMinuteCountdown) {
+    simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
+    tick();
+    session->startFlight();
+    tick();
+    EXPECT_EQ(session->status().moduleId, "b38m");
+    EXPECT_EQ(session->status().preflightDurationS, 30 * 60);
+
+    // the testbench aircraft selector: another aircraft while the session runs
+    simulator.identity = app::AircraftIdentity{"ATCCOM.AC_MODEL A320.0.text", "ATCCOM.ATC_NAME AIRBUS.0.text",
+                                               "FenixA320 CFM SL"};
+    tick();
+    EXPECT_EQ(session->status().moduleId, "a32x");
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Idle);
+    session->startFlight();
+    tick();
+    EXPECT_EQ(session->status().phase, domain::FlightPhase::Preflight);
+    EXPECT_EQ(session->status().preflightDurationS, 20 * 60);
+    EXPECT_LE(session->status().preflightRemainingS, 20 * 60);
+    EXPECT_GT(session->status().preflightRemainingS, 19 * 60);
 }
 
 TEST_F(CrewSessionTest, MissingInputEventsAreLoggedOnceWhenTheEnumerationIsAvailable) {

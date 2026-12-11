@@ -22,6 +22,27 @@ struct SpeechResult {
     std::string language;
 };
 
+/** What is wrong with the audio the recognizer receives from the microphone while it listens */
+enum class MicrophoneProblem {
+    None,
+    /** No audio arrives at all (muted in Windows, another program uses it exclusively) */
+    NoAudio,
+    /** Only silence arrives (access blocked by the Windows privacy settings or the antivirus, wrong device, level at zero) */
+    Silent,
+};
+
+/** The text the UIs show for a microphone problem, empty for None */
+[[nodiscard]] inline const char* microphoneProblemText(MicrophoneProblem problem) {
+    switch (problem) {
+        case MicrophoneProblem::Silent:
+            return "Microphone silent: check the Windows microphone privacy settings or your antivirus";
+        case MicrophoneProblem::NoAudio:
+            return "No audio from the microphone: check the input device";
+        case MicrophoneProblem::None: break;
+    }
+    return "";
+}
+
 /** The phrases to listen for with the model of each language: "en" -> {"up and off", ...} */
 using GrammarByLanguage = std::map<std::string, std::vector<std::string>>;
 
@@ -77,6 +98,12 @@ public:
      * nothing is recognized. Used for the soft mute, which must act at once.
      */
     virtual void setSuspended(bool suspended) = 0;
+
+    /**
+     * What is wrong with the audio of the microphone while it is open (the engine decides from the audio it receives);
+     * None when it is fine, closed, or not known. Cleared as soon as real audio arrives again.
+     */
+    [[nodiscard]] virtual MicrophoneProblem microphoneProblem() const { return MicrophoneProblem::None; }
 
     /** What was recognized since the last call, in order */
     [[nodiscard]] virtual std::vector<SpeechResult> takeResults() = 0;

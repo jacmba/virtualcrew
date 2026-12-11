@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "application/ports/SimulatorPort.h"
+#include "domain/Autoflight.h"
 #include "domain/Sop.h"
 
 namespace vc::app {
@@ -88,6 +89,23 @@ public:
         (void)transcript;
         (void)language;
         return {};
+    }
+    /** The module sets the FCU / MCP for the orders said aloud (see planAutoflight) */
+    [[nodiscard]] virtual bool understandsAutoflight() const { return false; }
+    /**
+     * The gestures that carry out an order of the pilot flying on the panel of this aircraft, from what the panel shows
+     * now (the encoders are stepped from the displayed value), or why it cannot be done (the mode does not exist, the
+     * value cannot be dialled). An accepted plan without gestures: the panel already shows it. Asked again some seconds
+     * after the gestures, for the value orders, to correct what the knobs missed: `correction` is then true, and only
+     * the values are put right (a knob is not pulled or a mode button pressed a second time).
+     */
+    [[nodiscard]] virtual domain::AutoflightPlan planAutoflight(const domain::AutoflightOrder& order,
+                                                                const domain::VariableReader& aircraft,
+                                                                bool correction = false) const {
+        (void)order;
+        (void)aircraft;
+        (void)correction;
+        return domain::AutoflightPlan::reject("this aircraft has no autopilot orders by voice");
     }
 };
 

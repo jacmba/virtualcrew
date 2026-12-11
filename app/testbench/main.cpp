@@ -79,7 +79,7 @@ int main(int argc, char* argv[]) {
     const bool screenshotMode = hasOption(argc, argv, "--screenshots");
     const bool timelineMode = hasOption(argc, argv, "--timeline");
     // speech recognition evaluation: console output, no window
-    const bool listenMode = hasOption(argc, argv, "--listen") || hasOption(argc, argv, "--listen-file") ||
+    const bool listenMode = hasOption(argc, argv, "--listen") || hasOption(argc, argv, "--listen-file") || hasOption(argc, argv, "--order") ||
                             hasOption(argc, argv, "--list-devices");
     if (listenMode) {
         vc::testbench::attachConsole();
@@ -114,6 +114,7 @@ int main(int argc, char* argv[]) {
     parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
     parser.addOption({"listen", "Speech recognition: listens to the microphone and prints every recognition (Ctrl+C quits)."});
     parser.addOption({"listen-file", "Speech recognition: recognizes a WAV file and prints the result and timing.", "wav"});
+    parser.addOption({"order", "Autopilot orders by voice: what the parser makes of the given words (e.g. \"heading two seven zero\"), its readback and whether the recognizer grammar offers them. Use with --language.", "words"});
     parser.addOption({"dictation", "Speech recognition: with --listen-file, free dictation as in a spoken briefing, and what the briefing parser understands."});
     parser.addOption({"aircraft", "Aircraft module: b38m (Boeing 737 MAX 8, default) or a32x (Fenix A320). Selects the simulated aircraft of the timeline and of the interactive testbench, and the briefing parser of --dictation.", "module", "b38m"});
     parser.addOption({"device", "Speech recognition: audio input device by name (default: the system default).", "name"});
@@ -130,6 +131,11 @@ int main(int argc, char* argv[]) {
         }
         vc::testbench::ListenOptions options;
         options.voicesDir = voicesDir;
+        if (parser.isSet("order")) {
+            options.order = parser.value("order");
+            options.language = parser.value("language");
+            return vc::testbench::runOrder(options);
+        }
         options.device = parser.value("device");
         options.language = parser.value("language");
         options.expect = parser.value("expect");
@@ -196,7 +202,7 @@ int main(int argc, char* argv[]) {
 
     vc::app::AircraftRegistry registry;
     registry.add(std::make_unique<vc::b38m::B38mModule>());
-    registry.add(std::make_unique<vc::a32x::A32xModule>());
+    registry.add(std::make_unique<vc::a32x::A32xModule>(std::make_shared<vc::testbench::SimulatedCabinPanel>(simulator)));
 
     vc::infra::WindowsButtonInput buttons;
     vc::infra::JoystickCapture controllerCapture;

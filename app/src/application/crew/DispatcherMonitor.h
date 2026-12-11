@@ -1,11 +1,15 @@
 #pragma once
 
 #include "application/crew/LoadSheetBuilder.h"
+#include "application/crew/PreflightTiming.h"
 #include "domain/Sop.h"
 
 namespace vc::app::crew {
 
-/** Preflight elapsed time of the dispatcher (EOBT - 10 minutes: 15 minutes into the 30 minutes of the preparation) */
+/**
+ * Preflight elapsed time of the dispatcher (EOBT - 10 minutes: 15 minutes into the 30 minutes of the preparation); it
+ * scales with the preflight of the aircraft (scaledPreflightTime), e.g. 10 minutes of a 20 minute preparation
+ */
 inline constexpr domain::TimeMs DISPATCHER_AT_MS = 15 * 60 * 1000;
 /** Pause after the door knock before the dispatcher speaks, in milliseconds */
 inline constexpr int DISPATCHER_KNOCK_PAUSE_MS = 900;

@@ -92,8 +92,8 @@ public:
     [[nodiscard]] bool briefingAvailable(BriefingKind kind) const {
         return !isBriefingDone(kind) && sop_->briefingAvailable(kind, phase_);
     }
-    [[nodiscard]] TimeMs preflightRemainingMs() const { return preflightRemainingMs_; }
-    [[nodiscard]] TimeMs preflightDurationMs() const { return sop_->preflightDurationMs(); }
+    [[nodiscard]] TimeMs preflightRemainingMs() const override { return preflightRemainingMs_; }
+    [[nodiscard]] TimeMs preflightDurationMs() const override { return sop_->preflightDurationMs(); }
     [[nodiscard]] bool preflightAccelerated() const { return preflightAccelerated_; }
     /** The state of the crew as seen by the SOP */
     [[nodiscard]] const CrewState& state() const { return *this; }

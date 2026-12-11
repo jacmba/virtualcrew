@@ -4,10 +4,12 @@
 #include <cmath>
 #include <limits>
 
+#include "application/crew/AutoflightReadback.h"
 #include "application/crew/FlightPlanCheck.h"
 #include "application/crew/LoadSheetBuilder.h"
 #include "application/voice/SpeechText.h"
 #include "application/voice/SpeechWords.h"
+#include "application/voice/SpokenAutoflightOrder.h"
 #include "application/voice/SpokenBriefing.h"
 #include "domain/SessionVariables.h"
 
@@ -55,6 +57,9 @@ double CrewSession::AircraftReader::read(std::string_view name) const {
     }
     if (name == domain::session::CabinBusy) {
         return session_.speech_.cabinBusy(session_.clock_.nowMs()) ? 1.0 : 0.0;
+    }
+    if (name == SSR_POLICY_VARIABLE) {
+        return session_.settings_.ssrPolicy == SsrPolicy::Ivao ? 1.0 : 0.0;
     }
     constexpr std::string_view optionPrefix = "VC:OPTION:";
     if (name.starts_with(optionPrefix) && session_.module_ != nullptr) {
@@ -104,20 +109,41 @@ CrewSession::CrewSession(SimulatorPort& simulator, VoicePort& voices, SettingsRe
     voices_.setCabinVolume(settings_.cabinVolume);
     voices_.setLanguage(settings_.voiceLanguage);
     bindButtons();
-    voice_.configure(settings_);
+    voice_.configure(effectiveSettings(settings_, moduleId()));
 }
 
 void CrewSession::attachVoiceRecognition(SpeechRecognizerPort* recognizer, HoldObserverPort* softMute,
                                          DiagnosticLog* log) {
     diagnostics_ = log;
     voice_.attach(recognizer, softMute, log);
-    voice_.configure(settings_);
+    voice_.configure(effectiveSettings(settings_, moduleId()));
 }
 
 void CrewSession::bindButtons() {
-    simulator_.bindButtons(settings_.primaryButton, settings_.secondaryButton);
+    const std::string id = moduleId();
+    bound_ = effectiveBindings(settings_, id);
+    simulator_.bindButtons(bound_.primary, bound_.secondary);
     if (buttons_ != nullptr) {
-        buttons_->bind(settings_.primaryButton, settings_.secondaryButton);
+        const std::string note = "aircraft override " + id;
+        buttons_->bind(bound_.primary, bound_.secondary, bound_.primaryOverridden ? note : std::string_view{},
+                       bound_.secondaryOverridden ? note : std::string_view{});
+    }
+}
+
+void CrewSession::applyAircraftBindings(bool configureVoice) {
+    const EffectiveBindings effective = effectiveBindings(settings_, moduleId());
+    if (effective == bound_) {
+        return;
+    }
+    const bool buttonsChanged = effective.primary != bound_.primary || effective.secondary != bound_.secondary ||
+                                effective.primaryOverridden != bound_.primaryOverridden ||
+                                effective.secondaryOverridden != bound_.secondaryOverridden;
+    if (buttonsChanged) {
+        bindButtons();
+    }
+    bound_ = effective;
+    if (configureVoice) {
+        voice_.configure(effectiveSettings(settings_, moduleId()));
     }
 }
 
@@ -166,6 +192,7 @@ void CrewSession::tick() {
         process(crew_->update(now, reader_, settings_.virtualSeat(), speaking));
     }
     updateVoice(now);  // after the crew: what can be said is what the primary button offers now
+    checkAutoflight(now);
 
     speech_.update(now, settings_);
     updateStatus(now);
@@ -375,17 +402,13 @@ void CrewSession::stepPhase(int direction) {
 
 void CrewSession::updateSettings(Settings settings) {
     pendingCommands_.emplace_back([this, settings = std::move(settings)](TimeMs) {
-        const bool buttonsChanged = settings.primaryButton != settings_.primaryButton ||
-                                    settings.secondaryButton != settings_.secondaryButton;
         settings_ = settings;
         settingsRepository_.save(settings_);
         voices_.setVolume(settings_.volume);
         voices_.setCabinVolume(settings_.cabinVolume);
         voices_.setLanguage(settings_.voiceLanguage);
-        if (buttonsChanged) {
-            bindButtons();
-        }
-        voice_.configure(settings_);
+        applyAircraftBindings(false);
+        voice_.configure(effectiveSettings(settings_, moduleId()));
     });
 }
 
@@ -476,6 +499,7 @@ void CrewSession::activate(const AircraftModule* module) {
     module_ = module;
     crew_ = module != nullptr ? std::make_unique<domain::Crew>(module->createSop()) : nullptr;
     simulator_.subscribe(module != nullptr ? module->variables() : std::vector<VariableSpec>{});
+    applyAircraftBindings();
 }
 
 void CrewSession::handleSimulatorRequests() {
@@ -765,10 +789,159 @@ void CrewSession::cancelSpokenBriefing(TimeMs now, const std::string& reason) {
     log(now, LogEntry::Kind::Info, "Briefing cancelled (" + reason + "), nothing stored");
 }
 
+const std::vector<RecognizedPhrase>& CrewSession::autoflightPhrases() {
+    const bool supported = crew_ && module_ != nullptr && module_->understandsAutoflight();
+    const std::string language = speechLanguage();
+    const std::string key = supported ? module_->id() + ":" + language : std::string();
+    if (key == autoflightPhrasesKey_) {
+        return autoflightPhrases_;
+    }
+    autoflightPhrasesKey_ = key;
+    autoflightPhrases_.clear();
+    if (!supported) {
+        return autoflightPhrases_;
+    }
+    // the values in the language of the voice (and the English forms, said by the Spanish voice too), the modes in English
+    for (auto& phrase : autoflightOrderPhrases(language, false)) {
+        autoflightPhrases_.emplace_back(std::move(phrase), language);
+    }
+    if (language != "en") {
+        for (auto& phrase : autoflightOrderPhrases("en", true)) {
+            autoflightPhrases_.emplace_back(std::move(phrase), "en");
+        }
+    }
+    for (auto& phrase : autoflightModePhrases()) {
+        autoflightPhrases_.emplace_back(std::move(phrase), "en");
+    }
+    return autoflightPhrases_;
+}
+
+bool CrewSession::autoflightPhaseAllowed(domain::FlightPhase phase) {
+    switch (phase) {
+        case domain::FlightPhase::Idle:
+        case domain::FlightPhase::Takeoff:   // the roll: the FMA callouts and the rotation
+        case domain::FlightPhase::Landing:   // the landing: the flare, the roll out and the callouts
+        case domain::FlightPhase::GoAround:  // the crew is busy with the missed approach
+            return false;
+        default: return true;
+    }
+}
+
+bool CrewSession::autoflightOrdersOpen(TimeMs now, bool somethingExpected) {
+    std::string why;
+    if (!crew_ || module_ == nullptr || !module_->understandsAutoflight()) {
+        autoflightIdleSince_.reset();
+        autoflightOpen_ = false;
+        autoflightState_.clear();
+        return false;  // nothing to listen for
+    }
+    if (spokenBriefing_) {
+        why = "a briefing is being said";
+    } else if (somethingExpected) {
+        why = "the crew expects something from the captain";
+    } else {
+        if (!autoflightPhaseAllowed(crew_->phase())) {
+            why = std::string("phase ") + std::string(domain::toString(crew_->phase()));
+        }
+        if (why.empty() && crew_->state().busy()) {
+            why = "a flow, a check or a checklist is in progress";
+        }
+    }
+    if (!why.empty()) {
+        autoflightIdleSince_.reset();
+    } else if (!autoflightIdleSince_) {
+        autoflightIdleSince_ = now;
+    }
+    autoflightOpen_ = why.empty() && autoflightIdleSince_ && now - *autoflightIdleSince_ >= AUTOFLIGHT_IDLE_MS;
+    if (why.empty() && !autoflightOpen_) {
+        why = "waiting for the crew to be idle";
+    }
+    const std::string state = autoflightOpen_ ? "listening" : "not listening (" + why + ")";
+    if (state != autoflightState_) {
+        autoflightState_ = state;
+        if (diagnostics_ != nullptr) {
+            diagnostics_->info("Autopilot orders: " + state);
+        }
+    }
+    return autoflightOpen_;
+}
+
+void CrewSession::hearAutoflightOrder(const std::string& text, TimeMs now) {
+    if (!crew_ || module_ == nullptr || !module_->understandsAutoflight() || spokenBriefing_) {
+        return;
+    }
+    if (!autoflightOpen_) {
+        // said just before the moment ended: something else is expected now and the words may belong to it
+        log(now, LogEntry::Kind::Info, "Autopilot order ignored, something else is expected now: \"" + text + "\"");
+        return;
+    }
+    const auto parsed = parseSpokenAutoflightOrder(text, speechLanguage());
+    if (parsed.result == SpokenAutoflight::Result::NotAnOrder) {
+        log(now, LogEntry::Kind::Info, "Autopilot order not understood: \"" + text + "\"");
+        return;
+    }
+    if (parsed.result == SpokenAutoflight::Result::Invalid) {
+        log(now, LogEntry::Kind::Info, "Autopilot order not done: " + parsed.reason);
+        return;
+    }
+    const auto what = crew::describeAutoflight(parsed.order);
+    auto plan = module_->planAutoflight(parsed.order, reader_);
+    if (!plan.accepted) {
+        log(now, LogEntry::Kind::Info, "Autopilot order not done (" + what + "): " + plan.reason);
+        return;
+    }
+    log(now, LogEntry::Kind::Event, "Autopilot order: " + what);
+    speech_.enqueue(crew::autoflightReadbackSpeech(parsed.order, std::move(plan.gestures)));
+    if (parsed.order.kind != domain::AutoflightKind::Mode) {
+        autoflightCheck_ = AutoflightCheck{parsed.order, now + AUTOFLIGHT_SETTLE_MS, 0};
+    } else {
+        autoflightCheck_.reset();
+    }
+}
+
+void CrewSession::checkAutoflight(TimeMs now) {
+    if (!autoflightCheck_) {
+        return;
+    }
+    if (!crew_ || module_ == nullptr) {
+        autoflightCheck_.reset();
+        return;
+    }
+    auto& check = *autoflightCheck_;
+    if (speech_.speaking(now) || speech_.pending() > 0 || speech_.acting()) {
+        check.dueMs = std::max(check.dueMs, now + AUTOFLIGHT_SETTLE_MS);  // after the readback and the knobs
+        return;
+    }
+    if (now < check.dueMs) {
+        return;
+    }
+    const auto what = crew::describeAutoflight(check.order);
+    auto plan = module_->planAutoflight(check.order, reader_, true);
+    if (plan.accepted && plan.gestures.empty()) {
+        log(now, LogEntry::Kind::Info, "Autopilot order checked: the panel shows " + what);
+        autoflightCheck_.reset();
+        return;
+    }
+    if (!plan.accepted || check.corrections >= AUTOFLIGHT_MAX_CORRECTIONS) {
+        log(now, LogEntry::Kind::Info,
+            "Autopilot order: the panel does not show " + what + (plan.accepted ? "" : " (" + plan.reason + ")"));
+        autoflightCheck_.reset();
+        return;
+    }
+    ++check.corrections;
+    check.dueMs = now + AUTOFLIGHT_SETTLE_MS;
+    log(now, LogEntry::Kind::Info, "Autopilot order: the panel does not show " + what + ", correcting");
+    speech_.act(plan.gestures, now, what);
+}
+
 void CrewSession::updateVoice(TimeMs now) {
     if (!voice_.enabled() || !crew_) {
         spokenBriefing_.reset();  // the mode was switched off or the aircraft changed
         voice_.setDictation(false);
+        autoflightCheck_.reset();
+        autoflightIdleSince_.reset();
+        autoflightOpen_ = false;
+        autoflightState_.clear();
         if (!voice_.enabled()) {
             return;
         }
@@ -776,9 +949,17 @@ void CrewSession::updateVoice(TimeMs now) {
     if (spokenBriefing_ && now - spokenBriefing_->lastActivityMs >= BRIEFING_TIMEOUT_MS) {
         cancelSpokenBriefing(now, "timeout");
     }
-    voice_.setBriefingPhrases(briefingStartPhrases());
+    const auto briefingPhrases = briefingStartPhrases();
+    voice_.setBriefingPhrases(briefingPhrases);
     const auto phrases = voicePrimaryPhrases(now);
     voice_.setPrimaryPhrases(phrases.say, phrases.alsoAccepted);
+    // the orders of the panel only when nothing else is expected: otherwise their words are not in the grammar
+    // (the start of a briefing is the captain's own initiative, with words of its own: it does not close them)
+    if (autoflightOrdersOpen(now, !phrases.say.empty())) {
+        voice_.setOrderPhrases(autoflightPhrases(), autoflightPhrasesKey_);
+    } else {
+        voice_.setOrderPhrases({}, "closed");
+    }
     // deaf while somebody in the cockpit speaks (and a moment after, for the echo of the room): the crew must not hear
     // itself, and what the captain says over a challenge is not a response to it. The cabin PA is not for the pilots:
     // the captain can speak over it
@@ -801,6 +982,8 @@ void CrewSession::updateVoice(TimeMs now) {
                     break;
                 }
             }
+        } else if (heard.outcome == VoiceHeard::Outcome::Order) {
+            hearAutoflightOrder(heard.text, now);
         } else if (heard.outcome == VoiceHeard::Outcome::Dictation && spokenBriefing_ &&
                    spokenBriefing_->stage == VoiceStatus::BriefingStage::Dictating) {
             hearBriefing(heard.text, now);

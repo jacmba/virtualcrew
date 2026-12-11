@@ -69,9 +69,12 @@ public:
 /** Keyboard / controller buttons pressed by the test */
 class FakeButtonInput final : public app::ButtonInputPort {
 public:
-    void bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary) override {
+    void bind(const app::ButtonBinding& primary, const app::ButtonBinding& secondary, std::string_view primary_note = {},
+              std::string_view secondary_note = {}) override {
         primaryBinding = primary;
         secondaryBinding = secondary;
+        primaryNote = primary_note;
+        secondaryNote = secondary_note;
         ++binds;
     }
     [[nodiscard]] std::vector<app::SimulatorRequest> takeRequests() override {
@@ -82,6 +85,8 @@ public:
 
     app::ButtonBinding primaryBinding;
     app::ButtonBinding secondaryBinding;
+    std::string primaryNote;
+    std::string secondaryNote;
     int binds = 0;
     std::vector<app::SimulatorRequest> requests;
 };

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <unordered_set>
 
 #include "application/voice/SpeechText.h"
 #include "application/voice/VoiceTestGrammar.h"
@@ -19,6 +20,7 @@ std::string VoiceHeard::describe() const {
         case Outcome::Primary: verdict = "accepted, primary action"; break;
         case Outcome::BriefingStart: verdict = "accepted, briefing requested"; break;
         case Outcome::Dictation: verdict = "dictation"; break;
+        case Outcome::Order: verdict = "accepted, autopilot order"; break;
     }
     char confidenceText[16];
     std::snprintf(confidenceText, sizeof confidenceText, "%.2f", confidence);
@@ -75,6 +77,8 @@ void VoiceControl::configure(const Settings& settings) {
         grammar_.clear();
         briefing_.clear();
         global_.clear();
+        orders_.clear();
+        ordersKey_.clear();
         status_.say.clear();
         setDictation(false);
     }
@@ -138,6 +142,9 @@ void VoiceControl::apply() {
     } else if (!wanted && recognizer_->running()) {
         recognizer_->stop();
         info("Voice: microphone closed");
+    }
+    if (!status_.listening()) {
+        status_.microphoneProblem = MicrophoneProblem::None;
     }
 }
 
@@ -203,6 +210,25 @@ void VoiceControl::setBriefingPhrases(const std::vector<RecognizedPhrase>& phras
     rebuildGrammar();
 }
 
+void VoiceControl::setOrderPhrases(const std::vector<RecognizedPhrase>& phrases, const std::string& key) {
+    if (!key.empty() && key == ordersKey_) {
+        return;
+    }
+    ordersKey_ = key;
+    std::map<std::string, std::unordered_map<std::string, std::string>> orders;
+    for (const auto& phrase : phrases) {
+        const auto entry = makeEntry(phrase);
+        if (!entry.text.empty() && phrase.recognized) {
+            orders[entry.language].emplace(entry.spelled, entry.text);
+        }
+    }
+    if (orders == orders_) {
+        return;
+    }
+    orders_ = std::move(orders);
+    rebuildGrammar();
+}
+
 void VoiceControl::setDictation(bool dictation) {
     if (dictation == dictation_) {
         return;
@@ -234,12 +260,21 @@ void VoiceControl::rebuildGrammar() {
     }
 
     GrammarByLanguage grammar;
+    std::map<std::string, std::unordered_set<std::string>> seen;  // the order lists are long: no linear search
+    const auto add = [&](const std::string& language, const std::string& spelled) {
+        if (seen[language].insert(spelled).second) {
+            grammar[language].push_back(spelled);
+        }
+    };
     for (const auto* entries : {&primary_, &briefing_, &global_}) {
         for (const auto& entry : *entries) {
-            auto& phrases = grammar[entry.language];
-            if (std::find(phrases.begin(), phrases.end(), entry.spelled) == phrases.end()) {
-                phrases.push_back(entry.spelled);
-            }
+            add(entry.language, entry.spelled);
+        }
+    }
+    for (const auto& [language, phrases] : orders_) {
+        for (const auto& [spelled, text] : phrases) {
+            (void)text;
+            add(language, spelled);
         }
     }
     if (grammar == grammar_) {
@@ -270,7 +305,7 @@ bool isPartOf(const std::vector<std::string>& heard, const std::vector<std::stri
 }  // namespace
 
 const VoiceControl::Entry* VoiceControl::find(const std::string& heard, const std::string& language,
-                                              VoiceHeard::Outcome* outcome) const {
+                                              VoiceHeard::Outcome* outcome, const std::string** order) const {
     const std::pair<const std::vector<Entry>*, VoiceHeard::Outcome> lists[] = {
         {&primary_, VoiceHeard::Outcome::Primary},
         {&briefing_, VoiceHeard::Outcome::BriefingStart},
@@ -280,6 +315,15 @@ const VoiceControl::Entry* VoiceControl::find(const std::string& heard, const st
             if (entry.language == language && entry.spelled == heard) {
                 *outcome = kind;
                 return &entry;
+            }
+        }
+    }
+    if (order != nullptr) {
+        if (const auto languageOrders = orders_.find(language); languageOrders != orders_.end()) {
+            if (const auto found = languageOrders->second.find(heard); found != languageOrders->second.end()) {
+                *order = &found->second;
+                *outcome = VoiceHeard::Outcome::Order;
+                return nullptr;
             }
         }
     }
@@ -310,6 +354,9 @@ std::vector<VoiceHeard> VoiceControl::poll() {
     if (recognizer_ == nullptr) {
         return heard;
     }
+    // the microphone problem is judged by the engine from its audio; only shown while the crew listens (not muted)
+    status_.microphoneProblem = status_.listening() && recognizer_->running() ? recognizer_->microphoneProblem()
+                                                                             : MicrophoneProblem::None;
     for (auto& result : recognizer_->takeResults()) {
         VoiceHeard item;
         item.text = std::move(result.text);
@@ -327,8 +374,10 @@ std::vector<VoiceHeard> VoiceControl::poll() {
             item.outcome = VoiceHeard::Outcome::Unknown;
         } else if (item.confidence < MIN_CONFIDENCE) {
             item.outcome = VoiceHeard::Outcome::LowConfidence;
-        } else if (const Entry* entry = find(item.text, language, &item.outcome); entry != nullptr) {
+        } else if (const std::string* order = nullptr; const Entry* entry = find(item.text, language, &item.outcome, &order)) {
             item.text = entry->text;  // the phrase as the code knows it, not as the model was asked for it
+        } else if (order != nullptr) {
+            item.text = *order;
         } else {
             // the engine may string the words of the grammar together in an order that is not a phrase of it
             item.outcome = VoiceHeard::Outcome::Unknown;

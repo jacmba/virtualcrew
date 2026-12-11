@@ -259,7 +259,7 @@ Tus propias frases (las órdenes y respuestas que lanzas con PRIMARY) se dicen c
 <table>
 <thead><tr><th class="w25">Ajuste</th><th>Descripción</th></tr></thead>
 <tbody>
-<tr><td>Dispatcher (load sheet)</td><td>Activado por defecto, independiente de <em>Cabin crew enabled</em>. El despachador trae la hoja de carga 15 minutos después de empezar la preparación (ver <em>Despachador y hoja de carga</em>). Desactivado: ni visita, ni ventana, ni botón.</td></tr>
+<tr><td>Dispatcher (load sheet)</td><td>Activado por defecto, independiente de <em>Cabin crew enabled</em>. El despachador trae la hoja de carga a la mitad de la preparación (15 minutos en el 737, 10 en el Fenix; ver <em>Despachador y hoja de carga</em>). Desactivado: ni visita, ni ventana, ni botón.</td></tr>
 <tr><td>SimBrief username</td><td>Vacío por defecto (función desactivada). Con tu nombre de usuario de SimBrief, el despachador completa la hoja de carga con tu último plan de vuelo de SimBrief (ver <em>Despachador y hoja de carga</em>). Solo se envía este nombre a simbrief.com; mientras el campo esté vacío no se envía nada.</td></tr>
 </tbody>
 </table>
@@ -294,10 +294,19 @@ asignar a un botón en los controles de MSFS o enviar desde otras herramientas.<
 asignación en el simulador.</p>
 </div>
 
+<h3 id="buttons-aircraft">Aircraft-specific controls (controles por avión)</h3>
+<p>Si usas un hardware distinto en cada avión (por ejemplo un stick Thrustmaster T.A320 Pilot para el Fenix y otro dispositivo para el 737), los botones de arriba
+son los <em>generales</em> y cada avión puede tener los suyos. Pulsa <em>Aircraft-specific controls&hellip;</em> en el grupo Buttons: se abre una ventana
+con un selector con todos los aviones compatibles y, para el seleccionado, el <em>Primary button</em>, el <em>Secondary button</em> y el
+<em>Soft mute button or key</em>, con los mismos tipos de arriba. La primera entrada de la lista de tipos de cada control es <em>Use general binding</em> (por
+defecto): ese control no tiene override y sigue el ajuste general. <em>None</em> desactiva el control para ese avión. El botón
+<em>Use general bindings for this aircraft</em> borra los tres overrides de una vez. Pulsa <em>OK</em> en esa ventana y después <em>OK</em> o <em>Apply</em> en la ventana de ajustes.</p>
+<p>Los botones cambian solos cuando cambia el avión detectado: al cargar el Fenix rigen sus botones; con el 737 MAX 8, o con cualquier avión sin overrides, los generales.
+El log lo indica, por ejemplo <span class="mono">Controller button primary bound to device &hellip; (aircraft override a32x)</span>.</p>
 <figure id="fig-settings-buttons" class="fig-w100"><img src="images/screens/settings-buttons.png" alt="Grupo Buttons de los ajustes"><figcaption>Figura #. El grupo Buttons: aquí los dos botones usan los eventos del simulador por defecto.</figcaption></figure>
-<h3 id="ssr">Opciones del avión: política de SSR</h3>
-<p>La ventana de ajustes muestra un grupo por cada avión compatible. Para el 737 MAX 8 y el Fenix hay una opción, la <strong>SSR policy</strong>, que indica cuándo gestiona
-el FO el transpondedor, según la red online en la que vueles:</p>
+<h3 id="ssr">Transpondedor: política de SSR</h3>
+<p>El grupo <em>Transponder</em> de la ventana de ajustes tiene una opción, la <strong>SSR policy</strong>, que indica cuándo gestiona
+el FO el transpondedor, según la red online en la que vueles. Es un único ajuste, el mismo para todos los aviones (el 737 MAX 8 y el Fenix):</p>
 <table>
 <thead><tr><th class="w20">Política</th><th>Comportamiento</th></tr></thead>
 <tbody>
@@ -306,7 +315,7 @@ el FO el transpondedor, según la red online en la que vueles:</p>
 </tbody>
 </table>
 
-<figure id="fig-settings-aircraft" class="fig-w100"><img src="images/screens/settings-aircraft.png" alt="Opciones del avión y tests de cabina"><figcaption>Figura #. Las opciones del avión (SSR policy) y el comienzo de la lista de tests de cabina.</figcaption></figure>
+<figure id="fig-settings-aircraft" class="fig-w100"><img src="images/screens/settings-aircraft.png" alt="Opciones del avión y tests de cabina"><figcaption>Figura #. La SSR policy (grupo Transponder) y el comienzo de la lista de tests de cabina.</figcaption></figure>
 <h3 id="cockpit-tests">Cockpit tests (tests de cabina)</h3>
 <p>Al final de la ventana hay una lista de acciones de prueba, cada una con un botón <em>Run</em> (luces de aterrizaje encendidas, flaps 5, arranque del APU, etc.). Sirven
 para comprobar que el FO puede mover de verdad un interruptor de tu avión, por ejemplo cuando un mando no responde durante un vuelo.
@@ -471,6 +480,52 @@ Los lados de la pista son <em>izquierda</em>, <em>derecha</em> y <em>centro</em>
 revisa la línea <em>Briefing understood</em> del registro.</p>
 </div>
 
+<h2 id="voice-autopilot">Órdenes de piloto automático por voz</h2>
+<p>En modo de voz puedes manejar el panel del piloto automático hablando, en los dos aviones (con el piloto automático conectado o no): el piloto que
+vuela (tú) da la orden, el copiloto la pone en el MCP (737) o en el FCU (A320) y la lee de vuelta. No hace falta pulsar nada: di la orden con el micrófono abierto.
+Las órdenes son frases exactas; lo que no esté en la lista de abajo se ignora.</p>
+<p><strong>Cuándo se aceptan las órdenes.</strong> Sólo cuando no se espera nada más de ti: no se está leyendo una checklist, no hay un flujo, una comprobación
+o un briefing de la tripulación en curso, y la tripulación no espera una respuesta ni una orden tuya (<em>gear up</em>, <em>flaps</em>, <em>line up</em>...).
+Nunca se aceptan en la carrera de despegue (la tripulación canta el FMA y la rotación), en el aterrizaje ni en la maniobra de aproximación frustrada. Además la tripulación
+debe llevar un momento sin hacer nada (más o menos un segundo y medio) antes de que las órdenes vuelvan a oírse. En la práctica: después del despegue cuando
+la tripulación termina sus flujos, en el ascenso, en crucero y en el descenso y la aproximación entre checklists. Mientras no se aceptan, sus palabras ni siquiera
+se escuchan, así que no pueden confundirse con la respuesta a un punto de una checklist; el registro de la aplicación dice <em>Autopilot orders: listening</em> o
+<em>not listening</em> con el motivo.</p>
+<table>
+<thead><tr><th class="w25">Orden</th><th class="w35">Qué decir</th><th>Lectura del copiloto</th></tr></thead>
+<tbody>
+<tr><td>Altitud</td><td><em>Altitud cinco mil</em>, <em>pon altitud uno cero mil</em>, <em>altitud cinco mil quinientos</em>, <em>nivel de vuelo uno dos cero</em></td>
+<td><em>Altitud cinco mil fijado</em>, <em>Nivel de vuelo uno dos cero fijado</em></td></tr>
+<tr><td>Rumbo</td><td><em>Rumbo dos siete cero</em>, <em>rumbo uno ocho cero</em></td><td><em>Rumbo dos siete cero fijado</em></td></tr>
+<tr><td>Velocidad</td><td><em>Velocidad dos cinco cero</em>, <em>velocidad ciento ochenta</em></td><td><em>Velocidad dos cinco cero fijado</em></td></tr>
+<tr><td>Mach</td><td><em>Mach punto siete ocho</em></td><td><em>Mach punto siete ocho fijado</em></td></tr>
+<tr><td>Velocidad vertical</td><td><em>Velocidad vertical menos mil</em>, <em>velocidad vertical más uno cinco cero cero</em></td>
+<td><em>Velocidad vertical menos mil fijado</em></td></tr>
+<tr><td>Modos (737)</td><td>En inglés: <em>L nav</em>, <em>V nav</em>, <em>level change</em>, <em>heading select</em>, <em>V S</em>, <em>approach</em>, <em>localizer</em>, <em>autopilot on</em>, <em>autopilot off</em>, <em>auto throttle arm</em></td>
+<td>El nombre del modo en inglés y <em>set</em> o <em>engaged</em></td></tr>
+<tr><td>Modos (A320)</td><td>En inglés: <em>managed speed</em>, <em>selected speed</em>, <em>managed heading</em>, <em>selected heading</em>, <em>managed altitude</em>, <em>open climb</em>, <em>open descent</em>, <em>expedite</em>, <em>localizer</em>, <em>approach</em>, <em>autopilot one on</em>, <em>autopilot two off</em>, <em>autopilot on</em>, <em>auto thrust on</em></td>
+<td>El nombre del modo en inglés y <em>engaged</em> o <em>set</em></td></tr>
+</tbody>
+</table>
+<ul>
+<li>Los números se dicen cifra a cifra (<em>dos siete cero</em>); altitudes y velocidades también enteros (<em>altitud cinco mil quinientos</em>, <em>velocidad doscientos cincuenta</em>).
+Con la voz en español también se entienden las formas inglesas (<em>heading two seven zero</em>).</li>
+<li>Límites: altitud de 0 a 49000 ft de 100 en 100 (niveles de vuelo del 10 al 490), rumbo de 0 a 360 (360 es el norte), velocidad de 100 a 399 kt,
+Mach de .10 a .99, velocidad vertical de &minus;6000 a +6000 ft/min de 100 en 100. El selector del 737 es más estrecho (velocidad de 100 a 340 kt, Mach de .60 a .82,
+velocidad vertical hasta &minus;7900). Una orden fuera de los límites no se hace: el copiloto no dice nada y el registro explica por qué.</li>
+<li><strong>Rumbo.</strong> <em>Rumbo</em> solo fija el valor. En el 737 pone el heading bug (di <em>heading select</em> para conectar HDG SEL). En el A320 el copiloto gira el rumbo en el FCU y
+tira del mando (rumbo seleccionado), como hace el piloto monitor; di <em>managed heading</em> para empujarlo otra vez.</li>
+<li><strong>Velocidad y Mach.</strong> El copiloto cambia la ventana de velocidad entre IAS y MACH cuando la orden lo necesita. En el A320 gira la velocidad y tira del mando (velocidad seleccionada).</li>
+<li><strong>Velocidad vertical.</strong> El copiloto pone el valor y conecta V/S (botón en el 737, mando del FCU tirado en el A320).</li>
+<li>Una orden que el avión no tiene no se hace y solo se anota en el registro (por ejemplo <em>L nav</em> en el A320 o <em>managed speed</em> en el 737).</li>
+<li>Tras la lectura, el copiloto comprueba el panel un segundo y medio después. Si un mando no llegó al valor lo corrige sin hablar (dos veces como máximo); el registro muestra <em>the panel shows&hellip;</em> o lo que corrigió.</li>
+</ul>
+<div class="warn">
+<p>Sin verificar en el simulador: los controles del panel del piloto automático salen de la documentación de los aviones (los eventos de entrada del MCP del 737 del SDK, los
+codificadores y mandos del FCU del Fenix) y no todos se han probado en vivo. Si una orden no hace nada, el registro dice lo que muestra el panel; por favor, avísalo.
+La voz en español escucha en inglés los nombres de los modos y las formas inglesas de los valores.</p>
+</div>
+
 <h2 id="voice-mute">Silencio duro y silencio suave</h2>
 <p>En el modo de voz el botón <span class="btn">PRIMARY</span> (pantalla, panel web, EFB, barra de herramientas o el botón de tu joystick) ya no
 lanza la acción: enciende y apaga el micrófono. Es el <strong>silencio duro</strong> (hard mute). Empieza silenciado, de modo que
@@ -478,7 +533,7 @@ la aplicación no escucha hasta que lo pulses, y el micrófono permanece cerrado
 <p>El <strong>silencio suave</strong> (soft mute) es temporal: mientras mantienes el <em>Soft mute button/key</em> la aplicación no escucha.
 Asígnalo a la tecla o al botón de push-to-talk que uses con IVAO, VATSIM o cualquier programa de voz, para que lo que digas al ATC no se tome nunca
 como un comando. El botón solo se observa: sigue llegando al otro programa. Una tecla del teclado puede ser un modificador por sí sola
-(Ctrl, Shift, Alt), y los botones de joystick también valen.</p>
+(Ctrl, Shift, Alt), y los botones de joystick también valen. También se puede fijar solo para un avión, ver <a href="#buttons-aircraft">Aircraft-specific controls</a>.</p>
 
 <h2 id="voice-icon">El icono del micrófono</h2>
 <p>Solo en el modo de voz, la ventana principal, el panel web, el EFB y el panel de la barra de herramientas muestran un micrófono: verde cuando la
@@ -781,13 +836,13 @@ En la ventana principal usa los botones <em>Takeoff briefing</em> y <em>Approach
 <li><strong>FA</strong>: el tripulante de cabina que llama a la cabina de vuelo por el interfono (antes suena un timbre o dos golpes en la puerta) y las respuestas de los pilotos. Se dicen por turnos con la tripulación, como cualquier diálogo, y duran unos segundos.</li>
 <li><strong>PA</strong>: los anuncios a los pasajeros (antes suena un timbre de megafonía). Suenan como si vinieran a través de la puerta de la cabina de vuelo, al <em>Cabin volume</em>, y <strong>se reproducen a la vez que la tripulación</strong>: el primer oficial no los espera, de modo que una demostración de seguridad de cuatro minutos nunca retrasa un flow, un checklist ni un callout. Los timbres y los golpes llevan la etiqueta <strong>FX</strong>.</li>
 </ul>
-<p>Cada evento ocurre una vez por vuelo (un motor y al aire no repite los de la salida) y ninguno necesita un botón.</p>
+<p>Cada evento ocurre una vez por vuelo (un motor y al aire no repite los de la salida) y ninguno necesita un botón. Los tiempos antes de la salida se dan para la preparación de 30 minutos del 737; <strong>se escalan con la preparación del avión</strong> (en el Fenix, con sus 20 minutos, llegan a dos tercios del tiempo).</p>
 <table>
 <thead><tr><th class="w15">Evento</th><th class="w35">Cuándo</th><th>Qué oyes</th></tr></thead>
 <tbody>
-<tr><td>Cabin ready (cabina lista)</td><td>5 minutos después de empezar la preparación (unos 20 minutos antes de que termine)</td><td>Dos golpes en la puerta. FA: &ldquo;Comandante, la cabina está lista. ¿Podemos empezar el embarque?&rdquo; Tú: &ldquo;Sí, adelante con el embarque.&rdquo;</td></tr>
-<tr><td>Boarding (embarque)</td><td>20 minutos después de empezar la preparación (unos 5 minutos antes de que termine)</td><td>PA: el anuncio de bienvenida a bordo.</td></tr>
-<tr><td>Doors (puertas)</td><td>El primer oficial ha terminado la parte del pedestal de la preparación</td><td>La tripulación de cabina cierra las puertas del avión (solo si hay alguna abierta) y, unos 6 segundos después, retira la pasarela. PA: &ldquo;Tripulación de cabina, puertas y rampas.&rdquo; Unos 12 segundos después, por el interfono: &ldquo;Rampas armadas, crosscheck OK.&rdquo; Tú: &ldquo;Gracias.&rdquo;</td></tr>
+<tr><td>Cabin ready (cabina lista)</td><td>5 minutos después de empezar la preparación (unos 20 minutos antes de que termine) en los 30 minutos del 737; Fenix: 3:20</td><td>Dos golpes en la puerta. FA: &ldquo;Comandante, la cabina está lista. ¿Podemos empezar el embarque?&rdquo; Tú: &ldquo;Sí, adelante con el embarque.&rdquo;</td></tr>
+<tr><td>Boarding (embarque)</td><td>20 minutos después de empezar la preparación (unos 5 minutos antes de que termine) en los 30 minutos del 737; Fenix: 13:20</td><td>PA: el anuncio de bienvenida a bordo.</td></tr>
+<tr><td>Doors (puertas)</td><td>737: el primer oficial ha terminado la parte del pedestal de la preparación. Fenix: el primer oficial ha terminado su flow y queda menos de un minuto de la preparación</td><td>La tripulación de cabina cierra las puertas del avión (solo si hay alguna abierta) y, unos 6 segundos después, retira la pasarela. PA: &ldquo;Tripulación de cabina, puertas y rampas.&rdquo; Unos 12 segundos después, por el interfono: &ldquo;Rampas armadas, crosscheck OK.&rdquo; Tú: &ldquo;Gracias.&rdquo;</td></tr>
 <tr><td>Safety demonstration (demostración de seguridad)</td><td>Arranca el primer motor</td><td>PA: la demostración de seguridad completa (unos cuatro minutos). De noche, al terminar: se atenúan las luces de la cabina para el despegue.</td></tr>
 <tr><td>Cabin secure (cabina asegurada)</td><td>El avión rueda (o espera en el punto de espera) y la demostración de seguridad ha terminado</td><td>FA: &ldquo;Chicos, cabina asegurada.&rdquo; FO: &ldquo;Gracias.&rdquo; y a ti: &ldquo;Cabina asegurada.&rdquo;</td></tr>
 <tr><td>Seat belts (cinturones)</td><td>Ascendiendo por 10000 ft</td><td>PA: la señal de cinturones está apagada; se recomienda mantener el cinturón abrochado mientras se está sentado.</td></tr>
@@ -803,7 +858,7 @@ En la ventana principal usa los botones <em>Takeoff briefing</em> y <em>Approach
 </div>
 
 <h2 id="dispatcher">Despachador y hoja de carga</h2>
-<p>Una vez por vuelo, cuando han transcurrido 15 minutos de preparación (unos 10 minutos antes de la salida prevista), el despachador llega a la cabina de vuelo (ajuste <em>Dispatcher (load sheet)</em>, activado por defecto). Oyes dos golpes y al despachador: &ldquo;Muy buenas, comandante, por aquí traigo la hoja de carga. ¿Me echa una firmita?&rdquo; Tú respondes &ldquo;Gracias.&rdquo; Se abre una ventana con la hoja de carga en el simulador. El primer oficial sigue trabajando: nada te espera a ti. El botón <strong>Load sheet</strong> aparece en la página solo después de que haya llegado.</p>
+<p>Una vez por vuelo, a la mitad de la preparación (15 minutos de los 30 del 737, unos 10 minutos antes de la salida prevista; 10 minutos de los 20 del Fenix), el despachador llega a la cabina de vuelo (ajuste <em>Dispatcher (load sheet)</em>, activado por defecto). Oyes dos golpes y al despachador: &ldquo;Muy buenas, comandante, por aquí traigo la hoja de carga. ¿Me echa una firmita?&rdquo; Tú respondes &ldquo;Gracias.&rdquo; Se abre una ventana con la hoja de carga en el simulador. El primer oficial sigue trabajando: nada te espera a ti. El botón <strong>Load sheet</strong> aparece en la página solo después de que haya llegado.</p>
 <p>La hoja es un LOADSHEET FINAL impreso con los valores escritos a mano con tinta azul: fecha, vuelo, matrícula, tipo, DOW, pasajeros, carga, carga de pago, ZFW, combustible de despegue, TOW, pesos máximos, underload, centro de gravedad (MACTOW), compensación aproximada del estabilizador y la distribución por secciones. Todos los pesos están en kg y proceden del simulador, salvo lo que se toma de SimBrief (abajo). Lo que ninguno da (por ejemplo la versión, MACZFW) se imprime como <span class="mono">----</span>; no se inventa nada. TOW es el peso a bordo ahora (no se descuenta el combustible de rodaje) y la compensación del estabilizador es una aproximación a partir del CG, no un dato de performance.</p>
 <p>Escribe tu nombre en el campo y pulsa <em>Sign</em> (o Enter). El nombre se sustituye por tu firma y unos 5 segundos después se cierra la ventana; el despachador dice &ldquo;Gracias, comandante. Que tenga buen vuelo.&rdquo; y tú respondes &ldquo;Gracias, hasta luego.&rdquo; Si nunca firmas, no cambia nada más. Durante el resto del vuelo, el botón <strong>Load sheet</strong> del panel web y del EFB vuelve a abrir la hoja (solo lectura, con tu firma si firmaste; si no, todavía puedes firmarla ahí). Empieza de nuevo con el siguiente vuelo.</p>
 <p><strong>SimBrief.</strong> El simulador no conoce tu plan de vuelo. Si escribes tu <em>SimBrief username</em> en los ajustes, la aplicación descarga tu último plan de vuelo (OFP) de SimBrief al empezar el vuelo y, si hace falta, una vez más justo antes de que llegue el despachador; él espera como mucho un par de segundos. Del plan la hoja toma el <strong>combustible de trayecto</strong> (trip fuel), el <strong>peso de aterrizaje</strong> (LAW = peso de despegue del simulador menos el combustible de trayecto, incluido en el underload y en el peso limitante; si el avión no tiene un peso máximo de aterrizaje conocido, se usa el del plan), y la <strong>matrícula</strong>, la <strong>aerolínea</strong> y el <strong>número de vuelo</strong>, que tienen prioridad sobre los valores del simulador (los del simulador solo se usan cuando el plan no los trae). Un plan de más de 24 horas, o de un tipo de avión distinto del cargado, se ignora (el motivo queda en el registro). Solo se envía tu nombre de usuario a simbrief.com (una petición normal del plan de vuelo público); no sale nada más de tu ordenador. Sin nombre de usuario, sin plan o sin Internet, el combustible de trayecto y el peso de aterrizaje quedan en <span class="mono">----</span> y la matrícula, la aerolínea y el número de vuelo son los del simulador.</p>
@@ -1018,7 +1073,7 @@ partidos en dos, <em>down to the line</em> y <em>below the line</em>; cada mitad
 son los mismos que en el 737, con los campos y las frases de Airbus.</li>
 </ul>
 <div class="note">
-<p>La opción <a href="#ssr">SSR policy</a> existe también para el Fenix. VATSIM (por defecto): TCAS en TA/RA en el flow Before start y en STBY en el flow Shutdown.
+<p>La <a href="#ssr">SSR policy</a> (un único ajuste para todos los aviones) vale también para el Fenix. VATSIM (por defecto): TCAS en TA/RA en el flow Before start y en STBY en el flow Shutdown.
 IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
 </div>
 
@@ -1030,7 +1085,7 @@ IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
 <tr><td>Before start</td><td>La preparación de 20 minutos está completa.</td><td>Checklist BEFORE START down to the line. Después el flow Before start (beacon) y el checklist BEFORE START below the line.</td></tr>
 <tr><td>Engine start</td><td>Un ENG MASTER está en ON y su motor aún no está en marcha.</td><td>Nada: los motores los arrancas tú.</td></tr>
 <tr><td>After start</td><td>Los dos motores en marcha y estables.</td><td>Flow After start. Después <em>Flight control check</em>.</td></tr>
-<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno suelto, motores en marcha).</td><td>Flow de luces de rodaje, flight control check, checklist BEFORE TAKEOFF down to the line y luego <em>Line-up</em>.</td></tr>
+<tr><td>Taxi</td><td>El avión se mueve (más de 3 kt, freno suelto, motores en marcha).</td><td>Flow de luces de rodaje (con tu <em>Clear on the left</em>), flight control check, checklist BEFORE TAKEOFF down to the line y luego <em>Line-up</em>.</td></tr>
 <tr><td>Before takeoff</td><td>Has pedido el line-up.</td><td>Flow Line-up, checklist BEFORE TAKEOFF below the line y luego <em>Takeoff</em>.</td></tr>
 <tr><td>Takeoff</td><td>Empuje en FLX/MCT o TOGA y más de 40 kt (o la orden <em>Takeoff</em>).</td><td>Llamada del FMA, callouts, <em>Gear up</em>, <em>Flaps one</em>, <em>Flaps zero</em>.</td></tr>
 <tr><td>After takeoff</td><td>En el aire, tren arriba y flaps retraídos.</td><td>Checklist AFTER TAKEOFF.</td></tr>
@@ -1051,21 +1106,35 @@ IVAO: TA/RA en el flow Line-up y STBY en el flow After landing.</p>
 <table>
 <thead><tr><th class="w20">Flow</th><th class="w25">Empieza</th><th>Acciones del PM</th></tr></thead>
 <tbody>
-<tr><td>Cockpit preparation</td><td>Al pulsar <em>Start flight</em></td><td>BAT 1 y 2 AUTO; ENG MODE NORM; APU MASTER ON y APU START (si el APU está apagado); APU BLEED ON; IRS 1, 2 y 3 NAV; SEAT BELTS / NO SMOKING ON; las seis bombas de combustible ON; paneles ADIRS, ELEC e HYD (comprueba).</td></tr>
-<tr><td>Before start</td><td>Checklist BEFORE START down to the line hecho</td><td>BEACON ON; TCAS TA/RA (política VATSIM).</td></tr>
-<tr><td>After start</td><td>Los dos motores en marcha y estables</td><td>ENG MODE NORM; APU BLEED OFF; ENG y WING ANTI ICE (comprueba, según necesidad); APU MASTER OFF; GROUND SPOILERS ARM; compensador de timón neutral (comprueba); flaps en el CONF de despegue del briefing de salida; compensador de cabeceo (comprueba); memo STATUS y N/W STEER DISC (comprueba).</td></tr>
-<tr><td>Taxi lights</td><td>Rodando, a más de 3 kt</td><td>NOSE LIGHT TAXI; RWY TURN OFF ON; AUTOBRAKE MAX (si no está ya seleccionado).</td></tr>
-<tr><td>Line-up</td><td>Pulsas PRIMARY (<em>Line-up</em>)</td><td>TCAS TA/RA; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; PACKS OFF (si está en el briefing); prueba T.O. CONFIG (el PM pulsa el botón).</td></tr>
-<tr><td>Gear up lights</td><td>En el aire, tren arriba (despegue o motor y al aire)</td><td>NOSE LIGHT OFF; RWY TURN OFF OFF; PACKS ON (si el briefing era OFF).</td></tr>
-<tr><td>Subiendo por 10000 ft</td><td>Ascendiendo por 10000 ft</td><td>LANDING LIGHTS RETRACT; SEAT BELTS (comprueba, según necesidad).</td></tr>
-<tr><td>Bajando por 10000 ft</td><td>Descendiendo por debajo de 10000 ft</td><td>LANDING LIGHTS ON; SEAT BELTS ON.</td></tr>
+<tr><td>Cockpit preparation</td><td>Al pulsar <em>Start flight</em></td><td>BAT 1 y 2 AUTO; EXT PWR ON (solo si la alimentación exterior está conectada y aún no alimenta el avión: luz AVAIL encendida, luz ON apagada); ENG MODE NORM; IRS 1, 2 y 3 NAV; NO SMOKING AUTO; las seis bombas de combustible ON; paneles ADIRS, ELEC e HYD (comprueba). <strong>El APU y los cinturones son tuyos</strong>: él no arranca el APU ni toca los cinturones.</td></tr>
+<tr><td>Before start</td><td>Checklist BEFORE START down to the line hecho</td><td>BEACON ON; TCAS TA/RA (política VATSIM); ALT RPTG ON; XPDR AUTO (si está en STBY).</td></tr>
+<tr><td>After start</td><td>Los dos motores en marcha y estables</td><td>ENG MODE NORM; APU BLEED OFF; ENG y WING ANTI ICE (comprueba, según necesidad); APU MASTER OFF; GROUND SPOILERS ARM; compensador de timón neutral (comprueba); flaps en el CONF de despegue del briefing de salida; compensador de cabeceo (comprueba); memo STATUS y N/W STEER DISC (comprueba); AUTOBRAKE MAX (un clic, solo si no está armado); TERRAIN ON ND del primer oficial (solo si su luz está apagada).</td></tr>
+<tr><td>Taxi lights</td><td>Pulsas PRIMARY (<em>Clear on the left</em>), parado tras el flow After start</td><td>Responde <em>&ldquo;Clear on the right&rdquo;</em>; NOSE LIGHT TAXI; RWY TURN OFF ON. Sin tu llamada las luces de rodaje siguen apagadas, como en el 737.</td></tr>
+<tr><td>Line-up</td><td>Pulsas PRIMARY (<em>Line-up</em>)</td><td>TCAS TA/RA; XPDR ON; STROBE ON; NOSE LIGHT T.O.; LANDING LIGHTS ON; radar meteorológico SYS 1, PRED W/S AUTO, MULTISCAN AUTO, GCS AUTO; PACKS OFF (si está en el briefing); prueba T.O. CONFIG (el PM pulsa el botón).</td></tr>
+<tr><td>Gear up</td><td>En el aire, tren arriba (despegue o motor y al aire)</td><td>PACKS ON (si el briefing era OFF). Las luces de nariz y de rodaje siguen encendidas hasta que los flaps están en cero.</td></tr>
+<tr><td>Flaps zero</td><td>En el aire, tren arriba, flaps retraídos</td><td>GROUND SPOILERS DISARM (palanca del speedbrake replegada, solo si están armados); NOSE LIGHT OFF; RWY TURN OFF OFF.</td></tr>
+<tr><td>Subiendo por 10000 ft</td><td>Ascendiendo por 10000 ft</td><td>LANDING LIGHTS RETRACT; WING LIGHTS OFF; SEAT BELTS (comprueba, según necesidad).</td></tr>
+<tr><td>Bajando por 10000 ft</td><td>Descendiendo por debajo de 10000 ft</td><td>LANDING LIGHTS ON; WING LIGHTS ON (solo de noche); SEAT BELTS ON.</td></tr>
 <tr><td>Gear down</td><td>Aproximación, tren abajo</td><td>NOSE LIGHT T.O.; RWY TURN OFF ON; GROUND SPOILERS ARM; AUTOBRAKE según el briefing.</td></tr>
-<tr><td>After landing</td><td>Desarmas los spoilers de tierra (palanca del speedbrake replegada) fuera de la pista</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; radar meteorológico OFF (comprueba); PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retraídos; TCAS STBY (política IVAO); APU MASTER ON y APU START; ANTI ICE (comprueba); temperatura de frenos (comprueba).</td></tr>
-<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>APU BLEED ON (si el APU está en marcha); BEACON OFF; WING LIGHTS OFF; NOSE LIGHT OFF; RWY TURN OFF OFF; SEAT BELTS OFF; FUEL PUMPS OFF; TCAS STBY (política VATSIM).</td></tr>
-<tr><td>Secure</td><td>Fase Securing</td><td>Slats y flaps (comprueba); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; APU BLEED OFF; APU MASTER OFF; oxígeno y luces de salidas de emergencia (comprueba). Las baterías se quedan encendidas: las apagas tú después del checklist SECURE.</td></tr>
+<tr><td>After landing</td><td>Desarmas los spoilers de tierra (palanca del speedbrake replegada) fuera de la pista</td><td>STROBE AUTO; LANDING LIGHTS RETRACT; NOSE LIGHT TAXI; radar meteorológico SYS OFF; PREDICTIVE WINDSHEAR OFF; ENG MODE NORM; FLAPS retraídos; TCAS STBY (política IVAO); XPDR AUTO (política VATSIM) o STBY (política IVAO); APU MASTER ON y APU START; ANTI ICE (comprueba); temperatura de frenos (comprueba).</td></tr>
+<tr><td>Shutdown</td><td>Parking, motores apagados</td><td>APU BLEED ON (si el APU está en marcha); BEACON OFF; WING LIGHTS OFF; NOSE LIGHT OFF; RWY TURN OFF OFF; SEAT BELTS OFF; FUEL PUMPS OFF; TCAS STBY (política VATSIM); XPDR STBY.</td></tr>
+<tr><td>Secure</td><td>Fase Securing</td><td>Slats y flaps (comprueba); ADIRS OFF; STROBE OFF; WING LIGHTS OFF; SIGNS OFF; NO SMOKING OFF; APU BLEED OFF; APU MASTER OFF; oxígeno y luces de salidas de emergencia (comprueba). Las baterías se quedan encendidas: las apagas tú después del checklist SECURE.</td></tr>
 </tbody>
 </table>
 <p class="small">Los puntos marcados <em>comprueba</em> solo se verifican. Los demás se hacen únicamente si el interruptor no está ya en la posición correcta.</p>
+
+<h2 id="fenix-preparation">La preparación de 20 minutos</h2>
+<p>En el Fenix la cuenta atrás de la preparación dura <strong>20 minutos</strong> (30 en el 737). El PM hace su flow Cockpit preparation en el primer medio minuto
+y después espera: el resto del tiempo es para ti. Lo que te deja a ti en la preparación:</p>
+<ul>
+<li><strong>El APU.</strong> Arráncalo tú cuando quieras (APU MASTER, APU START y APU BLEED). El PM nunca lo arranca en la preparación;
+si está en marcha, el flow After start lo para como siempre, y después de aterrizar lo arranca de nuevo.</li>
+<li><strong>Los cinturones.</strong> Ponlos en ON tú antes de arrancar motores: el checklist BEFORE START pide <em>Signs</em>.</li>
+<li>El briefing de salida, la hoja de carga y el resto de tu propia preparación del cockpit.</li>
+</ul>
+<p>La tripulación de cabina y el despachador mantienen las proporciones de la preparación de 30 minutos, así que en el Fenix todo llega a dos tercios del
+tiempo: la cabina está lista a los 3:20, el despachador llega con la hoja de carga a los 10:00 y el anuncio de embarque es a los 13:20. Las puertas se
+cierran y se arman <strong>al final de la preparación</strong>, cuando queda menos de un minuto de la cuenta atrás (ver <a href="#cabin-crew">Tripulación de cabina</a>).</p>
 
 <h2 id="fenix-start">Arranque de motores (el tuyo)</h2>
 <p>Después del checklist BEFORE START below the line, arranca tú los motores: pon el selector ENG MODE en IGN/START y el interruptor ENG MASTER del motor en ON
@@ -1092,7 +1161,7 @@ se omite, y la llamada del FMA deja de ofrecerse cuando el avión pasa de 80 kt.
 <li>El PM sigue con <em>Cien nudos</em>, <em>Uve uno</em>, <em>Rotaci&oacute;n</em> (un solo <em>Uve uno, rotaci&oacute;n</em> si VR está a menos de 3 kt de V1 o no se conoce)
 y <em>Ascenso positivo</em>. Después de <em>Ascenso positivo</em> ordena el tren (<em>Gear up</em>). Pulsa SECONDARY por debajo de V1 para abortar el despegue (&ldquo;&iexcl;Stop!&rdquo;).</li>
 <li>Por encima de 400 ft el botón ofrece las órdenes de retracción de flaps: <em>Flaps two</em> (solo tras un despegue con CONF 3), <em>Flaps one</em> y <em>Flaps zero</em>.
-Con <em>Flaps zero</em> el PM desarma además los spoilers de tierra un segundo después. Después se ofrece el checklist AFTER TAKEOFF.</li>
+Con <em>Flaps zero</em> el PM hace el flow Flaps zero: desarma los spoilers de tierra y apaga las luces de nariz y de rodaje. Después se ofrece el checklist AFTER TAKEOFF.</li>
 </ol>
 
 <h2 id="fenix-callouts">Callouts</h2>
@@ -1113,6 +1182,8 @@ Con <em>Flaps zero</em> el PM desarma además los spoilers de tierra un segundo 
 <tr><td>Flaps uno. Flaps dos. Tren abajo. Flaps tres. Full flaps.</td><td>PF, después PM</td><td>Tus órdenes de aproximación, en este orden. Solo son posibles por debajo de la velocidad límite de cada posición (230, 200, 250 para el tren, 185 y 177 kt). Full flaps no se pide si el briefing es CONF 3.</td></tr>
 <tr><td>Comprueba velocidad.</td><td>PM</td><td>Has ordenado flaps o tren por encima de su velocidad límite. No los mueve hasta que la velocidad sea correcta.</td></tr>
 <tr><td>Pitch, pitch. / Bank, bank.</td><td>PM</td><td>Por debajo de 100 ft de radioaltímetro en la aproximación, cabeceo de más de 10&deg; o alabeo de más de 7&deg;.</td></tr>
+<tr><td>Transición. Estándar fijado.</td><td>PM</td><td>Ascendiendo por la altitud de transición del briefing (18000 ft si no hay briefing): tira de STD en su EFIS (solo si no está ya en STD) y lo dice.</td></tr>
+<tr><td>Transición. QNH uno cero uno tres fijado.</td><td>PM</td><td>Descendiendo por el nivel de transición del briefing de llegada (deducido de la altitud de transición si no hay): pulsa QNH en su EFIS y lee el ajuste del baro (&ldquo;Transición. Altímetro dos nueve nueve dos fijado.&rdquo; si el baro está en pulgadas).</td></tr>
 <tr><td>Spoilers. / Sin spoilers.</td><td>PM</td><td>Después del toque; &ldquo;Sin spoilers&rdquo; si no han salido a los 3 segundos.</td></tr>
 <tr><td>Reverse green. / No reverse.</td><td>PM</td><td>Los dos reversores desplegados en la carrera de aterrizaje; &ldquo;No reverse&rdquo; si las palancas están en reversa 2,5 segundos sin reversores desplegados.</td></tr>
 <tr><td>Decel. / No decel.</td><td>PM</td><td>Cuando el avión decelera (autobrake o frenada manual); &ldquo;No decel&rdquo; si no lo hace en los 5 segundos siguientes al toque.</td></tr>
@@ -1142,7 +1213,7 @@ con acento español, como en el resto de checklists.</p>
 <tr><td rowspan="4">BEFORE START, below the line<br><span class="small">Después del flow Before start</span></td><td>Windows and doors ... Closed</td><td>Both</td><td></td></tr>
 <tr><td>Beacon ... On</td><td>PF</td><td>Beacon en ON</td></tr>
 <tr><td>Thrust levers ... Idle</td><td>PF</td><td>Palancas en idle</td></tr>
-<tr><td>Parking brake ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Parking brake ... As required</td><td>PF</td><td>Responde &ldquo;Set&rdquo; u &ldquo;Off&rdquo; según el freno</td></tr>
 <tr><td rowspan="7">BEFORE TAKEOFF, down to the line<br><span class="small">Después del flight control check</span></td><td>Flight controls ... Checked</td><td>Both</td><td></td></tr>
 <tr><td>Flight instruments ... Checked</td><td>Both</td><td></td></tr>
 <tr><td>Briefing ... Confirmed</td><td>PF</td><td></td></tr>
@@ -1155,8 +1226,8 @@ con acento español, como en el resto de checklists.</p>
 <tr><td>Spoilers ... Armed</td><td>PF</td><td>Spoilers de tierra armados</td></tr>
 <tr><td>T.O. config ... Normal</td><td>PF</td><td>Sin master warning ni caution encendidos</td></tr>
 <tr><td>TCAS ... TA/RA</td><td>PF</td><td>TCAS en TA o TA/RA</td></tr>
-<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
-<tr><td>Packs ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td>Responde &ldquo;Normal&rdquo; con el selector en NORM, si no &ldquo;Set&rdquo;</td></tr>
+<tr><td>Packs ... As required</td><td>PF</td><td>Responde &ldquo;On&rdquo; u &ldquo;Off&rdquo; según los packs (los del briefing si el avión no lo dice)</td></tr>
 <tr><td rowspan="3">AFTER TAKEOFF<br><span class="small">Flaps retraídos</span></td><td>Landing gear ... Up</td><td>PM</td><td>Tren arriba</td></tr>
 <tr><td>Flaps ... Retracted</td><td>PM</td><td>Flaps arriba</td></tr>
 <tr><td>Packs ... On</td><td>PM</td><td></td></tr>
@@ -1165,7 +1236,7 @@ con acento español, como en el resto de checklists.</p>
 <tr><td>Seat belts ... On</td><td>PF</td><td>Signs en ON</td></tr>
 <tr><td>Baro ref ... Set</td><td>Both</td><td>Dices los dígitos del QNH</td></tr>
 <tr><td>Minimum ... Set</td><td>Both</td><td></td></tr>
-<tr><td>Engine mode selector ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Engine mode selector ... As required</td><td>PF</td><td>Responde &ldquo;Normal&rdquo; con el selector en NORM, si no &ldquo;Set&rdquo;</td></tr>
 <tr><td rowspan="4">LANDING<br><span class="small">Tren abajo y CONF de aterrizaje</span></td><td>Cabin crew ... Advised</td><td>PF</td><td></td></tr>
 <tr><td>A/THR ... Speed</td><td>PF</td><td>Se acepta &ldquo;Speed&rdquo; u &ldquo;Off&rdquo;</td></tr>
 <tr><td>Autobrake ... Low / Medium / Max</td><td>PF</td><td>Dices el autobrake seleccionado (leído del avión)</td></tr>
@@ -1173,9 +1244,9 @@ con acento español, como en el resto de checklists.</p>
 <tr><td rowspan="6">PARKING<br><span class="small">Motores apagados</span></td><td>APU bleed ... On</td><td>PF</td><td></td></tr>
 <tr><td>Engines ... Off</td><td>PF</td><td>Motores apagados</td></tr>
 <tr><td>Seat belts ... Off</td><td>PF</td><td>Signs en OFF</td></tr>
-<tr><td>Exterior lights ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Exterior lights ... As required</td><td>PF</td><td>Responde &ldquo;On&rdquo; si alguna luz exterior está encendida, si no &ldquo;Off&rdquo;</td></tr>
 <tr><td>Fuel pumps ... Off</td><td>PF</td><td></td></tr>
-<tr><td>Parking brake and chocks ... As required</td><td>PF</td><td></td></tr>
+<tr><td>Parking brake and chocks ... As required</td><td>PF</td><td>Responde &ldquo;Set&rdquo; u &ldquo;Off&rdquo; según el freno</td></tr>
 <tr><td rowspan="6">SECURE<br><span class="small">Después del flow Secure</span></td><td>ADIRS ... Off</td><td>PF</td><td>Los tres IRS en OFF</td></tr>
 <tr><td>Oxygen ... Off</td><td>PF</td><td></td></tr>
 <tr><td>APU bleed ... Off</td><td>PF</td><td>APU BLEED en OFF</td></tr>
@@ -1211,6 +1282,7 @@ el 737 (ver <a href="#briefings">Briefings</a>), con los campos de Airbus.</p>
 <tr><td>Runway</td><td>Texto</td><td>Se dice en voz alta.</td></tr>
 <tr><td>Approach</td><td>ILS, RNAV, VOR, LOC, NDB, VISUAL</td><td>Se dice en voz alta.</td></tr>
 <tr><td>Minimums (ft)</td><td>Número</td><td>Se dice en voz alta.</td></tr>
+<tr><td>Transition level</td><td>Número (p. ej. 70 para FL070)</td><td>Se dice; el PM pone el QNH al descender por él.</td></tr>
 <tr><td>Landing CONF</td><td>3, FULL (por defecto FULL)</td><td>Se dice; con qué órdenes de flaps cuenta el PM (con CONF 3 no hay <em>Full flaps</em>) y qué flaps espera el checklist LANDING.</td></tr>
 <tr><td>Autobrake</td><td>LO, MED, MAX (por defecto MED)</td><td>Se dice; lo pone el PM en el flow Gear down.</td></tr>
 <tr><td>VAPP</td><td>Número</td><td>Se dice en voz alta.</td></tr>
@@ -1238,6 +1310,9 @@ los packs, el autobrake, VAPP y el resto de campos anteriores. Ejemplos con las 
 <a href="#dispatcher">Despachador y hoja de carga</a>): el embarque, las puertas, la demostración de seguridad en el arranque de motores, el &ldquo;cabina asegurada&rdquo; antes del
 despegue, los avisos a 10000 ft y tras aterrizar, y la hoja de carga con los datos del simulador y, si has escrito tu SimBrief username, los de tu plan de vuelo.
 El PM avisa a la tripulación de cabina cuando faltan dos minutos para aterrizar (tren abajo) y cuando hay que sentarse para el despegue.</p>
+<p><strong>Cabin ready en el FAP.</strong> Cuando tu auxiliar informa de cabina asegurada (antes del despegue y para el aterrizaje) la aplicación pulsa CABIN READY en el panel de auxiliares del Fenix a través de la pasarela del Fenix (<code>http://127.0.0.1:8083/graphql</code>), y lo quita tras el despegue y tras el aterrizaje. Si la pasarela no responde se escribe un aviso en el registro una sola vez y el vuelo sigue. El 737 no lo usa. La aplicación también puede desactivar las opciones de la jefa de cabina virtual del Fenix; no se ofrece en los ajustes.</p>
+<h3>Variables no verificadas en el avión</h3>
+<p>Estas variables del Fenix salen de la documentación y de otros proyectos, no se han leído en el avión. Si alguna no hace nada en tu Fenix, avísanos: radar meteorológico (<code>S_WR_SYS</code>, <code>S_WR_PRED_WS</code>, <code>S_WR_MULTISCAN</code>, <code>S_WR_GCS</code>), transpondedor (<code>S_XPDR_OPERATION</code> 0 STBY, 1 AUTO, 2 ON; <code>S_XPDR_ALTREPORTING</code>), TERRAIN ON ND (<code>S_MIP_GPWS_TERRAIN_ON_ND_FO</code> y su luz), la luz de AUTOBRAKE MAX, el baro del EFIS (<code>S_FCU_EFIS2_BARO_STD</code>, su luz QNH y las lecturas HPA / INCH) y el momento en que se quita CABIN READY.</p>
 </section>
 
 <!-- ============================================================ 10 -->
@@ -1260,6 +1335,17 @@ El PM avisa a la tripulación de cabina cuando faltan dos minutos para aterrizar
 <li>Mira la fase y el texto del botón primary. Si la fase es incorrecta, fuérzala (<a href="#forcing">Forzar la fase</a>).</li>
 <li>En los ajustes, en <em>Cockpit tests</em>, ejecuta una acción como <em>Landing lights ON</em>. Si el interruptor no se mueve, los eventos de entrada del avión no responden: reinicia el vuelo.</li>
 <li>Si un punto de un checklist no se puede verificar, pulsa <span class="btn sec">SECONDARY</span> para omitirlo.</li>
+</ul>
+
+<h2>El reconocimiento de voz no oye nada (aviso del micrófono)</h2>
+<p>Mientras la aplicación escucha, aparece un aviso en rojo bajo el botón principal de la ventana principal y del panel web
+(también en el EFB y en el panel de la barra de herramientas): <em>Microphone silent: check the Windows microphone privacy settings or your antivirus</em>
+(el micrófono entrega solo silencio) o <em>No audio from the microphone: check the input device</em> (no llega audio). Desaparece en cuanto vuelve a llegar audio real
+y al silenciar el micrófono. Para solucionarlo:</p>
+<ul>
+<li>Abre <em>Configuración de Windows &gt; Privacidad y seguridad &gt; Micrófono</em> y activa <em>Acceso al micrófono</em> y <em>Permitir que las aplicaciones de escritorio accedan al micrófono</em>.</li>
+<li>Algunos antivirus bloquean el acceso al micrófono de programas desconocidos y entonces Windows entrega silencio puro. Permite <code>virtualcrew.exe</code> en tu antivirus (una excepción o permiso de micrófono).</li>
+<li>Comprueba que está elegido el dispositivo correcto en <em>Audio input device</em>, que no está silenciado en Windows y que ningún otro programa lo usa en exclusiva.</li>
 </ul>
 
 <h2>Probe aircraft variables (diagnóstico)</h2>

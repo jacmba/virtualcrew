@@ -15,8 +15,12 @@ class ButtonInputPort {
 public:
     virtual ~ButtonInputPort() = default;
 
-    /** Listens to the buttons of kind Keyboard and Joystick; the other kinds are ignored. Replaces the previous binding */
-    virtual void bind(const ButtonBinding& primary, const ButtonBinding& secondary) = 0;
+    /**
+     * Listens to the buttons of kind Keyboard and Joystick; the other kinds are ignored. Replaces the previous binding.
+     * A note says where a binding comes from, to be logged with it (e.g. "aircraft override a32x"); empty: the general one.
+     */
+    virtual void bind(const ButtonBinding& primary, const ButtonBinding& secondary, std::string_view primaryNote = {},
+                      std::string_view secondaryNote = {}) = 0;
 
     /** Requests (PrimaryButton, SecondaryButton) received since the last call */
     [[nodiscard]] virtual std::vector<SimulatorRequest> takeRequests() = 0;

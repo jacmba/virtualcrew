@@ -103,13 +103,45 @@ TEST(A32xControlsTest, PositionSwitchesAreWrittenWithTheirValue) {
 }
 
 TEST(A32xControlsTest, PushButtonsAreStepsOfTheirCounter) {
+    // the MIP buttons are clicked: press and release, +2 on the counter of the real Fenix
     for (const auto& gestures : {a32x::controls::takeoffConfigTest(), a32x::controls::autobrake(2)}) {
         const auto actions = domain::flatten(gestures);
-        ASSERT_EQ(actions.size(), 1u);
-        EXPECT_EQ(actions[0].kind, CockpitAction::Kind::StepVariable);
-        EXPECT_EQ(actions[0].value, 1.0);
+        ASSERT_EQ(actions.size(), 2u);
+        for (const auto& action : actions) {
+            EXPECT_EQ(action.kind, CockpitAction::Kind::StepVariable);
+            EXPECT_EQ(action.value, 1.0);
+        }
     }
     EXPECT_EQ(domain::flatten(a32x::controls::autobrake(2))[0].name, "L:S_MIP_AUTOBRAKE_MAX");
+    // the overhead and FCU buttons are single presses
+    const auto ext = domain::flatten(a32x::controls::extPwrPress());
+    ASSERT_EQ(ext.size(), 1u);
+}
+
+TEST(A32xControlsTest, TransitionBaroAndRadarControls) {
+    const auto std = domain::flatten(a32x::controls::baroStandard(true));
+    ASSERT_EQ(std.size(), 1u);
+    EXPECT_EQ(std[0].name, "L:S_FCU_EFIS2_BARO_STD");
+    EXPECT_EQ(std[0].value, 1.0);
+    const auto qnh = domain::flatten(a32x::controls::baroQnh(false));
+    ASSERT_EQ(qnh.size(), 1u);
+    EXPECT_EQ(qnh[0].name, "L:S_FCU_EFIS1_BARO_STD");
+    EXPECT_EQ(qnh[0].value, -1.0);
+    EXPECT_EQ(domain::flatten(a32x::controls::weatherRadarSys(a32x::position::RadarSys1))[0].name, "L:S_WR_SYS");
+    EXPECT_EQ(domain::flatten(a32x::controls::xpdrOperation(a32x::position::XpdrOn))[0].value, 2.0);
+}
+
+TEST(A32xModuleTest, SubscribesToTheNewCockpitVariables) {
+    a32x::A32xModule module;
+    std::set<std::string> names;
+    for (const auto& spec : module.variables()) {
+        names.insert(spec.name);
+    }
+    for (const auto name : {a32x::var::WeatherRadarSys, a32x::var::XpdrOperation, a32x::var::XpdrAltReporting,
+                            a32x::var::TerrainOnNdFoLamp, a32x::var::Efis2BaroStd, a32x::var::Efis2Qnh,
+                            a32x::var::Efis2BaroHpa, a32x::var::TimeOfDay}) {
+        EXPECT_TRUE(names.contains(std::string(name))) << name;
+    }
 }
 
 TEST(A32xSopTest, FlowsAndChecklistsAreWellFormed) {

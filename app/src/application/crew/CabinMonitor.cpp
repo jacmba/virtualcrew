@@ -75,8 +75,13 @@ CrewOutput CabinMonitor::update(const SopContext& context) {
     const bool knownAltitude = !std::isnan(altitude);
     const bool cabinBusy = aircraft.read(domain::session::CabinBusy) == 1.0;
 
+    // the preflight events scale with the preflight of the aircraft (the constants are for 30 minutes)
+    const auto preflightElapsed = crew.preflightElapsedMs();
+    const auto preflightDuration = crew.preflightDurationMs();
+
     // 1. the cabin is ready, boarding
-    if (!cabinReady_ && phase == FlightPhase::Preflight && crew.preflightElapsedMs() >= CABIN_READY_AT_MS) {
+    if (!cabinReady_ && phase == FlightPhase::Preflight &&
+        preflightElapsed >= scaledPreflightTime(CABIN_READY_AT_MS, preflightDuration)) {
         cabinReady_ = true;
         output.say(Utterance::effect("doorKnock").withPause(KNOCK_PAUSE_MS));
         output.say(Utterance::interphone("attendantCabinReady"));
@@ -84,7 +89,8 @@ CrewOutput CabinMonitor::update(const SopContext& context) {
     }
 
     // 2. boarding announcement
-    if (!boardingWelcome_ && phase == FlightPhase::Preflight && crew.preflightElapsedMs() >= BOARDING_WELCOME_AT_MS) {
+    if (!boardingWelcome_ && phase == FlightPhase::Preflight &&
+        preflightElapsed >= scaledPreflightTime(BOARDING_WELCOME_AT_MS, preflightDuration)) {
         boardingWelcome_ = true;
         announce(output, "attendantBoardingWelcome");
     }
@@ -128,6 +134,7 @@ CrewOutput CabinMonitor::update(const SopContext& context) {
         ((phase == FlightPhase::Taxi && facts.groundSpeed > TAXI_SPEED) ||
          phase == FlightPhase::BeforeTakeoff)) {
         cabinSecure_ = true;
+        facts_->onCabinEvent(CabinEvent::SecureForTakeoff);
         call(output, "attendantCabinSecure");
         output.say(Utterance::pm("foThanks"));
         output.say(Utterance::pm("cabinSecure"));
@@ -160,7 +167,18 @@ CrewOutput CabinMonitor::update(const SopContext& context) {
         landingTwoMinutes_ = false;
     } else if (!landingTwoMinutes_ && phase == FlightPhase::Approach && facts.gearDown) {
         landingTwoMinutes_ = true;
+        facts_->onCabinEvent(CabinEvent::SecureForLanding);
         output.say(Utterance::pm("foLandingTwoMinutes"));
+    }
+
+    // the takeoff and the landing are over: the aircraft may reset the report of the cabin crew
+    if (cabinSecure_ && !takeoffDone_ && phaseIn(phase, {FlightPhase::AfterTakeoff, FlightPhase::Climb})) {
+        takeoffDone_ = true;
+        facts_->onCabinEvent(CabinEvent::TakeoffDone);
+    }
+    if (!landed_ && phase == FlightPhase::AfterLanding) {
+        landed_ = true;
+        facts_->onCabinEvent(CabinEvent::Landed);
     }
 
     // 10. after landing, flaps up, off the runway

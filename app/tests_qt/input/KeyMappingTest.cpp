@@ -99,3 +99,34 @@ TEST(JoystickValueTest, ResolvesByVendorProductAndOccurrence) {
     // Legacy by name still resolves (first device with that name)
     EXPECT_EQ(JoystickReader::resolve(*parseJoystickValue(generic + "/1"), states)->id, 0u);
 }
+
+TEST(KeyMappingTest, TheKeyLeftOfOneOfTheSpanishKeyboardIsSupported) {
+    // "º" (masculine ordinal) is Qt::Key_masculine, a Unicode value above the ASCII keys
+    const auto hotkey = parseHotkey(QString::fromUtf8("\xC2\xBA"));
+    ASSERT_TRUE(hotkey.has_value());
+    EXPECT_NE(hotkey->virtualKey, 0u);
+    EXPECT_EQ(parseHotkey(QString(QChar(0x00BA)))->virtualKey, hotkey->virtualKey);
+    EXPECT_TRUE(parseHotkey(QString::fromUtf8("Ctrl+\xC2\xBA")).has_value());
+}
+
+TEST(KeyMappingTest, OemKeysOfOtherLayoutsMapToTheirVirtualKey) {
+    // The Spanish layout, loaded without activating it; skipped where it is not installed
+    HKL spanish = LoadKeyboardLayoutW(L"0000040A", 0);
+    if (spanish == nullptr) {
+        GTEST_SKIP() << "Spanish keyboard layout not available";
+    }
+    EXPECT_EQ(virtualKeyForCharacter(0x00BA, spanish), static_cast<unsigned>(VK_OEM_5));  // º
+    EXPECT_EQ(virtualKeyForCharacter(0x00F1, spanish), static_cast<unsigned>(VK_OEM_3));  // ñ
+    EXPECT_EQ(virtualKeyForCharacter(U'A', spanish), static_cast<unsigned>('A'));
+}
+
+TEST(KeyMappingTest, ACharacterThatTheLayoutDoesNotHaveFallsBackToItsUsualOemKey) {
+    // the US layout has no "º": the table gives the key that has it on the Spanish and other layouts
+    HKL us = LoadKeyboardLayoutW(L"00000409", 0);
+    if (us == nullptr) {
+        GTEST_SKIP() << "US keyboard layout not available";
+    }
+    EXPECT_EQ(virtualKeyForCharacter(0x00BA, us), static_cast<unsigned>(VK_OEM_5));
+    EXPECT_EQ(virtualKeyForCharacter(0x0000, us), 0u);
+    EXPECT_EQ(virtualKeyForCharacter(0x2603, us), 0u);  // no key at all
+}

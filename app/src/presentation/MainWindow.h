@@ -91,6 +91,8 @@ private:
     QLabel* primaryText_ = nullptr;
     /** Voice recognition: what can be said now, and the microphone state next to the settings button */
     QLabel* sayText_ = nullptr;
+    /** Warning of a microphone that delivers nothing (voice recognition) */
+    QLabel* micWarning_ = nullptr;
     QLabel* micIcon_ = nullptr;
     /** The state the microphone icon shows: 0 hidden, 1 listening, 2 muted */
     int micState_ = 0;

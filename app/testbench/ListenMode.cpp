@@ -1,7 +1,10 @@
 #include "ListenMode.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
+#include <set>
+#include <sstream>
 #include <utility>
 
 #include <QCoreApplication>
@@ -12,7 +15,9 @@
 #include "aircraft/a32x/A32xModule.h"
 #include "aircraft/b38m/B38mModule.h"
 #include "application/VoiceControl.h"
+#include "application/crew/AutoflightReadback.h"
 #include "application/voice/SpeechText.h"
+#include "application/voice/SpokenAutoflightOrder.h"
 #include "application/voice/VoiceTestGrammar.h"
 #include "infrastructure/audio/QtVoicePlayer.h"
 #include "infrastructure/speech/MultiDecoder.h"
@@ -234,6 +239,54 @@ int runListenFile(const ListenOptions& options) {
                            line.isEmpty() ? QStringLiteral(" nothing") : line));
         }
     }
+    return 0;
+}
+
+int runOrder(const ListenOptions& options) {
+    const std::string text = options.order.toStdString();
+    const std::string language = options.language.toStdString();
+    if (text.empty()) {
+        // every word of the grammar, to check them against the vocabulary of the models (scripts/vosk_oov.py)
+        std::set<std::string> words;
+        for (const auto& list : {app::autoflightOrderPhrases(language), app::autoflightOrderPhrases("en", true),
+                                 app::autoflightModePhrases()}) {
+            for (const auto& phrase : list) {
+                std::istringstream stream(phrase);
+                for (std::string word; stream >> word;) {
+                    words.insert(word);
+                }
+            }
+        }
+        for (const auto& word : words) {
+            print(QString::fromStdString(word));
+        }
+        return 0;
+    }
+    const auto spoken = app::parseSpokenAutoflightOrder(text, language);
+    print(QStringLiteral("\"%1\" (%2 voice)").arg(options.order, options.language));
+    switch (spoken.result) {
+        case app::SpokenAutoflight::Result::NotAnOrder: print(QStringLiteral("  not an autopilot order")); break;
+        case app::SpokenAutoflight::Result::Invalid:
+            print(QStringLiteral("  an order that cannot be done: %1").arg(QString::fromStdString(spoken.reason)));
+            break;
+        case app::SpokenAutoflight::Result::Order: {
+            QString ids;
+            for (const auto& id : app::crew::autoflightReadback(spoken.order)) {
+                ids += (ids.isEmpty() ? QString() : QStringLiteral(" ")) + QString::fromStdString(std::string(id));
+            }
+            print(QStringLiteral("  order: %1").arg(QString::fromStdString(app::crew::describeAutoflight(spoken.order))));
+            print(QStringLiteral("  readback phrases: %1").arg(ids));
+            break;
+        }
+    }
+    const auto phrases = app::autoflightOrderPhrases(language);
+    const auto modes = app::autoflightModePhrases();
+    const bool inGrammar = std::find(phrases.begin(), phrases.end(), text) != phrases.end() ||
+                           std::find(modes.begin(), modes.end(), text) != modes.end();
+    print(QStringLiteral("  grammar: %1 order phrases and %2 mode phrases, this one %3")
+              .arg(phrases.size())
+              .arg(modes.size())
+              .arg(inGrammar ? QStringLiteral("is in it") : QStringLiteral("is not in it (the recognizer would not offer it)")));
     return 0;
 }
 

@@ -59,7 +59,11 @@ void installFileLog() {
     QFile::rename(path, previous);
 
     g_file.setFileName(path);
-    g_file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text);  // on failure: no file, still forwards
+    // The text is UTF-8. Without a byte order mark, Notepad, PowerShell 5 and other Windows tools read it as ANSI and
+    // show every non-ASCII character as two (a UTF-8 "o acute" as "A tilde" + "3/4" signs): the BOM tells them it is UTF-8.
+    if (g_file.open(QIODevice::WriteOnly | QIODevice::Truncate | QIODevice::Text)) {  // on failure: no file, still forwards
+        g_file.write("\xEF\xBB\xBF");
+    }
     g_previous = qInstallMessageHandler(handler);
 }
 

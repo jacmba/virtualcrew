@@ -13,7 +13,7 @@ namespace vc::a32x {
  *
  * Departure: runway, SID, initial altitude, transition altitude, CONF ("1+F", "2", "3"), FLEX temperature or "TOGA",
  * V1, VR, V2, packs for the takeoff (OFF/ON), engine failure procedure, threats.
- * Arrival: approach, runway, minimums, landing CONF ("3", "FULL"), autobrake (LO, MED, MAX), VAPP, go-around altitude,
+ * Arrival: runway, transition level (FL number, 70 is FL070; derived from the transition altitude when empty), approach, minimums, landing CONF ("3", "FULL"), autobrake (LO, MED, MAX), VAPP, go-around altitude,
  * last flight of the day (NO/YES), threats.
  */
 std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind, const domain::VariableReader& aircraft);
