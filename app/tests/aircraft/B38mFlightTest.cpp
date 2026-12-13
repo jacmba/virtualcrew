@@ -521,9 +521,10 @@ static void completeFlight(bool lastFlight) {
     // the TCAS goes to TA/RA at the line-up, the transponder stays ON
     EXPECT_EQ(flight.value(var::XpdrMode), b38m::xpdr::On);
     EXPECT_EQ(flight.value(var::XpdrOperatingMode), b38m::xpdr::TaRa);
-    // the landing and runway turnoff lights are switched on by the line-up flow (0 = ON), not by the takeoff announcement
-    EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
-    EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
+    // the runway turnoff lights are switched on by the line-up flow (0 = ON), the landing lights wait for the takeoff
+    // announcement
+    EXPECT_NE(flight.value(var::LandingLightLeft), 0.0);
+    EXPECT_NE(flight.value(var::LandingLightRight), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
     // weather radar ON (NORM) after the lights
@@ -546,7 +547,9 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.nextAction(), "Takeoff");
     flight.press();
     EXPECT_EQ(flight.phase(), FlightPhase::Takeoff);
+    flight.run(5000);
     EXPECT_EQ(flight.value(var::LandingLightLeft), 0.0);
+    EXPECT_EQ(flight.value(var::LandingLightRight), 0.0);
     EXPECT_EQ(flight.value(var::RunwayTurnoffRight), 0.0);
 
     flight.set(var::WheelWellLight, 0);
@@ -1671,6 +1674,33 @@ TEST(B38mFlight, LineUpSetsTheWeatherRadarToNormAfterTheRunwayTurnoffLights) {
               flight.eventTime(var::RunwayTurnoffRight, LIGHT_ON));
 }
 
+TEST(B38mFlight, TheLandingLightsComeOnWithTheTakeoffAnnouncementAndNotAtTheLineUp) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.brief(domain::BriefingKind::Takeoff, {{"runway", "27L"}, {"flaps", "5"}, {"packs", "ON"}});
+    for (int i = 0; i < 20 && flight.phase() != FlightPhase::Taxi; ++i) {
+        ASSERT_TRUE(flight.step(1));
+    }
+    flight.set(var::FlapsHandleIndex, b38m::flaps::Five);
+    flight.readChecklist();
+    ASSERT_EQ(flight.nextAction(), "Line-up");
+    flight.press();
+    flight.settle();
+    // the line-up flow is done (runway turnoff lights on) and the landing lights are still off
+    EXPECT_GE(flight.eventTime(var::RunwayTurnoffRight, LIGHT_ON), 0);
+    EXPECT_NE(flight.value(var::LandingLightLeft), LIGHT_ON);
+    EXPECT_NE(flight.value(var::LandingLightRight), LIGHT_ON);
+    EXPECT_LT(flight.eventTime(var::LandingLightLeft, LIGHT_ON), 0);
+    flight.run(30000);
+    EXPECT_NE(flight.value(var::LandingLightLeft), LIGHT_ON);
+
+    flight.press();  // "Takeoff"
+    flight.settle();
+    EXPECT_EQ(flight.value(var::LandingLightLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::LandingLightRight), LIGHT_ON);
+    EXPECT_GT(flight.eventTime(var::LandingLightLeft, LIGHT_ON), flight.eventTime(var::RunwayTurnoffRight, LIGHT_ON));
+}
+
 TEST(B38mFlight, AfterLandingTheTcasGoesToXpndrAndTheTransponderToStandbyOnlyWithTheIvaoPolicy) {
     for (const bool ivao : {false, true}) {
         Flight flight;
@@ -2377,10 +2407,15 @@ TEST(B38mFlight, CabinCrewEventsOfThePreflightHappenOnceAtTheirTime) {
     EXPECT_LT(flight.speechIndex("FX:paChime"), flight.speechIndex("PA:attendantBoardingWelcome"));
     EXPECT_FALSE(flight.said("PA:attendantDoorsArm"));
 
-    // end of the pedestal preflight: doors armed on the PA, the interphone call 12 s later with the captain's thanks
-    flight.run(8 * 60 * 1000);
+    // the pedestal preflight is done long before, but the doors wait for the last minute of the preparation
+    flight.run(8 * 60 * 1000 + 53 * 1000);  // T+28:55
+    EXPECT_FALSE(flight.said("PA:attendantDoorsArm"));
+
+    // last minute: doors armed on the PA, the interphone call 12 s later with the captain's thanks
+    flight.run(65 * 1000);  // T+30:00
     ASSERT_TRUE(flight.said("PA:attendantDoorsArm"));
-    EXPECT_GT(flight.speechTime("PA:attendantDoorsArm"), 24 * 60 * 1000);
+    EXPECT_GE(flight.speechTime("PA:attendantDoorsArm"), 29 * 60 * 1000);
+    EXPECT_LT(flight.speechTime("PA:attendantDoorsArm"), 30 * 60 * 1000);
     EXPECT_EQ(flight.speechTime("FA:attendantDoorsArmed") - flight.speechTime("PA:attendantDoorsArm"),
               app::crew::DOORS_ARMED_DELAY_MS);
     // doors-armed thank-you is the second PF:thankYou (the first answers the dispatcher at 15 min)

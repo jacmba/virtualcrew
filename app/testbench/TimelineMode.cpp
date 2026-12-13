@@ -996,9 +996,10 @@ void Timeline::pilotFenix() {
         pilotSets(std::string(fx::EngineMaster1), 1.0, "ENG MASTER 1 ON");
     }
 
-    // After the after start checklist: off the brake and taxi (the brake check starts the taxi, the flight control check follows)
-    if (phase == FlightPhase::AfterStart && checklistDone(a32x::checklist::AfterStart) && !taxiStarted_ &&
-        held("taxi", foIdle && quiet, 1500)) {
+    // After the after start checklist, the flight control check and "Clear on the left" (taxi lights): off the brake and
+    // taxi (the brake check follows, then the taxi checklist)
+    if (phase == FlightPhase::AfterStart && checklistDone(a32x::checklist::AfterStart) &&
+        taxiLightsAsked_ && !taxiStarted_ && held("taxi", foIdle && quiet, 1500)) {
         taxiStarted_ = true;
         taxiStartAt_ = now + 500;
     }
@@ -1089,14 +1090,14 @@ void Timeline::pilotFenix() {
         }
         // the pilot does not take off before "Cabin secure"
         const bool cabinSecure = label != "Takeoff" || cabinSecureHeard_ || !settings_.cabinCrew;
-        // the flight control check is done while taxiing
-        const bool taxiing = label != "Flight control check" || phase == FlightPhase::Taxi;
-        if (held(key, foIdle && canPress && !repeatedTooSoon && possible && cabinSecure && taxiing, -1)) {
+        if (held(key, foIdle && canPress && !repeatedTooSoon && possible && cabinSecure, -1)) {
             fire(key);
             lastOrderMs_[label] = now;
             press(label);
             if (label == "Takeoff") {
                 takeoffRollAt_ = now + 1500;
+            } else if (label == "Clear on the left") {
+                taxiLightsAsked_ = true;
             } else if (label == "Taxi lights off") {
                 taxiLightsOffPressed_ = true;
             }

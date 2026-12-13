@@ -109,6 +109,12 @@ app::FlightPlanResult parseSimBriefOfp(const QByteArray& json) {
     if (const auto pax = number(weights, "pax_count"); pax && *pax >= 0.0) {
         plan.paxCount = static_cast<int>(std::lround(*pax));
     }
+    plan.oewKg = kg(positive(number(weights, "oew")));
+    plan.paxUnitWeightKg = kg(positive(number(weights, "pax_weight")));
+    if (const auto cargo = number(weights, "cargo"); cargo && *cargo >= 0.0) {
+        plan.cargoKg = kg(cargo);  // an empty hold is a real answer
+    }
+    plan.payloadKg = kg(positive(number(weights, "payload")));
     if (const auto generated = positive(number(params, "time_generated"))) {
         plan.generatedUnix = static_cast<long long>(*generated);
     }

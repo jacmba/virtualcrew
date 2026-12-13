@@ -81,7 +81,8 @@ domain::Gestures apuBleed(bool on);
 /** TCAS mode of the transponder panel: 0 STBY, 1 TA, 2 TA/RA (unverified order) */
 domain::Gestures tcasMode(int mode);
 domain::Gestures predictiveWindshear(bool on);
-domain::Gestures fuelPumps(bool on);
+/** All the fuel pumps off (shutdown flow only: the first officer never switches them on, they are the captain's) */
+domain::Gestures fuelPumpsOff();
 /** Yellow electric hydraulic pump pushbutton (unverified variable) */
 domain::Gestures yellowElecPump(bool on);
 domain::Gestures packs(bool on);

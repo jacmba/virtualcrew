@@ -214,10 +214,10 @@ Gestures predictiveWindshear(bool on) {
     return set(var::PredictiveWindshear, on ? position::On : position::Off);
 }
 
-Gestures fuelPumps(bool on) {
+Gestures fuelPumpsOff() {
     Gestures gestures;
     for (const auto pump : var::FuelPumps) {
-        const auto one = set(pump, on ? position::On : position::Off);  // unverified
+        const auto one = set(pump, position::Off);  // unverified
         gestures.insert(gestures.end(), one.begin(), one.end());
     }
     return gestures;

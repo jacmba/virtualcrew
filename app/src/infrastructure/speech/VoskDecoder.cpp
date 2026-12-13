@@ -8,6 +8,8 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 
+#include "application/voice/SpeechWords.h"
+
 namespace vc::infra {
 
 VoskDecoder::VoskDecoder(std::shared_ptr<VoskApi> api) : api_(std::move(api)) {}
@@ -135,17 +137,38 @@ std::optional<app::SpeechResult> VoskDecoder::parseResult(const char* json, doub
         return std::nullopt;  // silence or noise: nothing was said
     }
     app::SpeechResult result;
-    result.text = text.toStdString();
-    result.unknownWords = text.contains(QStringLiteral("[unk]"));
+    // "[unk] flight control check [unk]": the words outside the grammar at the ends are not part of what was said, and
+    // their confidence does not count either
+    const std::string heard = text.toStdString();
+    result.text = app::withoutEdgeUnknown(heard);
+    result.unknownWords = result.text.find("[unk]") != std::string::npos;
+    const bool stripped = result.text != heard;
 
+    const QJsonArray array = root.value(QStringLiteral("result")).toArray();
+    int skipFirst = 0;
+    int skipLast = 0;
+    if (stripped) {
+        const auto isUnknown = [&array](int i) {
+            return array.at(i).toObject().value(QStringLiteral("word")).toString() == QStringLiteral("[unk]");
+        };
+        while (skipFirst < array.size() && isUnknown(skipFirst)) {
+            ++skipFirst;
+        }
+        while (skipLast < array.size() - skipFirst && isUnknown(array.size() - 1 - skipLast)) {
+            ++skipLast;
+        }
+    }
     double sum = 0.0;
     int words = 0;
     double lastEnd = -1.0;
-    for (const QJsonValue& value : root.value(QStringLiteral("result")).toArray()) {
-        const QJsonObject word = value.toObject();
+    for (int i = 0; i < array.size(); ++i) {
+        const QJsonObject word = array.at(i).toObject();
+        lastEnd = std::max(lastEnd, word.value(QStringLiteral("end")).toDouble(-1.0));
+        if (i < skipFirst || i >= array.size() - skipLast) {
+            continue;
+        }
         sum += word.value(QStringLiteral("conf")).toDouble(1.0);
         ++words;
-        lastEnd = std::max(lastEnd, word.value(QStringLiteral("end")).toDouble(-1.0));
     }
     result.confidence = words > 0 ? sum / words : 0.0;
     if (lastEnd >= 0.0) {

@@ -182,13 +182,20 @@ LoadSheet buildLoadSheet(const domain::VariableReader& aircraft, const LoadSheet
         }
     }
     if (plan != nullptr) {
-        applyFlightPlan(sheet, *plan);
+        applyFlightPlan(sheet, *plan, profile.passengerWeight);
     }
     return sheet;
 }
 
-void applyFlightPlan(LoadSheet& sheet, const domain::FlightPlan& plan) {
+void applyFlightPlan(LoadSheet& sheet, const domain::FlightPlan& plan, double passengerWeightKg) {
+    sheet.fromPlan.clear();
     // the plan first, the simulator's value (what the aircraft says) when the plan has none
+    const auto take = [&sheet](const char* label, std::optional<double>& target, const std::optional<double>& value) {
+        if (value && *value > 0.0) {
+            target = value;
+            sheet.fromPlan.emplace_back(label);
+        }
+    };
     if (const auto value = planText(plan.registration)) {
         sheet.registration = value;
     }
@@ -198,14 +205,44 @@ void applyFlightPlan(LoadSheet& sheet, const domain::FlightPlan& plan) {
     if (const auto value = planText(plan.flightNumber)) {
         sheet.flightNumber = value;
     }
-    if (plan.tripFuelKg && *plan.tripFuelKg > 0.0) {
-        sheet.tripFuel = *plan.tripFuelKg;
-        if (sheet.tow && *sheet.tow > *plan.tripFuelKg) {
-            sheet.law = *sheet.tow - *plan.tripFuelKg;
-        }
+    take("DOW", sheet.dow, plan.oewKg);
+    if (plan.paxCount && *plan.paxCount >= 0) {
+        sheet.pax = *plan.paxCount;
+        const double unit = plan.paxUnitWeightKg ? *plan.paxUnitWeightKg : passengerWeightKg;
+        sheet.paxWeight = *plan.paxCount * unit;
+        sheet.fromPlan.emplace_back("PAX");
     }
-    if ((!sheet.maxLaw || *sheet.maxLaw <= 0.0) && plan.maxLdwKg && *plan.maxLdwKg > 0.0) {
-        sheet.maxLaw = *plan.maxLdwKg;
+    if (plan.cargoKg && *plan.cargoKg >= 0.0) {
+        sheet.cargo = plan.cargoKg;
+        sheet.fromPlan.emplace_back("CARGO");
+    }
+    take("ZFW", sheet.zfw, plan.estZfwKg);
+    take("FUEL", sheet.fuel, plan.plannedTakeoffFuelKg);
+    take("TOW", sheet.tow, plan.estTowKg);
+    take("MZFW", sheet.maxZfw, plan.maxZfwKg);
+    take("MTOW", sheet.maxTow, plan.maxTowKg);
+    take("MLW", sheet.maxLaw, plan.maxLdwKg);
+    take("TRIP", sheet.tripFuel, plan.tripFuelKg);
+    if (plan.estLdwKg && *plan.estLdwKg > 0.0) {
+        sheet.law = plan.estLdwKg;
+        sheet.fromPlan.emplace_back("LAW");
+    } else if (plan.tripFuelKg && *plan.tripFuelKg > 0.0 && sheet.tow && *sheet.tow > *plan.tripFuelKg) {
+        // the plan gives no landing weight: the takeoff weight of the sheet (the plan's or the aircraft's) - the trip fuel
+        sheet.law = *sheet.tow - *plan.tripFuelKg;
+        sheet.fromPlan.emplace_back("LAW");
+    }
+    // the traffic load follows the weights the sheet shows: the plan's payload when it gives one, else ZFW - DOW
+    if (plan.payloadKg && *plan.payloadKg > 0.0) {
+        sheet.trafficLoad = plan.payloadKg;
+    } else if (sheet.zfw && sheet.dow && *sheet.zfw >= *sheet.dow) {
+        sheet.trafficLoad = *sheet.zfw - *sheet.dow;
+    }
+    // the zones are the aircraft's own detail: with the plan's passengers they would not add up to the total
+    if (plan.paxCount && sheet.paxWeight && !sheet.paxZones.empty()) {
+        sheet.paxZones.clear();
+    }
+    if (plan.cargoKg && !sheet.cargoZones.empty()) {
+        sheet.cargoZones.clear();
     }
     computeUnderload(sheet);
 }

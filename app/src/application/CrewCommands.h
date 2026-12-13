@@ -25,6 +25,13 @@ public:
     /** Starts a flight with the cockpit preparation */
     virtual void startFlight() = 0;
     virtual void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) = 0;
+    /**
+     * What the captain has typed or chosen in the open briefing form so far: only the fields he touched, with a value
+     * (the defaults of the form are not part of it). They have precedence over a briefing said aloud, which fills the
+     * other fields only. A new draft replaces the previous one; empty clears it (the form was closed). Performing the
+     * briefing clears it too.
+     */
+    virtual void setBriefingDraft(domain::BriefingKind kind, domain::BriefingValues typed) = 0;
     virtual void resetFlight() = 0;
     /** Forces the flight phase one step back or forward in the SOP (e.g. after restarting the app mid-flight) */
     virtual void previousPhase() = 0;

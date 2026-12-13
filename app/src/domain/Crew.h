@@ -88,6 +88,11 @@ public:
     [[nodiscard]] const std::set<std::string>& doneFlows() const { return doneFlows_; }
     [[nodiscard]] std::optional<std::string> runningCheckId() const;
     [[nodiscard]] bool briefingDone(BriefingKind kind) const { return isBriefingDone(kind); }
+    /** The values the briefing was performed with (as the SOP stores them), nullptr if it was not performed */
+    [[nodiscard]] const BriefingValues* briefingValues(BriefingKind kind) const {
+        const auto it = briefings_.find(kind);
+        return it == briefings_.end() ? nullptr : &it->second;
+    }
     /** The briefing is expected now and not performed yet */
     [[nodiscard]] bool briefingAvailable(BriefingKind kind) const {
         return !isBriefingDone(kind) && sop_->briefingAvailable(kind, phase_);

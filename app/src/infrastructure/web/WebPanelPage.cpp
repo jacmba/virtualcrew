@@ -331,7 +331,31 @@ constexpr const char* kScript = R"HTML(<script>
   }
   function stopKey(e) { e.stopPropagation(); }
 
-  // Custom dropdown (a native select does not open in the MSFS panel); the value is kept in data-value
+  // What the captain wrote or chose in the form is sent to the app as it changes (a draft): a briefing said aloud later
+  // does not overwrite it. The values the form was opened with (FMC, defaults) are not part of it.
+  function sendDraft() {
+    if (briefingKind === '') { return; }
+    var typed = {};
+    var inputs = el('bfields').getElementsByTagName('input');
+    for (var i = 0; i < inputs.length; i++) {
+      if (inputs[i].getAttribute('data-typed') === '1' && inputs[i].value !== '') {
+        typed[inputs[i].getAttribute('data-key')] = inputs[i].value;
+      }
+    }
+    var dds = el('bfields').getElementsByTagName('div');
+    for (var d = 0; d < dds.length; d++) {
+      if (dds[d].className.indexOf('dd') === 0 && dds[d].getAttribute('data-key') &&
+          dds[d].getAttribute('data-typed') === '1') {
+        typed[dds[d].getAttribute('data-key')] = dds[d].getAttribute('data-value');
+      }
+    }
+    request('POST', '/api/briefing/' + briefingKind + '/draft', JSON.stringify(typed), function () { });
+  }
+
+)HTML";
+
+// second part of the script (a string literal of MSVC is limited to 16 KB)
+constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select does not open in the MSFS panel); the value is kept in data-value
   var openDropdown = null;
   function closeDropdown() {
     if (openDropdown) { openDropdown.className = 'dd'; openDropdown = null; }
@@ -347,6 +371,8 @@ constexpr const char* kScript = R"HTML(<script>
     list.className = 'ddlist';
     function pick(choice, opt) {
       dd.setAttribute('data-value', choice);
+      dd.setAttribute('data-typed', '1');
+      sendDraft();
       cur.textContent = choice;
       for (var k = 0; k < list.childNodes.length; k++) {
         list.childNodes[k].className = list.childNodes[k] === opt ? 'ddopt sel' : 'ddopt';
@@ -410,6 +436,7 @@ constexpr const char* kScript = R"HTML(<script>
             input.className = 'txt';
             input.oninput = upperCase;
           }
+          input.addEventListener('input', function () { this.setAttribute('data-typed', '1'); sendDraft(); }, false);
           input.onfocus = focusInput;
           input.onblur = blurInput;
           input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
@@ -432,6 +459,9 @@ constexpr const char* kScript = R"HTML(<script>
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
     focusedInput = null;
     reportFocus(false, false, true);
+    if (briefingKind !== '') {
+      request('POST', '/api/briefing/' + briefingKind + '/draft', '{}', function () { });  // the draft goes away
+    }
     briefingKind = '';
     show('briefing', false);
     show('main', true);
@@ -502,6 +532,6 @@ constexpr const char* kScript = R"HTML(<script>
 
 }  // namespace
 
-QByteArray panelPageHtml() { return QByteArray(kStyle) + QByteArray(kBody) + QByteArray(kScript); }
+QByteArray panelPageHtml() { return QByteArray(kStyle) + QByteArray(kBody) + QByteArray(kScript) + QByteArray(kScript2); }
 
 }  // namespace vc::infra

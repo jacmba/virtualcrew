@@ -37,6 +37,10 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
                     combo->addItem(QString::fromStdString(choice));
                 }
                 combo->setCurrentText(value);
+                connect(combo, &QComboBox::textActivated, this, [this, key = field.key](const QString&) {
+                    touched_.insert(key);
+                    sendDraft();
+                });
                 form->addRow(QString::fromStdString(field.label), combo);
                 readers_[field.key] = [combo] { return combo->currentText(); };
                 continue;
@@ -53,6 +57,10 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
                     edit->setCursorPosition(cursor);
                 });
             }
+            connect(edit, &QLineEdit::textEdited, this, [this, key = field.key](const QString&) {
+                touched_.insert(key);
+                sendDraft();
+            });
             form->addRow(QString::fromStdString(field.label), edit);
             readers_[field.key] = [edit] { return edit->text(); };
         }
@@ -66,6 +74,23 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
     connect(buttons, &QDialogButtonBox::accepted, this, &BriefingDialog::perform);
     connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
     layout->addWidget(buttons);
+}
+
+void BriefingDialog::sendDraft() {
+    domain::BriefingValues typed;
+    for (const auto& key : touched_) {
+        if (const auto reader = readers_.find(key); reader != readers_.end()) {
+            if (const auto value = reader->second().trimmed(); !value.isEmpty()) {
+                typed[key] = value.toStdString();
+            }
+        }
+    }
+    commands_.setBriefingDraft(kind_, std::move(typed));
+}
+
+void BriefingDialog::done(int result) {
+    commands_.setBriefingDraft(kind_, {});
+    QDialog::done(result);
 }
 
 void BriefingDialog::perform() {

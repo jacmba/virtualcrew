@@ -56,7 +56,7 @@ TEST_F(CrewSessionTest, The737MaxActivatesItsModuleAndSubscribesItsVariables) {
     EXPECT_FALSE(simulator.subscriptions.empty());
 }
 
-TEST_F(CrewSessionTest, SwitchingToTheFenixActivatesItsCrewWithTheTwentyMinuteCountdown) {
+TEST_F(CrewSessionTest, SwitchingToTheFenixActivatesItsCrewWithTheThirtyMinuteCountdown) {
     simulator.identity = app::AircraftIdentity{"B38M", "BOEING", "Boeing 737 MAX 8"};
     tick();
     session->startFlight();
@@ -73,9 +73,9 @@ TEST_F(CrewSessionTest, SwitchingToTheFenixActivatesItsCrewWithTheTwentyMinuteCo
     session->startFlight();
     tick();
     EXPECT_EQ(session->status().phase, domain::FlightPhase::Preflight);
-    EXPECT_EQ(session->status().preflightDurationS, 20 * 60);
-    EXPECT_LE(session->status().preflightRemainingS, 20 * 60);
-    EXPECT_GT(session->status().preflightRemainingS, 19 * 60);
+    EXPECT_EQ(session->status().preflightDurationS, 30 * 60);
+    EXPECT_LE(session->status().preflightRemainingS, 30 * 60);
+    EXPECT_GT(session->status().preflightRemainingS, 29 * 60);
 }
 
 TEST_F(CrewSessionTest, MissingInputEventsAreLoggedOnceWhenTheEnumerationIsAvailable) {
@@ -387,8 +387,8 @@ TEST_F(CrewSessionTest, CabinChannelDoesNotBlockTheFlowsAndIsLoggedWithItsSpeake
     ASSERT_FALSE(voices.playedCabin.empty());
     EXPECT_EQ(voices.playedCabin.back(), "attendant-female:attendantBoardingWelcome");
 
-    // the PA lasts ten minutes, the pedestal flow of minute 24 and the interphone call that follows go on
-    step(6 * 60 * 1000);
+    // the PA lasts ten minutes, the pedestal flow of minute 24 and the doors interphone call of the last minute go on
+    step(8 * 60 * 1000 + 20 * 1000);  // T+29:20, the welcome PA still playing
     const auto flowStarted = std::any_of(local.status().log.begin(), local.status().log.end(), [](const auto& entry) {
         return entry.text == "Flow: First officer preflight: pedestal";
     });

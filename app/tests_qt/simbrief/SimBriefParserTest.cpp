@@ -17,7 +17,8 @@ QByteArray ofp(const char* units, const char* extraFuel = "") {
   "fuel": {"est_burn": "5000", "plan_ramp": "8000", "plan_takeoff": "7800")") +
            extraFuel + R"(},
   "weights": {"est_zfw": "60000", "est_tow": "67800", "est_ldw": "62800",
-              "max_zfw": "65952", "max_tow": "82191", "max_ldw": "69308", "pax_count": "150"},
+              "max_zfw": "65952", "max_tow": "82191", "max_ldw": "69308", "pax_count": "150",
+              "oew": "41800", "pax_weight": "84", "cargo": "1900", "payload": "14500"},
   "params": {"time_generated": "1800000000", "units": ")" + QByteArray(units) + R"("}
 })";
 }
@@ -44,6 +45,10 @@ TEST(SimBriefParser, ReadsAPlanInKilograms) {
     EXPECT_DOUBLE_EQ(*p.maxTowKg, 82191.0);
     EXPECT_DOUBLE_EQ(*p.maxLdwKg, 69308.0);
     EXPECT_EQ(p.paxCount, 150);
+    EXPECT_DOUBLE_EQ(*p.oewKg, 41800.0);
+    EXPECT_DOUBLE_EQ(*p.paxUnitWeightKg, 84.0);
+    EXPECT_DOUBLE_EQ(*p.cargoKg, 1900.0);
+    EXPECT_DOUBLE_EQ(*p.payloadKg, 14500.0);
     EXPECT_EQ(p.generatedUnix, 1800000000LL);
 }
 
@@ -53,6 +58,7 @@ TEST(SimBriefParser, ConvertsPoundsToKilograms) {
     EXPECT_NEAR(*result.plan->tripFuelKg, 5000.0 * 0.45359237, 1e-6);
     EXPECT_NEAR(*result.plan->maxLdwKg, 69308.0 * 0.45359237, 1e-6);
     EXPECT_EQ(result.plan->paxCount, 150);  // a count is not a weight
+    EXPECT_NEAR(*result.plan->oewKg, 41800.0 * 0.45359237, 1e-6);
 }
 
 TEST(SimBriefParser, TripFuelFallsBackToTheEnrouteBurnOrTheFuelDifference) {

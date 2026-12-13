@@ -293,6 +293,7 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
             return;
         }
         if (auto output = crew_->performBriefing(kind, values, now, reader_, settings_.virtualSeat())) {
+            briefingDrafts_.erase(kind);
             process(std::move(*output));
         } else {
             log(now, LogEntry::Kind::Info, "Start the flight before the briefing");
@@ -300,8 +301,21 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
     });
 }
 
+void CrewSession::setBriefingDraft(domain::BriefingKind kind, domain::BriefingValues typed) {
+    pendingCommands_.emplace_back([this, kind, typed = std::move(typed)](TimeMs) mutable {
+        // a value that is empty is not typed: the field is free for the dictation
+        std::erase_if(typed, [](const auto& entry) { return entry.second.empty(); });
+        if (typed.empty()) {
+            briefingDrafts_.erase(kind);
+        } else {
+            briefingDrafts_[kind] = std::move(typed);
+        }
+    });
+}
+
 void CrewSession::resetFlight() {
     pendingCommands_.emplace_back([this](TimeMs now) {
+        briefingDrafts_.clear();
         if (spokenBriefing_) {
             cancelSpokenBriefing(now, "flight reset");
         }
@@ -649,7 +663,13 @@ void CrewSession::completeIncomingSheet(TimeMs now) {
         return;
     }
     crew::applyFlightPlan(*incomingLoadSheet_, *flightPlan_);
-    log(now, LogEntry::Kind::Info, "SimBrief: load sheet completed with the flight plan");
+    std::string used;
+    for (const auto& label : incomingLoadSheet_->fromPlan) {
+        used += (used.empty() ? "" : ", ") + label;
+    }
+    log(now, LogEntry::Kind::Info,
+        "SimBrief: load sheet completed with the flight plan (" + (used.empty() ? std::string("nothing") : used) +
+            "; the aircraft gives the rest, the CG and the trim)");
 }
 
 std::string CrewSession::speechLanguage() const {
@@ -716,6 +736,10 @@ CrewSession::VoicePhrases CrewSession::voicePrimaryPhrases(TimeMs now) const {
                !action.label.empty()) {
         // an action without phrase of its own: "Line-up", "Flight control check" (labels of the interface, English)
         phrases.say.emplace_back(action.label, "en");
+        // the other ways to say it ("flight controls check", "control check", "prueba de mandos")
+        for (auto& form : actionLabelVariants(normalizeSpeech(action.label), language)) {
+            phrases.alsoAccepted.push_back(std::move(form));
+        }
     }
     return phrases;
 }
@@ -777,21 +801,47 @@ void CrewSession::endBriefingDictation(TimeMs now) {
     briefing.lastActivityMs = now;
     speech_.enqueue({domain::Utterance::pm("noQuestions")});
 
-    const auto parsed = module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage());
+    const auto spoken = module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage());
+    std::vector<std::string> ignored;
+    const auto parsed = spokenWithoutTyped(briefing.kind, spoken, ignored);
     std::string understood;
     for (const auto& [key, value] : parsed) {
         understood += (understood.empty() ? "" : ", ") + key + " " + value;
     }
+    std::string ignoredText;
+    for (const auto& item : ignored) {
+        ignoredText += (ignoredText.empty() ? "" : ", ") + item;
+    }
+    const auto draft = briefingDrafts_.find(briefing.kind);
     std::string missing;
     for (const auto& field : module_->briefingFields(briefing.kind, reader_)) {
         // the free text items are not expected; the others keep the default of the form when not said
-        if (field.type != BriefingField::Type::Text && parsed.find(field.key) == parsed.end()) {
+        const bool typed = draft != briefingDrafts_.end() && draft->second.count(field.key) != 0;
+        if (field.type != BriefingField::Type::Text && !typed && parsed.find(field.key) == parsed.end()) {
             missing += (missing.empty() ? "" : ", ") + field.key;
         }
     }
     log(now, LogEntry::Kind::Info,
         "Briefing understood: " + (understood.empty() ? std::string("nothing") : understood) +
+            (ignoredText.empty() ? "" : " (ignored, typed in the form: " + ignoredText + ")") +
             (missing.empty() ? "" : " (not said, default used: " + missing + ")"));
+}
+
+domain::BriefingValues CrewSession::spokenWithoutTyped(domain::BriefingKind kind, domain::BriefingValues spoken,
+                                                       std::vector<std::string>& ignored) const {
+    const auto draft = briefingDrafts_.find(kind);
+    if (draft == briefingDrafts_.end()) {
+        return spoken;
+    }
+    for (auto it = spoken.begin(); it != spoken.end();) {
+        if (draft->second.count(it->first) != 0) {
+            ignored.push_back(it->first + " " + it->second);
+            it = spoken.erase(it);
+        } else {
+            ++it;
+        }
+    }
+    return spoken;
 }
 
 void CrewSession::completeSpokenBriefing(TimeMs now) {
@@ -802,8 +852,17 @@ void CrewSession::completeSpokenBriefing(TimeMs now) {
     for (const auto& field : module_->briefingFields(briefing.kind, reader_)) {
         values[field.key] = field.defaultValue;
     }
-    for (auto& [key, value] : module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage())) {
+    std::vector<std::string> ignored;
+    for (auto& [key, value] : spokenWithoutTyped(
+             briefing.kind, module_->parseSpokenBriefing(briefing.kind, briefing.transcript, speechLanguage()), ignored)) {
         values[key] = std::move(value);
+    }
+    // what the captain typed in the form comes first of all: over the defaults and over what he said
+    if (const auto draft = briefingDrafts_.find(briefing.kind); draft != briefingDrafts_.end()) {
+        for (const auto& [key, value] : draft->second) {
+            values[key] = value;
+        }
+        briefingDrafts_.erase(draft);
     }
     // what the captain said is not read again, and the crew says nothing after "briefing complete"
     if (!crew_->performBriefing(briefing.kind, values, now, reader_, settings_.virtualSeat(), true)) {

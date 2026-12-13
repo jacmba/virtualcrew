@@ -208,6 +208,29 @@ TEST(WavReader, ReadsTheRecordingsOfTheCaptain) {
     EXPECT_FALSE(infra::readWav(QStringLiteral("does-not-exist.wav")).has_value());
 }
 
+TEST(VoskResultParsing, TheUnknownWordsAtTheEndsAreNotPartOfWhatWasSaid) {
+    // the result of the flight of 2026-12-12 at the flight control check (confidence of the "[unk]" is 0.2)
+    const char* json =
+        R"({"result":[{"conf":0.2,"end":0.5,"start":0.2,"word":"[unk]"},{"conf":1.0,"end":0.9,"start":0.5,"word":"flight"},)"
+        R"({"conf":0.8,"end":1.2,"start":0.9,"word":"control"},{"conf":0.9,"end":1.5,"start":1.2,"word":"check"},)"
+        R"({"conf":0.1,"end":1.7,"start":1.5,"word":"[unk]"}],"text":"[unk] flight control check [unk]"})";
+    const auto result = infra::VoskDecoder::parseResult(json, 2.0);
+    ASSERT_TRUE(result.has_value());
+    EXPECT_EQ(result->text, "flight control check");
+    EXPECT_FALSE(result->unknownWords);
+    EXPECT_NEAR(result->confidence, 0.9, 1e-9);  // the average of the three words of the phrase
+    EXPECT_EQ(result->endpointDelayMs, 300);
+
+    // an "[unk]" inside, a single word between two, or nothing else: still unknown words
+    for (const char* text : {"before [unk] checklist", "[unk] flight [unk]", "[unk] [unk]", "[unk]"}) {
+        const std::string json2 = std::string(R"({"result":[],"text":")") + text + R"("})";
+        const auto other = infra::VoskDecoder::parseResult(json2.c_str(), 2.0);
+        ASSERT_TRUE(other.has_value());
+        EXPECT_EQ(other->text, text);
+        EXPECT_TRUE(other->unknownWords) << text;
+    }
+}
+
 TEST(VoskRecognizerAvailability, ReportsWhyItIsNotAvailable) {
     infra::VoskRecognizer none({{QStringLiteral("no-such-folder")}, {QStringLiteral("no-such-models")}});
     EXPECT_FALSE(none.available());

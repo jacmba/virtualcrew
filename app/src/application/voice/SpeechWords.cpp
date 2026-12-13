@@ -159,6 +159,48 @@ bool allowsPartialMatch(const std::string& language) {
     return language == "es";
 }
 
+std::string withoutEdgeUnknown(const std::string& heard) {
+    static const std::string UNKNOWN = "[unk]";
+    auto words = wordsOf(heard);
+    std::size_t first = 0;
+    std::size_t last = words.size();
+    while (first < last && words[first] == UNKNOWN) {
+        ++first;
+    }
+    while (last > first && words[last - 1] == UNKNOWN) {
+        --last;
+    }
+    if (last - first < 2 || (first == 0 && last == words.size())) {
+        return heard;
+    }
+    std::string result;
+    for (auto i = first; i < last; ++i) {
+        result += (result.empty() ? "" : " ") + words[i];
+    }
+    return result;
+}
+
+std::vector<RecognizedPhrase> actionLabelVariants(const std::string& normalizedLabel, const std::string& voiceLanguage) {
+    std::vector<RecognizedPhrase> variants;
+    if (normalizedLabel == "flight control check") {
+        for (const char* form : {"flight controls check", "flight control checked", "flight controls checked",
+                                 "control check", "controls check"}) {
+            variants.emplace_back(form, "en");
+        }
+        if (voiceLanguage == "es") {
+            for (const char* form : {"prueba de mandos", "prueba de controles", "prueba de mandos de vuelo",
+                                     "prueba de controles de vuelo"}) {
+                variants.emplace_back(form, "es");
+            }
+        }
+    } else if (normalizedLabel == "brake check") {
+        for (const char* form : {"brakes check", "brake checked", "brakes checked"}) {
+            variants.emplace_back(form, "en");
+        }
+    }
+    return variants;
+}
+
 RecognizedPhrase recognitionForm(const std::string& normalizedText, const WordLanguages& known,
                              const std::string& voiceLanguage) {
     const auto words = wordsOf(normalizedText);

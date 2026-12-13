@@ -73,6 +73,17 @@ void WebPanelServer::setupRoutes() {
         return QHttpServerResponse("application/json", QByteArrayLiteral("{\"ok\":true}"));
     });
     server_.route("/api/briefing/<arg>", Method::Options, [allowCorsPreflight](const QString&) { return allowCorsPreflight(); });
+    // What the captain typed or chose in the open form so far (the fields he touched only), {"key": "value"}: a briefing
+    // said aloud does not overwrite it. An empty object clears it (the form was closed)
+    server_.route("/api/briefing/<arg>/draft", Method::Post, [this](const QString& name, const QHttpServerRequest& request) {
+        const auto kind = briefingKindFromName(name);
+        if (!kind) return QHttpServerResponse(QHttpServerResponse::StatusCode::NotFound);
+        const QJsonDocument body = QJsonDocument::fromJson(request.body());
+        if (!body.isObject()) return QHttpServerResponse(QHttpServerResponse::StatusCode::BadRequest);
+        commands_.setBriefingDraft(*kind, briefingValuesFromJson(body.object()));
+        return QHttpServerResponse("application/json", QByteArrayLiteral("{\"ok\":true}"));
+    });
+    server_.route("/api/briefing/<arg>/draft", Method::Options, [allowCorsPreflight](const QString&) { return allowCorsPreflight(); });
 
     // The load sheet the dispatcher brought and its signature (window in the simulator, EFB)
     server_.route("/api/loadsheet", Method::Get, [this] {

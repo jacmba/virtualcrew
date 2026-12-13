@@ -29,6 +29,14 @@ struct FlightPlan {
     std::optional<double> maxTowKg;
     std::optional<double> maxLdwKg;
     std::optional<int> paxCount;
+    /** Operating empty weight of the airframe of the plan (SimBrief: weights.oew; it includes the crew) */
+    std::optional<double> oewKg;
+    /** Weight of one passenger with the hand baggage (SimBrief: weights.pax_weight) */
+    std::optional<double> paxUnitWeightKg;
+    /** Baggage and freight in the holds (SimBrief: weights.cargo) */
+    std::optional<double> cargoKg;
+    /** Passengers, baggage and freight (SimBrief: weights.payload) */
+    std::optional<double> payloadKg;
     /** When SimBrief generated the plan, seconds since 1970 (UTC) */
     std::optional<long long> generatedUnix;
 };

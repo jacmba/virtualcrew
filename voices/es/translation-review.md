@@ -12,7 +12,7 @@ Working document for `voices/es/phrases.json`. Review it before any recording is
 
 ## Decisions
 
-1. **Callouts in Spanish** ("uve uno", "rotación", "tren arriba", "flaps cinco"), except "Starter cutout" and the call "Flight control check", which stay in English; the answers of the check are in Spanish ("todo alante"...).
+1. **Callouts in Spanish** ("uve uno", "rotación", "tren arriba", "flaps cinco"), except "Starter cutout", the call "Flight control check" and the acknowledgement of the orders "Check" (`check`, said "Chek"), which stay in English; the answers of the check are in Spanish ("todo alante"...).
 2. **Checklists:** challenges and responses in English with a Spanish accent, **numbers in Spanish** ("altimeter uno cero uno tres"). There is a single set of numbers, in Spanish, used everywhere.
    - Spanish hundreds are irregular (quinientos, setecientos, novecientos), so the code will use one phrase per hundred ("cuatrocientos") instead of "digit + hundred". English gets the same new phrases ("four hundred"); they are generated with Piper, at no cost.
    - Thousands keep the aviation style digit by digit: 12,400 kg is "uno dos mil cuatrocientos".
@@ -32,7 +32,7 @@ Not to be reviewed: numbers, ICAO alphabet and runway sides. They are listed at 
 | takeoff | ES | Despegue. | |
 | thrustSet | ES | Empuje ajustado. | |
 | eightyKnots | ES | Ochenta nudos. | |
-| check | ES | Comprobado. | |
+| check | EN | Check. | Chek. |
 | v1Rotate | ES | Uve uno, rotación. | |
 | v1 | ES | Uve uno. | |
 | rotate | ES | Rotación. | |

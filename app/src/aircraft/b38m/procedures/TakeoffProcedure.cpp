@@ -125,8 +125,11 @@ domain::Procedure takeoffProcedure() {
         "takeoff",
         confirm("check"),
         std::nullopt,
-        // the landing and runway turnoff lights are switched on by the line-up flow
-        {},
+        // the pilot monitoring switches the landing lights on after the announcement (not in the line-up flow: the
+        // lights must not be on before "Takeoff"), if they are not on already
+        [](const VariableReader& a) {
+            return state::landingLightsOn(a) ? Gestures{} : controls::landingLights(true);
+        },
     });
     procedure.steps.emplace_back(CalloutStep{
         "thrustSet",

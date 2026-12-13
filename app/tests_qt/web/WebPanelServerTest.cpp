@@ -58,6 +58,11 @@ public:
         briefedKind = kind;
         briefed = std::move(values);
     }
+    void setBriefingDraft(domain::BriefingKind kind, domain::BriefingValues typed) override {
+        draftKind = kind;
+        draft = std::move(typed);
+        ++drafts;
+    }
     void togglePreflightAcceleration() override { ++accelerate; }
     void previousPhase() override { ++previous; }
     void nextPhase() override { ++next; }
@@ -96,6 +101,9 @@ public:
     int openSheet = 0;
     std::optional<domain::BriefingKind> briefedKind;
     domain::BriefingValues briefed;
+    std::optional<domain::BriefingKind> draftKind;
+    domain::BriefingValues draft;
+    int drafts = 0;
 };
 
 struct Response {
@@ -301,6 +309,16 @@ TEST(WebPanelServer, ServesAndPerformsTheBriefing) {
     ASSERT_EQ(crew.briefedKind, domain::BriefingKind::Takeoff);
     EXPECT_EQ(crew.briefed.at("runway"), "09");
     EXPECT_EQ(crew.briefed.at("flaps"), "1");
+
+    // the draft of what the captain typed (a dictated briefing does not overwrite it)
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff/draft"), true, R"({"runway":"09"})").status, 200);
+    EXPECT_EQ(crew.draftKind, domain::BriefingKind::Takeoff);
+    EXPECT_EQ(crew.draft.at("runway"), "09");
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff/draft"), true, "{}").status, 200);
+    EXPECT_TRUE(crew.draft.empty());
+    EXPECT_EQ(crew.drafts, 2);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/cruise/draft"), true, "{}").status, 404);
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff/draft"), true, "not json").status, 400);
 
     EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/cruise"), false).status, 404);
     EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/approach"), true, "not json").status, 400);

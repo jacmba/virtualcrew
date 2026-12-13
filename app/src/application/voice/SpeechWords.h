@@ -90,6 +90,23 @@ struct BriefingCompletion {
 [[nodiscard]] bool allowsPartialMatch(const std::string& language);
 
 /**
+ * What the engine heard without the "[unk]" words (the words outside the grammar) at its start and its end: the breath,
+ * the noise or the word next to the phrase that the model could not place ("[unk] flight control check [unk]" ->
+ * "flight control check"). Only when at least two words are left: a lone word between "[unk]" is too little to be the
+ * phrase, and an "[unk]" inside the phrase ("before [unk] checklist") stays, it is not understood. A text of "[unk]"
+ * alone, or with no word left, is returned as it is.
+ */
+[[nodiscard]] std::string withoutEdgeUnknown(const std::string& heard);
+
+/**
+ * The other forms in which the captain says the label of a primary action that has no phrase of the catalogue (the
+ * "Flight control check" the interface shows), normalized, with the language of the model that listens: "flight
+ * controls check", "control check", and in the Spanish voice "prueba de mandos". The label itself is not in the list.
+ */
+[[nodiscard]] std::vector<RecognizedPhrase> actionLabelVariants(const std::string& normalizedLabel,
+                                                                const std::string& voiceLanguage);
+
+/**
  * The phrase (normalized text) for the recognizers: one RecognizedPhrase tagged with the language it is recognized in.
  * A phrase of one language is tagged with it. A phrase mixing languages ("uno dos mil cuatrocientos kilos pumps on")
  * is recognized in the language of its numbers (the voice language) when the model hears all the foreign words;

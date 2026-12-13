@@ -75,6 +75,12 @@ struct LoadSheet {
     std::optional<double> stabTrim;
     std::vector<LoadSheetZone> paxZones;
     std::vector<LoadSheetZone> cargoZones;
+    /**
+     * Labels of the values that come from the SimBrief OFP (see applyFlightPlan): "DOW", "PAX", "CARGO", "ZFW", "FUEL",
+     * "TOW", "TRIP", "LAW", "MZFW", "MTOW", "MLW". Every other value is the aircraft's (or computed from them): the
+     * CG (both MACs) and the trim always are, SimBrief does not give them.
+     */
+    std::vector<std::string> fromPlan;
 };
 
 }  // namespace vc::domain

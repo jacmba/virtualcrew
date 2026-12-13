@@ -212,3 +212,65 @@ TEST_F(CrewSessionBriefingVoiceTest, WithTheButtonModeNothingChanges) {
     tick();
     EXPECT_TRUE(session->status().takeoffBriefingDone);
 }
+
+// What the captain typed in the form has precedence over the dictation
+
+TEST_F(CrewSessionBriefingVoiceTest, WhatWasTypedInTheFormIsNotOverwrittenByTheDictation) {
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}, {"initialAltitude", "4000"}});
+    tick();
+    startBriefing();
+    say("runway two seven left flaps five");
+    say("initial altitude five thousand qnh one zero one three");
+    say("any questions");
+    // the log says what was left out
+    EXPECT_TRUE(logHas(session->status(), "ignored, typed in the form: initialAltitude 5000, runway 27L"));
+    EXPECT_TRUE(logHas(session->status(), "flaps 5"));
+    EXPECT_TRUE(logHas(session->status(), "qnh 1013"));
+    tickUntilQuiet();
+    say("departure briefing complete");
+    tickUntilQuiet();
+    ASSERT_TRUE(session->status().takeoffBriefingDone);
+    const auto* values = session->performedBriefing(domain::BriefingKind::Takeoff);
+    ASSERT_NE(values, nullptr);
+    EXPECT_EQ(values->at("runway"), "09R");
+    EXPECT_EQ(values->at("initialAltitude"), "4000");
+    EXPECT_EQ(values->at("flaps"), "5");  // not typed: the dictation fills it
+    EXPECT_EQ(values->at("qnh"), "1013");
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, TheDictationFillsTheFieldsThatWereNotTypedOrWereCleared) {
+    // an empty value is not typed
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", ""}});
+    tick();
+    startBriefing();
+    say("runway two seven left any questions");
+    EXPECT_FALSE(logHas(session->status(), "ignored"));
+    say("departure briefing complete");
+    tickUntilQuiet();
+    const auto* values = session->performedBriefing(domain::BriefingKind::Takeoff);
+    ASSERT_NE(values, nullptr);
+    EXPECT_EQ(values->at("runway"), "27L");
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, ADraftThatWasClearedDoesNotProtectAnything) {
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}});
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {});  // the form was closed
+    tick();
+    startBriefing();
+    say("runway two seven left any questions");
+    say("departure briefing complete");
+    tickUntilQuiet();
+    EXPECT_EQ(session->performedBriefing(domain::BriefingKind::Takeoff)->at("runway"), "27L");
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, TypedValuesWinOverTheDefaultsToo) {
+    // a field typed and not said: the typed value, not the default of the aircraft
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"vr", "141"}});
+    tick();
+    startBriefing();
+    say("runway two seven left any questions");
+    EXPECT_FALSE(logHas(session->status(), "default used: vr"));
+    say("departure briefing complete");
+    tickUntilQuiet();
+    EXPECT_EQ(session->performedBriefing(domain::BriefingKind::Takeoff)->at("vr"), "141");
+}

@@ -340,7 +340,7 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
     flows.push_back({Flow{flow::Shutdown,
                           "Shutdown flow",
                           {
-                              act("FUEL PUMPS ... OFF", 4000, gestures(controls::fuelPumps(false)),
+                              act("FUEL PUMPS ... OFF", 4000, gestures(controls::fuelPumpsOff()),
                                   [](const VariableReader& a) { return !state::fuelPumpsOff(a); }),
                               act("SEAT BELTS ... OFF", 2000, gestures(controls::signs(false)),
                                   [](const VariableReader& a) { return state::signsOn(a); }),

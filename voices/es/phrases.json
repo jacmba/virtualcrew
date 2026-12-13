@@ -48,7 +48,9 @@
       "text": "Ochenta nudos."
     },
     "check": {
-      "text": "Comprobado."
+      "text": "Check.",
+      "speak": "Chek.",
+      "recognize": "en"
     },
     "v1Rotate": {
       "text": "Uve uno, rotación."

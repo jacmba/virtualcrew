@@ -265,6 +265,81 @@ TEST_F(VoiceControlSpanishTest, EachPhraseIsInTheGrammarOfTheModelOfItsLanguage)
     EXPECT_EQ(control.status().say, (std::vector<std::string>{"up and off", "checked"}));
 }
 
+namespace {
+
+/** What the session offers at the flight control check: the label of the action and its other forms */
+void offerFlightControlCheck(app::VoiceControl& control, const std::string& voiceLanguage) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Flight control check", "en")},
+                              app::actionLabelVariants("flight control check", voiceLanguage));
+}
+
+}  // namespace
+
+TEST_F(VoiceControlSpanishTest, TheFlightControlCheckIsHeardWithUnknownWordsAroundItAndInItsOtherForms) {
+    offerFlightControlCheck(control, "es");
+    // the results of the English model that were rejected in the log of the flight of 2026-12-12, and the like
+    for (const char* heard : {"[unk] flight control check [unk]", "[unk] flight control check", "flight control check [unk]",
+                              "flight control check", "[unk] [unk] flight control check [unk] [unk]", "control check",
+                              "[unk] control check", "control check [unk]", "flight controls check",
+                              "flight control checked", "[unk] flight controls checked [unk]"}) {
+        recognizer.hear(heard, 1.0, "en");
+    }
+    recognizer.hear("prueba de mandos", 0.9, "es");
+    recognizer.hear("[unk] prueba de controles de vuelo", 0.9, "es");
+    const auto results = control.poll();
+    ASSERT_EQ(results.size(), 13u);
+    for (const auto& result : results) {
+        EXPECT_EQ(result.outcome, Outcome::Primary) << result.text;
+    }
+}
+
+TEST_F(VoiceControlSpanishTest, UnknownWordsAloneOrInsideAPhraseAreStillRejected) {
+    offerFlightControlCheck(control, "es");
+    for (const char* heard : {"[unk]", "[unk] [unk]", "[unk] [unk] [unk]", "[unk] 1", "[unk] flight [unk]",
+                              "[unk] [unk] flight [unk]", "[unk] flight control [unk]", "flight [unk] check",
+                              "flight flight by", "[unk] by again [unk]", "control"}) {
+        recognizer.hear(heard, 1.0, "en");
+    }
+    const auto results = control.poll();
+    ASSERT_EQ(results.size(), 11u);
+    for (const auto& result : results) {
+        EXPECT_EQ(result.outcome, Outcome::Unknown) << result.text;
+    }
+}
+
+TEST_F(VoiceControlTest, TheFlightControlCheckIsHeardWithUnknownWordsAroundItInEnglishToo) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Flight control check", "en")},
+                              app::actionLabelVariants("flight control check", "en"));
+    recognizer.hear("[unk] flight control check [unk]");
+    recognizer.hear("control check");
+    recognizer.hear("[unk] flight controls check");
+    recognizer.hear("prueba de mandos");  // Spanish forms only for the Spanish voice
+    recognizer.hear("[unk] flight [unk]");
+    control.toggleHardMute();
+    const auto results = control.poll();
+    ASSERT_EQ(results.size(), 5u);
+    EXPECT_EQ(results[0].outcome, Outcome::Primary);
+    EXPECT_EQ(results[1].outcome, Outcome::Primary);
+    EXPECT_EQ(results[2].outcome, Outcome::Primary);
+    EXPECT_EQ(results[3].outcome, Outcome::Unknown);
+    EXPECT_EQ(results[4].outcome, Outcome::Unknown);
+}
+
+TEST(SpeechWords, TheUnknownWordsAtTheEndsAreDroppedWhenAPhraseIsLeft) {
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] flight control check [unk]"), "flight control check");
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] [unk] control check"), "control check");
+    EXPECT_EQ(app::withoutEdgeUnknown("control check [unk] [unk]"), "control check");
+    EXPECT_EQ(app::withoutEdgeUnknown("flight control check"), "flight control check");
+    EXPECT_EQ(app::withoutEdgeUnknown("before [unk] checklist"), "before [unk] checklist");
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] before [unk] checklist [unk]"), "before [unk] checklist");
+    // one word left, or none: not enough to be a phrase
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] flight [unk]"), "[unk] flight [unk]");
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] 1"), "[unk] 1");
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk]"), "[unk]");
+    EXPECT_EQ(app::withoutEdgeUnknown("[unk] [unk]"), "[unk] [unk]");
+    EXPECT_EQ(app::withoutEdgeUnknown(""), "");
+}
+
 TEST_F(VoiceControlSpanishTest, AModelWithoutPhrasesIsNotAskedForAnything) {
     control.setPrimaryPhrases({app::RecognizedPhrase("Tren arriba.")}, {});
     EXPECT_EQ(recognizer.grammars.count("en"), 0u);  // no English phrase, so no English global words either

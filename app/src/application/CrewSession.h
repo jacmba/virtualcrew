@@ -91,6 +91,7 @@ public:
     void pressSecondary() override;
     void startFlight() override;
     void performBriefing(domain::BriefingKind kind, domain::BriefingValues values) override;
+    void setBriefingDraft(domain::BriefingKind kind, domain::BriefingValues typed) override;
     void resetFlight() override;
     void togglePreflightAcceleration() override;
     void previousPhase() override;
@@ -111,6 +112,10 @@ public:
     /** The "B:" variables of the active module that are not input events of the aircraft; nullopt if not known yet */
     [[nodiscard]] std::optional<std::vector<std::string>> missingInputEvents() const;
     [[nodiscard]] std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const override;
+    /** The values the briefing was performed with, as stored by the SOP (tests); nullptr if it was not performed */
+    [[nodiscard]] const domain::BriefingValues* performedBriefing(domain::BriefingKind kind) const {
+        return crew_ ? crew_->briefingValues(kind) : nullptr;
+    }
     [[nodiscard]] std::vector<std::string> audioInputDevices() const override { return voice_.inputDevices(); }
     void addObserver(StatusObserver* observer) override;
     void removeObserver(StatusObserver* observer) override;
@@ -182,6 +187,12 @@ private:
     void endBriefingDictation(domain::TimeMs now);
     /** "Briefing complete": the briefing is done with the values understood and the defaults of the aircraft */
     void completeSpokenBriefing(domain::TimeMs now);
+    /**
+     * The values said by the captain minus the ones he typed in the form (`ignored` gets those, as "key value" of what
+     * was said): the draft of the form has precedence over the dictation
+     */
+    [[nodiscard]] domain::BriefingValues spokenWithoutTyped(domain::BriefingKind kind, domain::BriefingValues spoken,
+                                                            std::vector<std::string>& ignored) const;
     void cancelSpokenBriefing(domain::TimeMs now, const std::string& reason);
     /**
      * A response to a checklist given while the cockpit is still speaking (the challenge being read, the previous
@@ -223,6 +234,8 @@ private:
     /** The bindings in force (general ones with the overrides of the active aircraft) */
     EffectiveBindings bound_;
     std::optional<SpokenBriefing> spokenBriefing_;
+    /** The fields of each briefing form typed or chosen by the captain (see CrewCommands::setBriefingDraft) */
+    std::map<domain::BriefingKind, domain::BriefingValues> briefingDrafts_;
     /** The orders of the panel the recognizer listens for: for this module and language */
     std::vector<RecognizedPhrase> autoflightPhrases_;
     std::string autoflightPhrasesKey_;

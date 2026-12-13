@@ -34,8 +34,8 @@ inline const std::string Secure = "secureFlow";
 
 }  // namespace flow
 
-/** Duration of the cockpit preparation of the A32X */
-inline constexpr domain::TimeMs PREFLIGHT_DURATION_MS = 20 * 60 * 1000;
+/** Duration of the cockpit preparation of the A32X (30 minutes, like the 737: the shared cabin and dispatcher times are 1:1) */
+inline constexpr domain::TimeMs PREFLIGHT_DURATION_MS = 30 * 60 * 1000;
 
 /**
  * Flows of the pilot monitoring, Airbus A320 family normal procedures (the user's notes, section "A320 normal procedures").

@@ -359,7 +359,9 @@ std::vector<VoiceHeard> VoiceControl::poll() {
                                                                              : MicrophoneProblem::None;
     for (auto& result : recognizer_->takeResults()) {
         VoiceHeard item;
-        item.text = std::move(result.text);
+        // the "[unk]" words at the ends are noise or words next to the phrase, not a reason to reject it
+        item.text = withoutEdgeUnknown(result.text);
+        result.unknownWords = result.unknownWords && item.text.find("[unk]") != std::string::npos;
         const std::string language = result.language.empty() ? defaultLanguage() : result.language;
         item.confidence = result.confidence;
         item.endpointDelayMs = result.endpointDelayMs;

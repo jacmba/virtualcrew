@@ -52,11 +52,14 @@ domain::LoadSheet buildLoadSheet(const domain::VariableReader& aircraft, const L
                                  const domain::FlightPlan* plan = nullptr);
 
 /**
- * Completes a sheet with the flight plan: trip fuel = the plan's; landing weight = takeoff weight of the sheet - trip
- * fuel; the maximum landing weight of the OFP if the sheet has none; registration, airline and flight number of the plan
- * when it gives them (else the simulator's stay); the underload and the limiting weight are computed again with the
- * landing weight. A value the plan does not give leaves the sheet as it is.
+ * Completes a sheet with the flight plan, the SimBrief OFP taking precedence over what the aircraft says (the weights
+ * of the simulator are often inaccurate): DOW (OEW), passengers, cargo, ZFW, take off fuel, TOW, trip fuel, landing
+ * weight (the plan's, else TOW - trip fuel), the three maximum weights, the traffic load, registration, airline and
+ * flight number. The underload and the limiting weight are computed again. A value the plan does not give leaves the
+ * sheet as it is (the aircraft's value is the fallback); the CG (MACs) and the trim are not in the plan and stay the
+ * aircraft's. `LoadSheet::fromPlan` lists what came from the plan. `passengerWeightKg` weighs the passengers when the
+ * plan gives no weight per passenger.
  */
-void applyFlightPlan(domain::LoadSheet& sheet, const domain::FlightPlan& plan);
+void applyFlightPlan(domain::LoadSheet& sheet, const domain::FlightPlan& plan, double passengerWeightKg = 84.0);
 
 }  // namespace vc::app::crew

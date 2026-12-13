@@ -109,14 +109,16 @@ bool taxiLightsOn(const VariableReader& aircraft) {
 }
 
 /**
- * "Clear on the left" (taxi lights): offered once the after start flow is done, while the aircraft is not taxiing
- * (stopped or about to move) and until the TAXI checklist is done, unless the nose and runway turnoff lights are on
- * already. Offered once: asking for it, or switching the lights on himself, ends the offer.
+ * "Clear on the left" (taxi lights): offered once the after start flow, the AFTER START checklist and the flight control
+ * check are done, while the aircraft is not taxiing (stopped or about to move) and until the TAXI checklist is done,
+ * unless the nose and runway turnoff lights are on already. Offered once: asking for it, or switching the lights on
+ * himself, ends the offer. The first officer never answers ("Clear on the right") nor switches the lights on before it.
  */
 bool taxiLightsOffered(const SopContext& context) {
     const auto& crew = context.crew;
     const auto& aircraft = context.aircraft;
     return in(phaseOf(context), {FlightPhase::AfterStart, FlightPhase::Taxi}) && crew.isFlowDone(flow::AfterStart) &&
+           crew.isChecklistDone(checklist::AfterStart) && crew.isCheckDone(FLIGHT_CONTROL_CHECK_ID) &&
            !crew.isChecklistDone(checklist::Taxi) && !crew.isFlowStarted(flow::TaxiLights) &&
            state::groundSpeed(aircraft) < TAXI_SPEED && !taxiLightsOn(aircraft);
 }
@@ -466,7 +468,7 @@ std::optional<std::string> A32xSop::availableChecklist(const SopContext& context
 PrimaryAction A32xSop::primaryAction(const SopContext& context) const {
     const auto phase = phaseOf(context);
     const auto& crew = context.crew;
-    // "Clear on the left" comes before the flight control check and the checklist, which it does not block more than once
+    // "Clear on the left" comes after the flight control check (after the AFTER START checklist), before the taxi
     if (taxiLightsOffered(context)) {
         return PrimaryAction::flow(flow::TaxiLights, "Clear on the left", "clearLeft");
     }

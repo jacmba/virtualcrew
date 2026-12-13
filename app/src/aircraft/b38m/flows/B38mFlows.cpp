@@ -513,8 +513,7 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           act("Position lights ... STROBE & STEADY", 1500,
                               [](const VariableReader&) { return controls::positionLight(positionLight::StrobeAndSteady); },
                               [](const VariableReader& a) { return state::positionLight(a) != positionLight::StrobeAndSteady; }),
-                          act("Landing lights ... ON", 1500, [](const VariableReader&) { return controls::landingLights(true); },
-                              [](const VariableReader& a) { return !state::landingLightsOn(a); }),
+                          // the landing lights come on with the "Takeoff" announcement (takeoff procedure)
                           act("Runway turnoff lights ... ON", 1500,
                               [](const VariableReader&) { return controls::runwayTurnoffLights(true); },
                               [](const VariableReader& a) { return !state::runwayTurnoffLightsOn(a); }),
