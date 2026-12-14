@@ -71,6 +71,8 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         spec(var::RudderPosition, "percent over 100"),
         spec(var::BrakeLeft, "percent over 100"),
         spec(var::BrakeRight, "percent over 100"),
+        spec(var::BrakeLeftEx1, "percent over 100"),
+        spec(var::BrakeRightEx1, "percent over 100"),
         spec(var::FenixBrakeLeft, "number"),
         spec(var::FenixBrakeRight, "number"),
         spec(var::SidestickPitch, "number"),

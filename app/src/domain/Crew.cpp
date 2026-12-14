@@ -121,6 +121,10 @@ CrewOutput Crew::update(TimeMs now, const VariableReader& simulator, Seat virtua
         if (check->running()) {
             output.append(check->update(ctx));
         }
+        // the check may leave a note for the log (also the one that has just ended)
+        if (auto note = check->takeNote(); !note.empty()) {
+            log(now, CrewEvent::Type::Note, std::move(note));
+        }
     }
 
     output.append(checklistRunner_.update(aircraft));
@@ -142,6 +146,11 @@ CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& simul
     CrewOutput output;
     const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
     const auto ctx = context(now, aircraft, virtualSeat);
+
+    if (input == CrewInput::Secondary && sop_->goAroundAvailable(ctx) &&
+        !(checklistRunner_.running() && checklistRunner_.step() == ChecklistStep::Discrepancy)) {
+        return callGoAround(ctx);
+    }
 
     if (checklistRunner_.running()) {
         // the secondary button skips an item in discrepancy, otherwise it stops the checklist
@@ -177,6 +186,94 @@ CrewOutput Crew::handle(CrewInput input, TimeMs now, const VariableReader& simul
     }
 
     executePrimary(sop_->primaryAction(ctx), ctx, output);
+    return output;
+}
+
+std::vector<Crew::FreeOrder> Crew::freeOrders(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
+    std::vector<FreeOrder> orders;
+    if (checklistRunner_.running() || completingChecklist_ || isCheckRunning()) {
+        return orders;
+    }
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    const auto id = sop_->freeOrderProcedure(context(now, aircraft, virtualSeat));
+    const auto* runner = id ? procedure(*id) : nullptr;
+    if (runner == nullptr) {
+        return orders;
+    }
+    for (auto& order : runner->freeOrders(aircraft)) {
+        orders.push_back({*id, std::move(order.id), std::move(order.phrase)});
+    }
+    return orders;
+}
+
+CrewOutput Crew::giveFreeOrder(const std::string& procedureId, const std::string& id, TimeMs now,
+                               const VariableReader& simulator, Seat virtualSeat) {
+    CrewOutput output;
+    const auto offered = freeOrders(now, simulator, virtualSeat);
+    if (std::none_of(offered.begin(), offered.end(),
+                     [&](const FreeOrder& order) { return order.procedure == procedureId && order.id == id; })) {
+        return output;
+    }
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    if (auto* runner = findProcedure(procedureId)) {
+        output = runner->giveFreeOrder(id, aircraft);
+        if (!output.empty()) {
+            log(now, CrewEvent::Type::Order, id);
+        }
+    }
+    return output;
+}
+
+bool Crew::goAroundAvailable(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    return phase_ != FlightPhase::Idle && sop_->goAroundAvailable(context(now, aircraft, virtualSeat));
+}
+
+CrewOutput Crew::goAround(TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    const auto ctx = context(now, aircraft, virtualSeat);
+    if (!sop_->goAroundAvailable(ctx)) {
+        return {};
+    }
+    return callGoAround(ctx);
+}
+
+CrewOutput Crew::callGoAround(const SopContext& ctx) {
+    CrewOutput output;
+    // whatever the crew was doing (the landing checklist, a flow of the final approach) is over
+    checklistRunner_ = ChecklistRunner();
+    completingChecklist_.reset();
+    flowRunner_.cancel();
+    log(ctx.now, CrewEvent::Type::Order, "Go around");
+    enterPhase(FlightPhase::GoAround, ctx, output);
+    if (auto* runner = findProcedure(sop_->goAroundProcedureId())) {
+        auto order = runner->giveCurrentOrder(ctx.aircraft);
+        if (order.empty()) {
+            // the flaps are in the go-around position already: the pilot monitoring only acknowledges
+            const auto phrases = sop_->goAroundPhrases();
+            if (!phrases.empty()) {
+                order.say(Utterance::pf(phrases.front()));
+            }
+            order.say(Utterance::pm("check"));
+        }
+        output.append(std::move(order));
+    }
+    return output;
+}
+
+bool Crew::minimumsContinueAvailable(TimeMs now, const VariableReader& simulator, Seat virtualSeat) const {
+    const CrewReader aircraft(simulator, briefings_, [this](const std::string& id) { return isCheckDone(id); });
+    return phase_ != FlightPhase::Idle && sop_->minimumsContinueAvailable(context(now, aircraft, virtualSeat));
+}
+
+CrewOutput Crew::continueAtMinimums(TimeMs now, const VariableReader& simulator, Seat virtualSeat) {
+    CrewOutput output;
+    if (!minimumsContinueAvailable(now, simulator, virtualSeat)) {
+        return output;
+    }
+    log(now, CrewEvent::Type::Order, "Continue");
+    output.say(Utterance::pf("minimumsContinue"));
+    output.say(Utterance::pm("check"));
     return output;
 }
 
@@ -311,7 +408,7 @@ std::vector<PhraseId> Crew::primarySpeech(TimeMs now, const VariableReader& simu
             return {};
         case PrimaryAction::Kind::Order:
             if (const auto* runner = procedure(action.target)) {
-                if (const auto phrase = runner->nextOrderPhrase()) {
+                if (const auto phrase = runner->nextOrderPhrase(aircraft)) {
                     return {*phrase};
                 }
             }

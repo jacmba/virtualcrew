@@ -78,6 +78,10 @@ domain::Gestures efisNavSelectorsOff(const domain::VariableReader& aircraft);
 /** EXT PWR pushbutton: one press (connects the ground power when it is available, disconnects it when it is on) */
 domain::Gestures extPwrPress();
 domain::Gestures apuBleed(bool on);
+/** ENG 1 and ENG 2 ANTI ICE pushbuttons (unverified variables, see A32xVariables.h) */
+domain::Gestures engineAntiIce(bool on);
+/** WING ANTI ICE pushbutton (unverified variable) */
+domain::Gestures wingAntiIce(bool on);
 /** TCAS mode of the transponder panel: 0 STBY, 1 TA, 2 TA/RA (unverified order) */
 domain::Gestures tcasMode(int mode);
 domain::Gestures predictiveWindshear(bool on);
@@ -226,6 +230,8 @@ int briefedAutobrake(const domain::VariableReader& aircraft);
 std::optional<double> briefedMinimums(const domain::VariableReader& aircraft);
 /** Packs OFF for the takeoff as briefed */
 bool briefedPacksOff(const domain::VariableReader& aircraft);
+/** Anti-ice after start as briefed, antiIce::Off if not briefed */
+int briefedAntiIce(const domain::VariableReader& aircraft);
 bool lastFlight(const domain::VariableReader& aircraft);
 /** SSR policy of the module option: IVAO (transponder ON at the line-up, STBY after landing), otherwise VATSIM */
 bool ssrPolicyIvao(const domain::VariableReader& aircraft);

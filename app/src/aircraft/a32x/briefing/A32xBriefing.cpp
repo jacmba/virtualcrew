@@ -180,6 +180,7 @@ std::vector<app::BriefingField> briefingFields(BriefingKind kind, const domain::
             {"vr", "VR", speedDefault(aircraft, var::PerfVr), Type::Number},
             {"v2", "V2", speedDefault(aircraft, var::PerfV2), Type::Number},
             {"packs", "Packs for takeoff", "ON", Type::Choice, {"ON", "OFF"}},
+            {"antiIce", "Anti-ice after start", "OFF", Type::Choice, {"OFF", "ENG", "ENG+WING"}},
             {"engineFailure", "Engine failure procedure", ""},
             {"threats", "Threats", ""},
         };
@@ -213,6 +214,13 @@ domain::BriefingValues briefingVariables(BriefingKind kind, domain::BriefingValu
         // the packs for the takeoff: OFF is packsOff 1, ON 0
         if (const auto packs = values.find("packs"); packs != values.end()) {
             values[briefed::PacksOff] = upper(packs->second) == "OFF" ? "1" : "0";
+        }
+        // the anti-ice after start: OFF, ENG, ENG+WING (also "ENG + WING") → antiIce::
+        if (const auto ice = values.find(briefed::AntiIce); ice != values.end()) {
+            const std::string text = upper(ice->second);
+            ice->second = std::to_string(text.find("WING") != std::string::npos ? antiIce::EngineAndWing
+                                         : text.find("ENG") != std::string::npos ? antiIce::Engine
+                                                                                 : antiIce::Off);
         }
     } else {
         if (const auto last = values.find(briefed::LastFlight); last != values.end()) {

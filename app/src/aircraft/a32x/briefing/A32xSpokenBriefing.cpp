@@ -122,6 +122,39 @@ void scanFlex(const Words& words, BriefingValues& values) {
     }
 }
 
+/** The anti-ice after start: "anti ice off", "anti ice engines", "anti ice engines and wings" (as the 737 parser does) */
+void scanAntiIce(const Words& words, BriefingValues& values) {
+    const std::vector<Phrase> triggers = {{"anti", "ice"}, {"antiice"}, {"anti", "icing"}};
+    for (std::size_t at = 0; at < words.size(); ++at) {
+        for (const auto& trigger : triggers) {
+            if (!matchesAt(words, at, trigger)) {
+                continue;
+            }
+            const std::size_t from = at + trigger.size();
+            const bool negated = at > 0 && (words[at - 1] == "no" || words[at - 1] == "without");
+            std::string result = negated ? "OFF" : "";
+            // the first of: off, engine(s), wing(s), both, within a few words
+            for (std::size_t i = from; i < words.size() && i < from + 7 && !negated; ++i) {
+                const std::string& word = words[i];
+                if (word == "off") {
+                    result = "OFF";
+                } else if (word == "engine" || word == "engines" || word == "eng") {
+                    result = contains(words, i + 1, 3, "wing") || contains(words, i + 1, 3, "wings") ? "ENG+WING" : "ENG";
+                } else if (word == "wing" || word == "wings" || word == "both") {
+                    result = "ENG+WING";
+                }
+                if (!result.empty()) {
+                    break;
+                }
+            }
+            if (!result.empty()) {
+                values["antiIce"] = result;
+            }
+            break;
+        }
+    }
+}
+
 void lastFlight(const Words& words, BriefingValues& values) {
     for (std::size_t at = 0; at + 1 < words.size(); ++at) {
         if (words[at] != "last" || words[at + 1] != "flight") {
@@ -207,6 +240,7 @@ BriefingValues parseSpokenBriefing(BriefingKind kind, std::string_view transcrip
              "transitionAltitude", values);
         scan(words, {{"packs"}, {"pack"}}, with({"takeoff", "normal"}), 3,
              wordChoice({{"off", "OFF"}, {"on", "ON"}, {"auto", "ON"}}), "packs", values);
+        scanAntiIce(words, values);
     } else {
         approachType(words, values);
         scan(words, {{"transition", "level"}, {"transition", "flight", "level"}}, with({"level", "flight"}), 2,

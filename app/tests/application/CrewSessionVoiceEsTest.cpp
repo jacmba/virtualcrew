@@ -246,6 +246,26 @@ TEST_F(CrewSessionVoiceEsTest, TheSpokenBriefingRunsInSpanishFromTheStartToTheCl
     EXPECT_EQ(session->status().voice.briefingStage, app::VoiceStatus::BriefingStage::None);
 }
 
+TEST_F(CrewSessionVoiceEsTest, TheDepartureBriefingIsAlsoCalledBriefingDeDespegue) {
+    EXPECT_TRUE(contains(recognizer.grammars.at("es"), "preparado para el briefing de despegue"));
+    EXPECT_TRUE(contains(recognizer.grammars.at("es"), "listo para el briefing de despegue"));
+    say("preparado para el briefing de despegue");
+    tickUntilQuiet();
+    ASSERT_TRUE(recognizer.dictation);
+    EXPECT_EQ(session->status().voice.briefingName, "departure");
+    say("pista en uso dos siete izquierda eso es todo");
+    EXPECT_EQ(session->status().voice.briefingStage, app::VoiceStatus::BriefingStage::AwaitingCompletion);
+    tickUntilQuiet();
+    // the crew shows the first name, both are closed
+    EXPECT_EQ(session->status().voice.say, (std::vector<std::string>{"briefing de salida completado"}));
+    for (const char* closing : {"briefing de despegue completado", "briefing de despegue completo"}) {
+        EXPECT_TRUE(contains(recognizer.grammars.at("es"), closing)) << closing;
+    }
+    say("briefing de despegue completado");
+    tickUntilQuiet();
+    EXPECT_TRUE(session->status().takeoffBriefingDone);
+}
+
 TEST_F(CrewSessionVoiceEsTest, TheCaptainCancelsTheBriefingAloudInSpanish) {
     say("preparado para el briefing de salida");
     tickUntilQuiet();

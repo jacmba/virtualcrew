@@ -364,6 +364,8 @@ private:
 
     void pilot();
     void pilotFenix();
+    /** --go-around: on the short final with the gear down the captain calls the go-around once (SECONDARY button) */
+    void goAroundPilot();
     void flightControlCheck();
     void fenixFlightControlCheck();
     void fenixBrakeCheck();
@@ -416,6 +418,7 @@ private:
     TimeMs taxiStartAt_ = -1;
     TimeMs takeoffRollAt_ = -1;
     bool descentStarted_ = false;
+    bool goAroundCalled_ = false;
     bool taxiLightsOffPressed_ = false;
     bool parked_ = false;
     bool shutDown_ = false;
@@ -840,7 +843,7 @@ void Timeline::fenixFlightControlCheck() {
 }
 
 void Timeline::fenixBrakeCheck() {
-    // the pilot flying presses both brake pedals (60 percent) and releases them
+    // the pilot flying presses both brake pedals briefly (25 percent) and releases them
     namespace fx = a32x::var;
     struct Move {
         std::string_view variable;
@@ -848,8 +851,10 @@ void Timeline::fenixBrakeCheck() {
         const char* what;
     };
     static constexpr Move moves[] = {
-        {fx::BrakeLeft, 0.6, "left brake pedal pressed (60 percent)"},  {fx::BrakeRight, 0.6, "right brake pedal pressed (60 percent)"},
-        {fx::BrakeLeft, 0.0, "left brake pedal released"},              {fx::BrakeRight, 0.0, "right brake pedal released"},
+        {fx::BrakeLeft, 0.25, "left brake pedal pressed briefly (25 percent)"},
+        {fx::BrakeRight, 0.25, "right brake pedal pressed briefly (25 percent)"},
+        {fx::BrakeLeft, 0.0, "left brake pedal released"},
+        {fx::BrakeRight, 0.0, "right brake pedal released"},
     };
     const TimeMs now = clock_.nowMs();
     if (brakeCheckStart_ < 0) {
@@ -1087,6 +1092,10 @@ void Timeline::pilotFenix() {
             possible = airborne && value(fx::RadioAltitude) > 450.0;
         } else if (label == "Gear down") {
             possible = ias <= 200.0;
+        } else if (label == "COCKPIT PREPARATION checklist" && phase == FlightPhase::Preflight) {
+            // offered during the preparation once the briefing is done: the captain asks for it when he has set the fuel
+            // pumps and the seat belts (his panels)
+            possible = seatBeltsSet_ && fuelPumpsSet_;
         }
         // the pilot does not take off before "Cabin secure"
         const bool cabinSecure = label != "Takeoff" || cabinSecureHeard_ || !settings_.cabinCrew;
@@ -1103,6 +1112,27 @@ void Timeline::pilotFenix() {
             }
         }
     }
+}
+
+void Timeline::goAroundPilot() {
+    namespace fx = a32x::var;
+    if (!options_.goAround || goAroundCalled_ || scenario_.step() != FlightScenario::Step::Landing) {
+        return;
+    }
+    const auto& status = session_->status();
+    const std::string gear = std::string(fenix_ ? fx::GearPosition : var::GearHandleDown);
+    const std::string radio = std::string(fenix_ ? fx::RadioAltitude : var::RadioAltitude);
+    const double ra = simulator_.value(radio);
+    if (ra > 700.0 || simulator_.value(gear) < 0.5 || status.phase == FlightPhase::GoAround ||
+        !held("goAround", clock_.nowMs() > noPressUntil_, 1000)) {
+        return;
+    }
+    fire("goAround");
+    goAroundCalled_ = true;
+    scenario_.goAround();
+    session_->pressSecondary();
+    add("pilot", "order", "SECONDARY: go-around (" + number(ra) + " ft radio altitude, gear down)", RankPilot);
+    noPressUntil_ = clock_.nowMs() + 1200;
 }
 
 std::string Timeline::fly() {
@@ -1151,6 +1181,7 @@ std::string Timeline::fly() {
         if (now - lastRowMs_ > QUIET_LIMIT_MS) {
             return "Stuck: nothing happened for 25 simulated minutes";
         }
+        goAroundPilot();
         if (fenix_) {
             pilotFenix();
         } else {

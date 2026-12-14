@@ -40,6 +40,22 @@ struct OrderStep {
     std::optional<PhraseId> unavailablePhrase;
     /** Gestures of the pilot monitoring, starting with the confirmation */
     std::function<Gestures(const VariableReader&)> actions;
+    /**
+     * Said by the pilot monitoring before the confirmation, e.g. "speed check" before "flaps one" (the Fenix): the
+     * gestures start with the confirmation, after it
+     */
+    std::optional<PhraseId> confirmationPrefix;
+    /**
+     * The phrase of the pilot flying when it depends on the aircraft ("flaps fifteen" once the gear is down already
+     * instead of "gear down, flaps fifteen"); empty: `order`
+     */
+    std::function<PhraseId(const VariableReader&)> orderFor;
+    /**
+     * Voice recognition: the orders of a lane (e.g. "flaps", "gear") stay in sequence among themselves, but an order of
+     * another lane may be given before the pending ones: the gear down before the next flaps. An empty lane: only in
+     * sequence.
+     */
+    std::string lane;
 };
 
 using ProcedureStep = std::variant<CalloutStep, OrderStep>;
@@ -48,6 +64,11 @@ using ProcedureStep = std::variant<CalloutStep, OrderStep>;
 struct Procedure {
     std::string id;
     std::vector<ProcedureStep> steps;
+    /**
+     * Orders that are not a step of the sequence and can be given whenever they are possible and not done (voice
+     * recognition, e.g. "gear down" at any time of the approach); they are never offered by the primary button
+     */
+    std::vector<OrderStep> extraOrders;
 
     /** Abort with the secondary button, e.g. a rejected takeoff */
     struct Abort {

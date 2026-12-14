@@ -80,6 +80,20 @@ public:
         apply(std::move(*output));
     }
 
+    /** The pilot flying gives an order of the approach out of sequence (voice recognition) */
+    void giveFreeOrder(const std::string& id, const std::string& procedure = "approach") {
+        apply(crew_.giveFreeOrder(procedure, id, now_, aircraft_, domain::Seat::FirstOfficer));
+        run(100);
+    }
+    /** "Continue" at the minimums (voice recognition) */
+    void continueAtMinimums() {
+        apply(crew_.continueAtMinimums(now_, aircraft_, domain::Seat::FirstOfficer));
+        run(100);
+    }
+    [[nodiscard]] const domain::VariableReader& aircraft() const { return aircraft_; }
+    /** How many times the gear lever was moved down */
+    [[nodiscard]] int gearDownCommands() const { return gearDownCommands_; }
+
     /** Forces the phase one step back (-1) or forward (+1); false if refused */
     bool step(int direction) {
         auto output = crew_.stepPhase(direction, now_, aircraft_, domain::Seat::FirstOfficer);
@@ -173,6 +187,7 @@ private:
                 set(var::GearHandleDown, 0);
             } else if (action.name == "GEAR_DOWN") {
                 set(var::GearHandleDown, 1);
+                ++gearDownCommands_;
             } else if (action.name == "FLAPS_SET") {
                 set(var::FlapsHandleIndex, std::round(action.value / 16383.0 * 8.0));
             } else if (action.name == "HEADING_BUG_SET") {
@@ -187,6 +202,7 @@ private:
     domain::Crew crew_;
     domain::VariableSnapshot aircraft_;
     domain::TimeMs now_ = 0;
+    int gearDownCommands_ = 0;
     bool speaking_ = false;
     std::vector<std::string> spoken_;
     std::vector<domain::TimeMs> spokenAt_;
@@ -1315,6 +1331,23 @@ TEST(B38mFlight, CenterPumpsAreNotSwitchedOffOnTheGround) {
     flight.set(var::FuelCenterQuantity, 3);
     flight.settle();
     EXPECT_EQ(flight.value(var::FuelPumpCenterLeft), 0.0);
+}
+
+TEST(B38mFlight, TheBeforeTaxiFlowSwitchesTheAntiIceOffWhenItIsBriefedOffOrNotBriefed) {
+    Flight flight;
+    readyForEngineStart(flight);  // briefed without anti-ice: OFF
+    // the switches are on (0 is on in the 737) when the engines are started
+    for (const auto sw : {var::EngineAntiIce1, var::EngineAntiIce2, var::WingAntiIce}) {
+        flight.set(sw, 0.0);
+    }
+    orderEngineStart(flight, "Start engine 2", 2);
+    orderEngineStart(flight, "Start engine 1", 1);
+    flight.run(500);
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::EngineAntiIce1), 1.0);  // 1 is off
+    EXPECT_EQ(flight.value(var::EngineAntiIce2), 1.0);
+    EXPECT_EQ(flight.value(var::WingAntiIce), 1.0);
 }
 
 TEST(B38mFlight, AfterStartPulsesTheGeneratorsAndSwitchesTheApuBleedOffBeforeTheApu) {
@@ -2504,4 +2537,172 @@ TEST(B38mFlight, TheDispatcherSettingIsIndependentOfTheCabinCrew) {
     flight.run(app::crew::DISPATCHER_AT_MS + 10000);
     EXPECT_TRUE(flight.said("DI:dispatcherLoadSheet"));
     EXPECT_FALSE(flight.said("FA:attendantCabinReady"));
+}
+
+// --- approach: configuration orders at any time, go-around, minimums -------------------------------------------------------
+
+namespace {
+
+/** In the approach phase, in the air, the approach checklist done, in the given configuration */
+void inTheApproach(Flight& flight, bool gearDown, int flapsIndex, double ias, double radioAltitude = 2500) {
+    stepToPhase(flight, FlightPhase::Approach);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearHandleDown, gearDown ? 1 : 0);
+    flight.set(var::FlapsHandleIndex, flapsIndex);
+    flight.set(var::IndicatedAirspeed, ias);
+    flight.set(var::IndicatedAltitude, radioAltitude + 500);
+    flight.set(var::RadioAltitude, radioAltitude);
+    flight.set(var::VerticalSpeed, -700);
+    flight.run(500);
+    if (flight.nextAction() == "APPROACH checklist") {
+        flight.readChecklist();
+    }
+}
+
+std::vector<std::string> freeOrderIds(Flight& flight) {
+    std::vector<std::string> ids;
+    for (const auto& order : flight.crew().freeOrders(0, flight.aircraft(), domain::Seat::FirstOfficer)) {
+        ids.push_back(order.id);
+    }
+    return ids;
+}
+
+bool contains(const std::vector<std::string>& list, const std::string& item) {
+    return std::find(list.begin(), list.end(), item) != list.end();
+}
+
+}  // namespace
+
+TEST(B38mFlight, TheGearCanBeAskedForAtAnyTimeOfTheApproachAndTheFlowsOfTheGearRun) {
+    Flight flight;
+    inTheApproach(flight, false, b38m::flaps::Up, 210);
+    ASSERT_EQ(flight.nextAction(), "Flaps 1");
+    // the sequence offers the flaps one; the gear down is possible besides it, the flaps five is not (it is next)
+    auto ids = freeOrderIds(flight);
+    EXPECT_TRUE(contains(ids, "gearDown"));
+    EXPECT_TRUE(contains(ids, "flapsOne"));
+    EXPECT_FALSE(contains(ids, "flapsFive"));
+
+    flight.set(var::RunwayTurnoffLeft, LIGHT_OFF);
+    flight.set(var::RunwayTurnoffRight, LIGHT_OFF);
+    flight.giveFreeOrder("gearDown");
+    EXPECT_EQ(flight.value(var::GearHandleDown), 1.0);
+    EXPECT_EQ(flight.value(var::SpeedbrakeArmed), 1.0);
+    EXPECT_TRUE(flight.said("PF:gearDown"));
+    EXPECT_TRUE(flight.said("PM:gearDown"));
+    // the gear flows run as they do with the gear of the sequence
+    flight.set(var::IndicatedAirspeed, 200);
+    flight.run(10000);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffLeft), LIGHT_ON);
+    EXPECT_EQ(flight.value(var::RunwayTurnoffRight), LIGHT_ON);
+    // the gear down is not offered again, the sequence goes on with the flaps
+    EXPECT_FALSE(contains(freeOrderIds(flight), "gearDown"));
+    EXPECT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    flight.press();
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Five);
+    // with the gear already down the order is "flaps fifteen" and the gear is not touched again
+    EXPECT_EQ(flight.nextAction(), "Gear down, flaps 15");
+    EXPECT_EQ(flight.crew().primarySpeech(0, flight.aircraft(), domain::Seat::FirstOfficer),
+              std::vector<std::string>{"flapsFifteen"});
+    const int gearCommands = flight.gearDownCommands();
+    flight.set(var::IndicatedAirspeed, 180);
+    flight.press();
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Fifteen);
+    EXPECT_TRUE(flight.said("PM:flapsFifteen"));
+    EXPECT_EQ(flight.gearDownCommands(), gearCommands);
+}
+
+TEST(B38mFlight, TheGearOrderTooFastIsAnsweredCheckSpeedAndNothingMoves) {
+    Flight flight;
+    inTheApproach(flight, false, b38m::flaps::Up, 285);
+    flight.giveFreeOrder("gearDown");
+    EXPECT_TRUE(flight.said("PF:gearDown"));
+    EXPECT_TRUE(flight.said("PM:checkSpeed"));
+    EXPECT_EQ(flight.value(var::GearHandleDown), 0.0);
+}
+
+TEST(B38mFlight, TheFlapsStayInSequenceInTheFreeOrders) {
+    Flight flight;
+    inTheApproach(flight, true, b38m::flaps::One, 200);
+    const auto ids = freeOrderIds(flight);
+    EXPECT_TRUE(contains(ids, "flapsFive"));
+    EXPECT_FALSE(contains(ids, "gearDownFlapsFifteen"));
+    EXPECT_FALSE(contains(ids, "flapsThirty"));
+    EXPECT_FALSE(contains(ids, "gearDown"));  // the gear is down
+    // not during the descent or the cruise: only in the approach
+    Flight cruise;
+    stepToPhase(cruise, FlightPhase::Cruise);
+    EXPECT_TRUE(freeOrderIds(cruise).empty());
+}
+
+TEST(B38mFlight, TheSecondaryButtonCallsTheGoAroundWithTheGearDownAndTheFlapsFifteenFollows) {
+    Flight flight;
+    inTheApproach(flight, true, b38m::flaps::Thirty, 145, 800);
+    flight.press();  // the landing checklist, being read
+    ASSERT_TRUE(flight.crew().checklistRunner().running());
+    ASSERT_TRUE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.press(domain::CrewInput::Secondary);
+    EXPECT_EQ(flight.phase(), FlightPhase::GoAround);
+    EXPECT_FALSE(flight.crew().checklistRunner().running());
+    EXPECT_TRUE(flight.said("PF:goAroundFlapsFifteen"));
+    EXPECT_TRUE(flight.said("PM:flapsFifteen"));
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Fifteen);
+    // the checklists are offered again for the next approach
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::Approach));
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(b38m::checklist::Landing));
+    // the rest of the procedure: positive rate, gear up on the order of the captain, flaps on his orders
+    flight.set(var::Throttle1, 95);
+    flight.set(var::Throttle2, 95);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.set(var::RadioAltitude, 120);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:positiveRate"));
+    EXPECT_EQ(flight.nextAction(), "Gear up");
+    flight.press();
+    EXPECT_EQ(flight.value(var::GearHandleDown), 0.0);
+    EXPECT_EQ(flight.phase(), FlightPhase::GoAround);
+}
+
+TEST(B38mFlight, TheGoAroundCallWithTheFlapsAlreadyAtFifteenIsOnlyAcknowledged) {
+    Flight flight;
+    inTheApproach(flight, true, b38m::flaps::Fifteen, 150, 400);
+    flight.press(domain::CrewInput::Secondary);
+    ASSERT_EQ(flight.phase(), FlightPhase::GoAround);
+    EXPECT_TRUE(flight.said("PF:goAroundFlapsFifteen"));
+    EXPECT_TRUE(flight.said("PM:check"));
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Fifteen);
+}
+
+TEST(B38mFlight, TheGoAroundCannotBeCalledBeforeTheGearIsDownNorAfterTheTouchdown) {
+    Flight flight;
+    inTheApproach(flight, false, b38m::flaps::Five, 180, 1500);
+    EXPECT_FALSE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.press(domain::CrewInput::Secondary);  // skips the pending order, as before
+    EXPECT_EQ(flight.phase(), FlightPhase::Approach);
+    EXPECT_FALSE(flight.said("PF:goAroundFlapsFifteen"));
+
+    flight.set(var::GearHandleDown, 1);
+    EXPECT_TRUE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::RadioAltitude, 30);
+    flight.run(300);
+    ASSERT_EQ(flight.phase(), FlightPhase::Landing);
+    EXPECT_TRUE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::OnGround, 1);
+    flight.set(var::RadioAltitude, 0);
+    EXPECT_FALSE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+}
+
+TEST(B38mFlight, ContinueAtTheMinimumsIsAnsweredCheck) {
+    Flight flight;
+    inTheApproach(flight, true, b38m::flaps::Thirty, 145, 600);
+    flight.brief(domain::BriefingKind::Approach, {{"minimums", "200"}});
+    EXPECT_FALSE(flight.crew().minimumsContinueAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::RadioAltitude, 280);
+    EXPECT_TRUE(flight.crew().minimumsContinueAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.continueAtMinimums();
+    EXPECT_TRUE(flight.said("PF:minimumsContinue"));
+    EXPECT_TRUE(flight.said("PM:check"));
+    EXPECT_EQ(flight.phase(), FlightPhase::Approach);
+    EXPECT_EQ(flight.value(var::FlapsHandleIndex), b38m::flaps::Thirty);
 }

@@ -73,6 +73,8 @@ public:
     virtual void reset() = 0;
     [[nodiscard]] virtual bool running() const = 0;
     [[nodiscard]] virtual bool done() const = 0;
+    /** Something for the log of the diagnostics (e.g. what the pedals read), empty if nothing; taken once */
+    virtual std::string takeNote() { return {}; }
 };
 
 /** Callouts made in the background, e.g. engine start, "one thousand to go", rollout */
@@ -159,6 +161,37 @@ public:
 
     /** The procedure whose pending order the secondary button skips or aborts, empty if none */
     [[nodiscard]] virtual std::optional<std::string> activeOrderProcedure(const SopContext& context) const = 0;
+
+    /**
+     * The procedure whose orders the pilot flying can also give out of sequence now (voice recognition: the gear down at
+     * any time of the approach, see ProcedureRunner::freeOrders), empty if none
+     */
+    [[nodiscard]] virtual std::optional<std::string> freeOrderProcedure(const SopContext& context) const {
+        (void)context;
+        return std::nullopt;
+    }
+
+    /**
+     * The pilot flying can call the go-around now (secondary button, or "go around, flaps" by voice): on the final
+     * approach with the gear down, until the touchdown. By default never.
+     */
+    [[nodiscard]] virtual bool goAroundAvailable(const SopContext& context) const {
+        (void)context;
+        return false;
+    }
+    /** The go-around procedure the call starts (its first order is given at once) */
+    [[nodiscard]] virtual std::string goAroundProcedureId() const { return "goAround"; }
+    /** What the pilot flying says to call the go-around, by voice, the main form first */
+    [[nodiscard]] virtual std::vector<PhraseId> goAroundPhrases() const { return {"goAroundFlaps"}; }
+
+    /**
+     * The aircraft is at the minimums (or about to be, below the approach): the pilot flying can say "continue", the
+     * pilot monitoring answers "check". By default never.
+     */
+    [[nodiscard]] virtual bool minimumsContinueAvailable(const SopContext& context) const {
+        (void)context;
+        return false;
+    }
 
     /**
      * The briefing can be performed in this phase (the panels offer it). By default the takeoff briefing during the

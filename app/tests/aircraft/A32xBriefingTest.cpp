@@ -124,7 +124,26 @@ TEST(A32xBriefingFields, TheModuleOffersThemAndUnderstandsSpokenBriefings) {
     EXPECT_EQ(module.parseSpokenBriefing(BriefingKind::Takeoff, "pista dos siete izquierda", "es").at("runway"), "27L");
 }
 
+TEST(A32xBriefingFields, TheAntiIceAfterStartIsAChoiceThatDefaultsToOff) {
+    const auto fields = a32x::briefingFields(BriefingKind::Takeoff, domain::VariableSnapshot{});
+    const auto* antiIce = field(fields, "antiIce");
+    ASSERT_NE(antiIce, nullptr);
+    EXPECT_EQ(antiIce->type, app::BriefingField::Type::Choice);
+    EXPECT_EQ(antiIce->choices, (std::vector<std::string>{"OFF", "ENG", "ENG+WING"}));
+    EXPECT_EQ(antiIce->defaultValue, "OFF");
+    EXPECT_EQ(field(a32x::briefingFields(BriefingKind::Approach, domain::VariableSnapshot{}), "antiIce"), nullptr);
+}
+
 // --- the values the SOP reads ---------------------------------------------------------------------------------------
+
+TEST(A32xBriefingVariables, TheAntiIceBecomesTheSettingTheSopReads) {
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"antiIce", "OFF"}}).at("antiIce"), "0");
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"antiIce", "ENG"}}).at("antiIce"), "1");
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"antiIce", "ENG+WING"}}).at("antiIce"), "2");
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"antiIce", "eng + wing"}}).at("antiIce"), "2");
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"antiIce", "2"}}).count("antiIce"), 1u);
+    EXPECT_EQ(a32x::briefingVariables(BriefingKind::Takeoff, {{"conf", "2"}}).count("antiIce"), 0u);  // not briefed
+}
 
 TEST(A32xBriefingVariables, TheFormValuesBecomeTheNumbersTheSopReads) {
     auto values = a32x::briefingVariables(BriefingKind::Takeoff, {{"conf", "1+F"}, {"packs", "OFF"}, {"v1", "138"}});
@@ -192,6 +211,21 @@ TEST(A32xSpokenBriefing, ARealisticDepartureBriefing) {
     EXPECT_EQ(values.at("packs"), "OFF");
     EXPECT_EQ(values.count("engineFailure"), 0u);
     EXPECT_EQ(values.count("threats"), 0u);
+}
+
+TEST(A32xSpokenBriefing, TheAntiIceAfterStart) {
+    EXPECT_EQ(takeoff("anti ice off").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoff("anti ice engines").at("antiIce"), "ENG");
+    EXPECT_EQ(takeoff("anti ice engines and wings").at("antiIce"), "ENG+WING");
+    EXPECT_EQ(takeoff("anti ice both").at("antiIce"), "ENG+WING");
+    EXPECT_EQ(takeoff("no anti ice").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoff("anti ice on").count("antiIce"), 0u);  // on, but where? the form needs engines or wings
+    EXPECT_EQ(takeoff("packs off").count("antiIce"), 0u);
+    EXPECT_EQ(approach("anti ice off").count("antiIce"), 0u);
+    const auto values = takeoff("runway two seven left packs on anti ice engines initial climb five thousand");
+    EXPECT_EQ(values.at("antiIce"), "ENG");
+    EXPECT_EQ(values.at("packs"), "ON");
+    EXPECT_EQ(values.at("initialAltitude"), "5000");
 }
 
 TEST(A32xSpokenBriefing, TheConfInSeveralWays) {
@@ -300,6 +334,38 @@ TEST(A32xSpokenBriefingEs, SpeedsTheSpanishAndTheEnglishWay) {
     EXPECT_EQ(takeoffEs("rotacion ciento cuarenta y uno").at("vr"), "141");
     EXPECT_EQ(takeoffEs("uve dos uno cuatro seis").at("v2"), "146");
     EXPECT_EQ(takeoffEs("vi tu ciento cuarenta y seis").at("v2"), "146");
+}
+
+TEST(A32xSpokenBriefingEs, TheAntiIceAfterStart) {
+    EXPECT_EQ(takeoffEs("antihielo motores y alas").at("antiIce"), "ENG+WING");
+    EXPECT_EQ(takeoffEs("anti hielo solo motor").at("antiIce"), "ENG");
+    EXPECT_EQ(takeoffEs("antihielo apagado").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("anti hielo desconectado").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("antihielo no requerido").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("sin antihielo").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("antiais off").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("antiice off").at("antiIce"), "OFF");
+    EXPECT_EQ(takeoffEs("anti hielo conectado").count("antiIce"), 0u);  // on, but where? the form needs engines or wings
+    EXPECT_EQ(approachEs("antihielo apagado").count("antiIce"), 0u);
+    const auto values = takeoffEs("pista dos siete izquierda packs apagados antihielo motores ascenso inicial cinco mil pies");
+    EXPECT_EQ(values.at("antiIce"), "ENG");
+    EXPECT_EQ(values.at("packs"), "OFF");
+    EXPECT_EQ(values.at("runway"), "27L");
+}
+
+TEST(A32xSpokenBriefingEs, TheOtherNamesOfTheBriefingAtTheStartDoNotGetInTheWay) {
+    for (const char* opening : {"briefing de salida", "briefing de despegue"}) {
+        const auto values = takeoffEs(std::string(opening) + " pista dos siete izquierda conf dos packs apagados");
+        EXPECT_EQ(values.at("runway"), "27L") << opening;
+        EXPECT_EQ(values.at("conf"), "2") << opening;
+        EXPECT_EQ(values.at("packs"), "OFF") << opening;
+    }
+    for (const char* opening : {"briefing de aproximacion", "briefing de llegada"}) {
+        const auto values = approachEs(std::string(opening) + " ils pista dos siete derecha minimos doscientos pies");
+        EXPECT_EQ(values.at("approach"), "ILS") << opening;
+        EXPECT_EQ(values.at("runway"), "27R") << opening;
+        EXPECT_EQ(values.at("minimums"), "200") << opening;
+    }
 }
 
 TEST(A32xSpokenBriefingEs, PacksAndTheTransitionAltitude) {

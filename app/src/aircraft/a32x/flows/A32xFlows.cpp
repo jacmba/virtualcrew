@@ -113,7 +113,22 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                               act("ENG MODE ... NORM", 2000, gestures(controls::engineModeNormal()),
                                   [](const VariableReader& a) { return !state::engineModeNormal(a); }),
                               act("APU BLEED ... OFF", 2000, gestures(controls::apuBleed(false)), whenOn(var::ApuBleed)),
-                              verify("ENG / WING ANTI ICE ... as required", 2000),
+                              // the anti-ice of the departure briefing (OFF if not briefed); unverified variables
+                              act("ENG 1 / 2 ANTI ICE ... as briefed", 2000,
+                                  [](const VariableReader& a) {
+                                      return controls::engineAntiIce(state::briefedAntiIce(a) >= antiIce::Engine);
+                                  },
+                                  [](const VariableReader& a) {
+                                      return state::engineAntiIceOn(a) != (state::briefedAntiIce(a) >= antiIce::Engine);
+                                  }),
+                              act("WING ANTI ICE ... as briefed", 2000,
+                                  [](const VariableReader& a) {
+                                      return controls::wingAntiIce(state::briefedAntiIce(a) >= antiIce::EngineAndWing);
+                                  },
+                                  [](const VariableReader& a) {
+                                      return state::wingAntiIceOn(a) !=
+                                             (state::briefedAntiIce(a) >= antiIce::EngineAndWing);
+                                  }),
                               act("APU MASTER ... OFF", 2000, gestures(controls::apuMaster(false)), whenOn(var::ApuMaster)),
                               act("GROUND SPOILERS ... ARM", 2000, gestures(controls::speedbrakeArm(true)),
                                   [](const VariableReader& a) { return !state::groundSpoilersArmed(a); }),

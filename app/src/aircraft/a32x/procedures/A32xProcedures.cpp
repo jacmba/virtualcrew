@@ -34,6 +34,9 @@ constexpr double VFE_CONF_2 = 200.0;
 constexpr double VFE_CONF_3 = 185.0;
 constexpr double VFE_FULL = 177.0;
 constexpr double GEAR_EXTENSION_SPEED = 250.0;
+/** Lanes of the orders of the approach: the flaps in sequence, the gear down at any time (voice recognition) */
+const std::string FLAPS_LANE = "flaps";
+const std::string GEAR_LANE = "gear";
 
 using state::airborne;
 using state::flapsPosition;
@@ -103,6 +106,7 @@ OrderStep retractFlaps(const std::string& id, const PhraseId& phrase, int positi
     step.done = [position](const VariableReader& a) { return flapsPosition(a) <= position; };
     step.order = phrase;
     step.confirmation = confirm(phrase);
+    step.confirmationPrefix = PhraseId("speedCheck");
     // with the flaps at zero the Flaps zero flow disarms the ground spoilers and puts the nose and turnoff lights out
     step.actions = [position](const VariableReader&) { return controls::flaps(position); };
     return step;
@@ -116,8 +120,11 @@ OrderStep extendFlaps(const std::string& id, const PhraseId& phrase, int positio
     step.done = [position](const VariableReader& a) { return flapsPosition(a) >= position; };
     step.order = phrase;
     step.confirmation = confirm(phrase);
+    step.confirmationPrefix = PhraseId("speedCheck");
     step.unavailablePhrase = PhraseId("checkSpeed");
     step.actions = [position](const VariableReader&) { return controls::flaps(position); };
+    // the flaps stay in sequence, the gear down may come before them (voice recognition)
+    step.lane = FLAPS_LANE;
     return step;
 }
 
@@ -211,6 +218,7 @@ domain::Procedure approachProcedure() {
         gear.confirmation = confirm("gearDown");
         gear.unavailablePhrase = PhraseId("checkSpeed");
         gear.actions = [](const VariableReader&) { return controls::gearDown(); };
+        gear.lane = GEAR_LANE;
         procedure.steps.emplace_back(std::move(gear));
     }
     procedure.steps.emplace_back(extendFlaps("flapsThree", "flapsThree", flaps::Three, VFE_CONF_3));
@@ -244,6 +252,7 @@ domain::Procedure goAroundProcedure() {
                 default: return std::optional<PhraseId>("flapsOne");
             }
         };
+        step.confirmationPrefix = PhraseId("speedCheck");
         step.actions = [](const VariableReader& a) {
             return controls::flaps(std::max(flapsPosition(a) - 1, static_cast<int>(flaps::One)));
         };

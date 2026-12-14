@@ -1,11 +1,17 @@
 #include "ProcedureRunner.h"
 
+#include <algorithm>
+
 namespace vc::domain {
 
 namespace {
 
 bool holds(const Condition& condition, const VariableReader& aircraft) {
     return condition && condition(aircraft);
+}
+
+PhraseId phraseOf(const OrderStep& order, const VariableReader& aircraft) {
+    return order.orderFor ? order.orderFor(aircraft) : order.order;
 }
 
 }  // namespace
@@ -75,7 +81,7 @@ CrewOutput ProcedureRunner::input(CrewInput input, const VariableReader& aircraf
             advance();
         } else if (order.unavailablePhrase && waitingOrder_ != order.id) {
             // answered once: the pilot flying gives the order again when it becomes possible
-            output.say(Utterance::pf(order.order));
+            output.say(Utterance::pf(phraseOf(order, aircraft)));
             output.say(Utterance::pm(*order.unavailablePhrase));
             waitingOrder_ = order.id;
         }
@@ -107,12 +113,94 @@ std::optional<std::string> ProcedureRunner::nextOrderId() const {
     return std::get<OrderStep>(procedure_.steps[*index]).id;
 }
 
-std::optional<PhraseId> ProcedureRunner::nextOrderPhrase() const {
+std::optional<PhraseId> ProcedureRunner::nextOrderPhrase(const VariableReader& aircraft) const {
     const auto index = state_ == ProcedureState::Running ? nextOrderIndex() : std::nullopt;
     if (!index) {
         return std::nullopt;
     }
-    return std::get<OrderStep>(procedure_.steps[*index]).order;
+    return phraseOf(std::get<OrderStep>(procedure_.steps[*index]), aircraft);
+}
+
+std::vector<ProcedureRunner::FreeOrder> ProcedureRunner::freeOrders(const VariableReader& aircraft) const {
+    std::vector<FreeOrder> orders;
+    if (state_ != ProcedureState::Running) {
+        return orders;
+    }
+    const auto possible = [&aircraft](const OrderStep& order) {
+        return !holds(order.done, aircraft) && (!order.available || order.available(aircraft) || order.unavailablePhrase);
+    };
+    // the orders still to give before: a lane waits for the pending orders of its own (and an order without lane for all)
+    std::vector<const OrderStep*> pending;
+    for (std::size_t i = stepIndex_; i < procedure_.steps.size(); ++i) {
+        const auto* order = std::get_if<OrderStep>(&procedure_.steps[i]);
+        if (order == nullptr || holds(order->done, aircraft)) {
+            continue;
+        }
+        const bool blocked = std::any_of(pending.begin(), pending.end(), [order](const OrderStep* before) {
+            return before->lane.empty() || order->lane.empty() || before->lane == order->lane;
+        });
+        pending.push_back(order);
+        if (!blocked && possible(*order)) {
+            orders.push_back({order->id, phraseOf(*order, aircraft)});
+        }
+    }
+    for (const auto& extra : procedure_.extraOrders) {
+        if (possible(extra)) {
+            orders.push_back({extra.id, phraseOf(extra, aircraft)});
+        }
+    }
+    return orders;
+}
+
+CrewOutput ProcedureRunner::giveFreeOrder(const std::string& id, const VariableReader& aircraft) {
+    CrewOutput output;
+    const auto offered = freeOrders(aircraft);
+    if (std::none_of(offered.begin(), offered.end(), [&id](const FreeOrder& order) { return order.id == id; })) {
+        return output;
+    }
+    const OrderStep* order = nullptr;
+    for (std::size_t i = stepIndex_; i < procedure_.steps.size() && order == nullptr; ++i) {
+        if (const auto* step = std::get_if<OrderStep>(&procedure_.steps[i]); step != nullptr && step->id == id) {
+            order = step;
+            if (i == stepIndex_) {
+                // the order of the primary button: not given twice before the aircraft shows it
+                if (!order->available || order->available(aircraft)) {
+                    executeOrder(*order, aircraft, output);
+                    advance();
+                    return output;
+                }
+            }
+        }
+    }
+    for (const auto& extra : procedure_.extraOrders) {
+        if (order == nullptr && extra.id == id) {
+            order = &extra;
+        }
+    }
+    if (order == nullptr) {
+        return output;
+    }
+    if (!order->available || order->available(aircraft)) {
+        executeOrder(*order, aircraft, output);
+    } else if (order->unavailablePhrase) {
+        output.say(Utterance::pf(phraseOf(*order, aircraft)));
+        output.say(Utterance::pm(*order->unavailablePhrase));
+    }
+    return output;
+}
+
+CrewOutput ProcedureRunner::giveCurrentOrder(const VariableReader& aircraft) {
+    CrewOutput output;
+    if (state_ != ProcedureState::Running || stepIndex_ >= procedure_.steps.size()) {
+        return output;
+    }
+    const auto* order = std::get_if<OrderStep>(&procedure_.steps[stepIndex_]);
+    if (order == nullptr || holds(order->done, aircraft) || (order->available && !order->available(aircraft))) {
+        return output;
+    }
+    executeOrder(*order, aircraft, output);
+    advance();
+    return output;
 }
 
 bool ProcedureRunner::nextOrderAvailable(const VariableReader& aircraft) const {
@@ -158,10 +246,13 @@ void ProcedureRunner::forgetStaleWaitingOrder(const VariableReader& aircraft) {
 }
 
 void ProcedureRunner::executeOrder(const OrderStep& order, const VariableReader& aircraft, CrewOutput& output) const {
-    output.say(Utterance::pf(order.order));
+    output.say(Utterance::pf(phraseOf(order, aircraft)));
     Gestures actions = order.actions ? order.actions(aircraft) : Gestures{};
     const auto confirmation = order.confirmation ? order.confirmation(aircraft) : std::nullopt;
     if (confirmation) {
+        if (order.confirmationPrefix) {
+            output.say(Utterance::pm(*order.confirmationPrefix));
+        }
         // the pilot monitoring acts while confirming
         output.say(Utterance::pm(*confirmation).withActions(std::move(actions)));
     } else {

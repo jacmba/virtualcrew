@@ -179,6 +179,20 @@ private:
     [[nodiscard]] bool spokenBriefingPossible() const;
     /** The phrases that start a briefing now, empty if none can (and which briefing each one asks for) */
     [[nodiscard]] std::vector<RecognizedPhrase> briefingStartPhrases();
+    /**
+     * A command of the approach the captain gives by voice without the crew offering it: "go around, flaps" (gear down,
+     * until the touchdown), "continue" at the minimums, the orders of the approach out of sequence ("gear down" at any
+     * time). What the secondary button and the primary button do in button mode.
+     */
+    struct VoiceCommand {
+        enum class Kind { GoAround, Continue, Order };
+        Kind kind = Kind::Order;
+        std::string procedure;
+        std::string id;
+    };
+    /** The phrases of the commands possible now (and which command each one is, see voiceCommands_) */
+    [[nodiscard]] std::vector<RecognizedPhrase> commandPhrases(domain::TimeMs now);
+    void hearCommand(const std::string& text, domain::TimeMs now);
     /** The language the voice recognition works in: the voice language, English if it has no word tables */
     [[nodiscard]] std::string speechLanguage() const;
     void startSpokenBriefing(domain::BriefingKind kind, domain::TimeMs now);
@@ -253,6 +267,8 @@ private:
     std::string autoflightState_;
     /** The text of each phrase that asks for a briefing and the briefing it asks for */
     std::vector<std::pair<std::string, domain::BriefingKind>> briefingStartKinds_;
+    /** The text of each phrase of a command of the approach and the command */
+    std::vector<std::pair<std::string, VoiceCommand>> voiceCommands_;
     DiagnosticLog* diagnostics_ = nullptr;
     std::unique_ptr<VirtualPurserControl> purser_;
     std::string purserModuleId_;

@@ -231,6 +231,20 @@ TEST(SpokenTakeoffBriefingEs, StartSequence) {
     EXPECT_EQ(takeoff("arrancamos el uno y luego el uno").count("startSequence"), 0u);
 }
 
+TEST(SpokenTakeoffBriefingEs, TheOtherNamesOfTheBriefingAtTheStartDoNotGetInTheWay) {
+    for (const char* opening : {"briefing de salida", "briefing de despegue"}) {
+        const auto values = takeoff(std::string(opening) + " pista en uso dos siete izquierda flaps cinco packs apagados");
+        EXPECT_EQ(values.at("runway"), "27L") << opening;
+        EXPECT_EQ(values.at("flaps"), "5") << opening;
+        EXPECT_EQ(values.at("packs"), "OFF") << opening;
+    }
+    for (const char* opening : {"briefing de aproximacion", "briefing de llegada"}) {
+        const auto values = approach(std::string(opening) + " ils pista dos siete derecha minimos doscientos pies");
+        EXPECT_EQ(values.at("approach"), "ILS") << opening;
+        EXPECT_EQ(values.at("runway"), "27R") << opening;
+    }
+}
+
 TEST(SpokenTakeoffBriefingEs, AntiIceAndLandingElevation) {
     EXPECT_EQ(takeoff("antihielo motores y alas").at("antiIce"), "ENG+WING");
     EXPECT_EQ(takeoff("anti hielo solo motor").at("antiIce"), "ENG");

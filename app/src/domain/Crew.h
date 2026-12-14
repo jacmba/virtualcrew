@@ -34,8 +34,37 @@ public:
      */
     CrewOutput update(TimeMs now, const VariableReader& aircraft, Seat virtualSeat, bool speaking = false);
 
-    /** A button press of the pilot flying */
+    /**
+     * A button press of the pilot flying. The secondary button calls the go-around while it is available
+     * (goAroundAvailable()), also over a checklist being read (but not over a discrepancy, which it skips).
+     */
     CrewOutput handle(CrewInput input, TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
+
+    /** An order of a procedure the pilot flying can give out of sequence now (voice recognition) */
+    struct FreeOrder {
+        std::string procedure;
+        std::string id;
+        PhraseId phrase;
+    };
+    /** The orders that can be given now besides what the primary button does (none while a checklist is read) */
+    [[nodiscard]] std::vector<FreeOrder> freeOrders(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
+    /** The pilot flying gives one of freeOrders() by voice; empty if it is not possible now */
+    CrewOutput giveFreeOrder(const std::string& procedure, const std::string& id, TimeMs now,
+                             const VariableReader& aircraft, Seat virtualSeat);
+    /** The go-around can be called now (see Sop::goAroundAvailable) */
+    [[nodiscard]] bool goAroundAvailable(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
+    /** What the pilot flying says to call the go-around by voice */
+    [[nodiscard]] std::vector<PhraseId> goAroundPhrases() const { return sop_->goAroundPhrases(); }
+    /**
+     * The pilot flying calls the go-around ("go around, flaps"): the crew goes to the go-around phase, drops what it was
+     * doing (the landing checklist) and gives the first order of the procedure (the flaps one step up). Empty if it is
+     * not available.
+     */
+    CrewOutput goAround(TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
+    /** At the minimums the pilot flying can say "continue" (see Sop::minimumsContinueAvailable) */
+    [[nodiscard]] bool minimumsContinueAvailable(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
+    /** "Continue" at the minimums: the pilot monitoring answers "check". Empty if it is not available. */
+    CrewOutput continueAtMinimums(TimeMs now, const VariableReader& aircraft, Seat virtualSeat);
 
     /** Starts a flight with the cockpit preparation (Idle → Preflight); false if a flight is in progress */
     bool startFlight(TimeMs now);
@@ -134,6 +163,7 @@ private:
     [[nodiscard]] SopContext context(TimeMs now, const VariableReader& aircraft, Seat virtualSeat) const;
     void enterPhase(FlightPhase phase, const SopContext& context, CrewOutput& output, bool forced = false);
     void executePrimary(const PrimaryAction& action, const SopContext& context, CrewOutput& output);
+    CrewOutput callGoAround(const SopContext& context);
     void startFlow(const std::string& id, TimeMs now);
     void updatePreflight(TimeMs now);
     /** Takes the checklist the runner has finished: it is complete when its last phrase has been said */

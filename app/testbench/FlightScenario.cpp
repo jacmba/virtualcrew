@@ -94,6 +94,15 @@ void FlightScenario::setHold(Step step, bool hold) {
     holds_ = hold ? (holds_ | bit) : (holds_ & ~bit);
 }
 
+void FlightScenario::goAround() {
+    if (step_ != Step::Landing || onGround_ || goAroundClimb_) {
+        return;
+    }
+    goAroundClimb_ = true;
+    throttle_ = 95.0;
+    publish();
+}
+
 void FlightScenario::parkWithEnginesRunning() {
     enter(Step::Parked);
     setEngines(true);
@@ -204,6 +213,7 @@ void FlightScenario::enter(Step step) {
     step_ = step;
     elapsed_ = 0.0;
     rolloutSpoilers_ = false;
+    goAroundClimb_ = false;
     speedbrakeHandle_ = 0.0;
     reversers_ = 0.0;
     selectedAltitude_ = step == Step::Approach || step == Step::Landing ? APPROACH_SELECTED_ALTITUDE : CRUISE_ALTITUDE;
@@ -390,7 +400,18 @@ void FlightScenario::tick(qint64 elapsedMs) {
             break;
         }
         case Step::Landing:
-            if (!onGround_) {
+            if (goAroundClimb_) {
+                verticalSpeed_ = approach(verticalSpeed_, GO_AROUND_RATE, 1500.0 * dt);
+                ias_ = groundSpeed_ = approach(ias_, 170.0, 3.0 * dt);
+                radioAltitude_ += verticalSpeed_ / 60.0 * dt;
+                if (radioAltitude_ >= GO_AROUND_TOP) {  // the second approach
+                    radioAltitude_ = GO_AROUND_TOP;
+                    verticalSpeed_ = FLARE_RATE;
+                    ias_ = groundSpeed_ = APPROACH_SPEED;
+                    throttle_ = 30.0;
+                    goAroundClimb_ = false;
+                }
+            } else if (!onGround_) {
                 ias_ = groundSpeed_ = approach(ias_, FINAL_SPEED, 1.0 * dt);
                 radioAltitude_ += verticalSpeed_ / 60.0 * dt;
                 if (radioAltitude_ <= 0.0) {  // touchdown: speedbrakes up, reversers
@@ -434,7 +455,9 @@ double FlightScenario::fenixThrustLever() const {
         case Step::TakeoffRoll: return takeoffDetent_;
         case Step::InitialClimb: return radioAltitude_ < A320_THRUST_REDUCTION_RA ? takeoffDetent_ : CLIMB;
         case Step::Cruise: return CLIMB;
-        case Step::Landing: return onGround_ && reversers_ > 0.0 ? REVERSE : IDLE;
+        case Step::Landing:
+            if (goAroundClimb_) return takeoffDetent_;
+            return onGround_ && reversers_ > 0.0 ? REVERSE : IDLE;
         default: return IDLE;
     }
 }

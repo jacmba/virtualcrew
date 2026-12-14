@@ -37,6 +37,11 @@ struct VoiceHeard {
         Dictation,
         /** Understood: an order of the autopilot panel (FCU/MCP), `text` is what was said */
         Order,
+        /**
+         * Understood: a command of the approach the captain gives without the crew offering it (go around, continue at the
+         * minimums, the gear down), `text` is the phrase as it was given to setCommandPhrases()
+         */
+        Command,
     };
 
     std::string text;
@@ -47,7 +52,7 @@ struct VoiceHeard {
 
     [[nodiscard]] bool accepted() const { return outcome == Outcome::NoAction || outcome == Outcome::Primary ||
                                           outcome == Outcome::BriefingStart || outcome == Outcome::Dictation ||
-                                          outcome == Outcome::Order;
+                                          outcome == Outcome::Order || outcome == Outcome::Command;
     }
     /** One line for the logs: text (confidence), verdict */
     [[nodiscard]] std::string describe() const;
@@ -102,6 +107,13 @@ public:
      * started.
      */
     void setBriefingPhrases(const std::vector<RecognizedPhrase>& phrases);
+
+    /**
+     * The commands the captain can give now besides what the primary button does (any case, punctuation is dropped):
+     * "go around, flaps", "continue", "gear down". In the grammar next to the primary ones, reported as
+     * VoiceHeard::Outcome::Command with the text of the phrase; a phrase that is also a primary one is the primary.
+     */
+    void setCommandPhrases(const std::vector<RecognizedPhrase>& phrases);
 
     /**
      * The orders of the autopilot panel the captain can say (any case, punctuation is dropped): in the grammar of their
@@ -174,6 +186,7 @@ private:
     std::vector<Entry> primary_;
     std::vector<std::string> shown_;
     std::vector<Entry> briefing_;
+    std::vector<Entry> commands_;
     std::vector<Entry> global_;
     /** The orders of the panel by language of the model: what the model is asked for -> the text of the order */
     std::map<std::string, std::unordered_map<std::string, std::string>> orders_;

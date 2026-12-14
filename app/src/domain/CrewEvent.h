@@ -21,6 +21,8 @@ struct CrewEvent {
         CheckStarted,
         Order,
         Briefing,
+        /** A diagnostic note of a check (what the aircraft variables read), for the log file */
+        Note,
     };
 
     TimeMs time = 0;

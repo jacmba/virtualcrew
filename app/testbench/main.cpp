@@ -112,6 +112,7 @@ int main(int argc, char* argv[]) {
     parser.addOption({"no-cabin", "Timeline: the setting \"Cabin crew\" off (to compare with the flight with the cabin crew)."});
     parser.addOption({"no-dispatcher", "Timeline: fly without the dispatcher and the load sheet."});
     parser.addOption({"last-flight", "Timeline: last flight of the day (the aircraft is secured)."});
+    parser.addOption({"go-around", "Timeline: the captain calls one go-around on the short final (gear down), then lands at the second approach."});
     parser.addOption({"listen", "Speech recognition: listens to the microphone and prints every recognition (Ctrl+C quits)."});
     parser.addOption({"listen-file", "Speech recognition: recognizes a WAV file and prints the result and timing.", "wav"});
     parser.addOption({"order", "Autopilot orders by voice: what the parser makes of the given words (e.g. \"heading two seven zero\"), its readback and whether the recognizer grammar offers them. Use with --language.", "words"});
@@ -167,6 +168,7 @@ int main(int argc, char* argv[]) {
         options.night = parser.isSet("night");
         options.ivao = policy == "ivao";
         options.lastFlight = parser.isSet("last-flight");
+        options.goAround = parser.isSet("go-around");
         options.cabinCrew = !parser.isSet("no-cabin");
         options.dispatcher = !parser.isSet("no-dispatcher");
         options.voicesDir = voicesDir;

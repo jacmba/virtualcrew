@@ -41,6 +41,11 @@ public:
 
     [[nodiscard]] domain::PrimaryAction primaryAction(const domain::SopContext& context) const override;
     [[nodiscard]] std::optional<std::string> activeOrderProcedure(const domain::SopContext& context) const override;
+    /** The approach orders (gear down, the next flaps) in any order during the approach, by voice */
+    [[nodiscard]] std::optional<std::string> freeOrderProcedure(const domain::SopContext& context) const override;
+    /** Gear down on the final approach until the touchdown */
+    [[nodiscard]] bool goAroundAvailable(const domain::SopContext& context) const override;
+    [[nodiscard]] bool minimumsContinueAvailable(const domain::SopContext& context) const override;
     [[nodiscard]] domain::BriefingValues briefingVariables(domain::BriefingKind kind,
                                                            domain::BriefingValues values) const override;
     [[nodiscard]] domain::Utterances briefingSpeech(domain::BriefingKind kind, const domain::BriefingValues& values,

@@ -1,6 +1,9 @@
 #pragma once
 
+#include <deque>
+#include <map>
 #include <string>
+#include <utility>
 
 #include "domain/Sop.h"
 
@@ -8,16 +11,27 @@ namespace vc::a32x {
 
 inline const std::string BRAKE_CHECK_ID = "brakeCheck";
 
-/** Pedal travel from which a brake pedal counts as pressed */
-inline constexpr double BRAKE_CHECK_PRESSURE = 0.3;
+/**
+ * Pedal travel from which a brake pedal counts as pressed: a short press is enough (in the flight of 2026-12-13 a short press
+ * did not count at 30 percent: the axis curve of the simulator or the scale of the variable)
+ */
+inline constexpr double BRAKE_CHECK_PRESSURE = 0.15;
+/** Fallback when the pedals show nothing: the ground speed drops by this much (knots) ... */
+inline constexpr double BRAKE_CHECK_DECELERATION = 3.0;
+/** ... within this time (milliseconds) */
+inline constexpr domain::TimeMs BRAKE_CHECK_DECELERATION_WINDOW_MS = 2000;
 
 /**
  * Brake check at the start of the taxi, Airbus style: the pilot flying announces "Brake check" and presses the brake
  * pedals; the pilot monitoring watches the brake pressure indicator and answers "Pressure zero" once both pedals have been
- * pressed at least 30 percent (the pressure on the triple indicator is zero when the pedals are released and the
- * alternate braking is not needed). The secondary button ends the check.
+ * pressed (BRAKE_CHECK_PRESSURE, a short press; each pedal at some moment of the check, not necessarily together). The
+ * secondary button ends the check.
  *
- * The pedals are the stock brake position and the Fenix pedal input, both unverified in the simulator (A32xVariables.h).
+ * The pedals are the stock brake position (also the per-wheel EX1 one) and the Fenix pedal input, all UNVERIFIED in the
+ * simulator (A32xVariables.h): the peak values read are written once to the log (takeNote) so that the next flight tells
+ * the real scale. If the variables show nothing, a clear deceleration of the aircraft (BRAKE_CHECK_DECELERATION in
+ * BRAKE_CHECK_DECELERATION_WINDOW_MS) counts as the brake check done: the aircraft has been braked, on both sides as far as
+ * can be told.
  */
 class A32xBrakeCheck final : public domain::InteractiveCheck {
 public:
@@ -28,12 +42,23 @@ public:
     void reset() override;
     [[nodiscard]] bool running() const override { return running_; }
     [[nodiscard]] bool done() const override { return done_; }
+    std::string takeNote() override;
 
 private:
+    /** The note of the log: how the check ended and what the pedals read */
+    void note(const std::string& how);
+
     bool running_ = false;
     bool done_ = false;
     bool leftPressed_ = false;
     bool rightPressed_ = false;
+    double leftPeak_ = 0.0;
+    double rightPeak_ = 0.0;
+    bool leftSeen_ = false;
+    bool rightSeen_ = false;
+    std::deque<std::pair<domain::TimeMs, double>> speeds_;
+    std::map<std::string, double> rawPeaks_;
+    std::string note_;
 };
 
 }  // namespace vc::a32x

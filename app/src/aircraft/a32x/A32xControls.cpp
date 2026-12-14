@@ -206,6 +206,15 @@ Gestures apuBleed(bool on) {
     return set(var::ApuBleed, on ? position::On : position::Off);
 }
 
+Gestures engineAntiIce(bool on) {
+    return separately({set(var::Engine1AntiIce, on ? position::On : position::Off),
+                       set(var::Engine2AntiIce, on ? position::On : position::Off)});  // unverified
+}
+
+Gestures wingAntiIce(bool on) {
+    return set(var::WingAntiIce, on ? position::On : position::Off);  // unverified
+}
+
 Gestures tcasMode(int mode) {
     return set(var::TcasMode, mode);
 }
@@ -344,16 +353,19 @@ bool starting(const VariableReader& aircraft) {
 
 namespace {
 
-/** A pedal reading as a fraction: the stock simvar is 0..1, a Fenix input could be a percentage (0..100) or 0..32767 */
-std::optional<double> pedal(const VariableReader& aircraft, std::string_view stock, std::string_view fenix) {
+/**
+ * A pedal reading as a fraction: the stock simvar is 0..1, a Fenix input could be a percentage (0..100), an axis of
+ * 0..16383 (the positive half of the SimConnect axis) or 0..32767. UNVERIFIED scales: the larger reading wins
+ */
+std::optional<double> pedal(const VariableReader& aircraft, std::initializer_list<std::string_view> names) {
     std::optional<double> result;
-    for (const auto name : {stock, fenix}) {
+    for (const auto name : names) {
         double read = aircraft.read(name);
         if (std::isnan(read)) {
             continue;
         }
         if (read > 100.0) {
-            read /= 32767.0;
+            read /= read <= 16384.0 ? 16383.0 : 32767.0;
         } else if (read > 1.5) {
             read /= 100.0;
         }
@@ -365,11 +377,11 @@ std::optional<double> pedal(const VariableReader& aircraft, std::string_view sto
 }  // namespace
 
 std::optional<double> brakeLeft(const VariableReader& aircraft) {
-    return pedal(aircraft, var::BrakeLeft, var::FenixBrakeLeft);
+    return pedal(aircraft, {var::BrakeLeft, var::BrakeLeftEx1, var::FenixBrakeLeft});
 }
 
 std::optional<double> brakeRight(const VariableReader& aircraft) {
-    return pedal(aircraft, var::BrakeRight, var::FenixBrakeRight);
+    return pedal(aircraft, {var::BrakeRight, var::BrakeRightEx1, var::FenixBrakeRight});
 }
 
 bool apuAvailable(const VariableReader& aircraft) {
@@ -646,6 +658,12 @@ std::optional<double> briefedMinimums(const VariableReader& aircraft) {
 
 bool briefedPacksOff(const VariableReader& aircraft) {
     return aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::PacksOff)) > 0.5;
+}
+
+int briefedAntiIce(const VariableReader& aircraft) {
+    const double value = aircraft.read(domain::briefingVariable(domain::BriefingKind::Takeoff, briefed::AntiIce));
+    return std::isnan(value) ? antiIce::Off
+                             : std::clamp(static_cast<int>(std::lround(value)), antiIce::Off, antiIce::EngineAndWing);
 }
 
 bool lastFlight(const VariableReader& aircraft) {

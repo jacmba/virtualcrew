@@ -5,7 +5,7 @@ The user manual of Virtual Crew, in English and in Spanish, is an HTML document 
 ## Build
 
 ```powershell
-python docs\manual\build_manual.py [--lang en|es] [--output build\manual\VirtualCrew-Manual.pdf] [--version 0.8.0] [--browser <path>]
+python docs\manual\build_manual.py [--lang en|es] [--output build\manual\VirtualCrew-Manual.pdf] [--version 1.0.0] [--browser <path>]
 ```
 
 - Python 3 standard library only; no packages to install.
@@ -58,6 +58,11 @@ python docs\manual\capture_screenshots.py [--only main,settings,web,installer] [
 
 - Each chapter is a `<section class="chapter" id="...">` with one `<h1>`; chapters start on a new page and are numbered
   automatically. Sections are `<h2>` (numbered automatically), sub-sections `<h3>`.
+- The first chapters are generic (they describe what is the same for every aircraft); what is particular to each aircraft goes in an
+  appendix, `<section class="chapter" id="b737" data-appendix>`: the attribute `data-appendix` makes it lettered (Appendix A, B...) in the
+  chapter heading, the section numbers (A.1, A.2...) and the table of contents, and it does not count as a numbered chapter. All the appendices have the same
+  structure (roles, flight at a glance, phase by phase, flows, checklists, callouts, briefings, autoflight, cabin crew and particulars): to add an
+  aircraft, copy the last appendix and keep the sections in that order. The autoflight phrases are listed (and derived from the code) in the chapter *Autoflight commands*.
 - Helpers: `<span class="btn">PRIMARY</span>` (`btn sec`, `btn danger`), `<kbd>`, `<span class="mono">` for paths,
   `<div class="note|tip|warn">`, `<div class="phase">` cards in the flight walkthrough, column widths `w20`... on `<th>`.
 - Figures: `<figure id="fig-x"><img src="images/screens/x.png" alt="..."><figcaption>Figure #. Text</figcaption></figure>`; the build numbers

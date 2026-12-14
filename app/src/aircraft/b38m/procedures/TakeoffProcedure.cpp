@@ -44,6 +44,9 @@ constexpr double GEAR_PLACARD = 270.0;
 /** "Gear down, flaps 15": the flaps are set this long after the gear lever, the speedbrake armed after the flaps */
 constexpr int FLAPS_AFTER_GEAR_MS = 1500;
 constexpr int SPEEDBRAKE_AFTER_FLAPS_MS = 1000;
+/** Lanes of the orders of the approach: the flaps in sequence, the gear down at any time (voice recognition) */
+const std::string FLAPS_LANE = "flaps";
+const std::string GEAR_LANE = "gear";
 
 using state::airborne;
 using state::flapsIndex;
@@ -88,7 +91,7 @@ OrderStep retractFlaps(const std::string& id, const PhraseId& phrase, int index)
 
 /** Flaps extension order: available below the placard speed, done once the flaps are at or beyond the position */
 OrderStep extendFlaps(const std::string& id, const PhraseId& phrase, int index, double placard) {
-    return OrderStep{
+    OrderStep step{
         id,
         [placard](const VariableReader& a) { return ias(a) <= placard; },
         [index](const VariableReader& a) { return flapsIndex(a) >= index; },
@@ -97,6 +100,21 @@ OrderStep extendFlaps(const std::string& id, const PhraseId& phrase, int index, 
         PhraseId("checkSpeed"),
         setFlaps(index),
     };
+    // the flaps stay in sequence, the gear down may come before them (voice recognition)
+    step.lane = FLAPS_LANE;
+    return step;
+}
+
+/** The speedbrake armed one second after the previous gesture, if it is not armed already */
+void armSpeedbrake(const VariableReader& aircraft, Gestures& gestures) {
+    if (aircraft.isOn(var::SpeedbrakeArmed)) {
+        return;
+    }
+    auto speedbrake = controls::speedbrakeArm(true);
+    if (!gestures.empty()) {
+        speedbrake.front().pauseBeforeMs = SPEEDBRAKE_AFTER_FLAPS_MS;
+    }
+    gestures.insert(gestures.end(), speedbrake.begin(), speedbrake.end());
 }
 
 OrderStep gearUpOrder() {
@@ -195,27 +213,57 @@ domain::Procedure approachProcedure() {
 
     procedure.steps.emplace_back(extendFlaps("flapsOne", "flapsOne", flaps::One, FLAPS_1_5_PLACARD));
     procedure.steps.emplace_back(extendFlaps("flapsFive", "flapsFive", flaps::Five, FLAPS_1_5_PLACARD));
-    procedure.steps.emplace_back(OrderStep{
-        "gearDownFlapsFifteen",
-        [](const VariableReader& a) { return ias(a) <= std::min(GEAR_PLACARD, FLAPS_15_PLACARD); },
-        [](const VariableReader& a) { return state::gearDown(a) && flapsIndex(a) >= flaps::Fifteen; },
-        "gearDownFlapsFifteen",
-        confirm("gearDownFlapsFifteen"),
-        PhraseId("checkSpeed"),
-        [](const VariableReader& a) {
-            // gear first, then the flaps, the speedbrake last: one gesture after the other
-            Gestures gestures = controls::gearDown();
-            if (flapsIndex(a) < flaps::Fifteen) {
-                auto flaps = controls::flaps(flaps::Fifteen);
-                flaps.front().pauseBeforeMs = FLAPS_AFTER_GEAR_MS;
-                gestures.insert(gestures.end(), flaps.begin(), flaps.end());
-            }
-            auto speedbrake = controls::speedbrakeArm(true);
-            speedbrake.front().pauseBeforeMs = SPEEDBRAKE_AFTER_FLAPS_MS;
-            gestures.insert(gestures.end(), speedbrake.begin(), speedbrake.end());
-            return gestures;
-        },
-    });
+    {
+        // "Gear down, flaps fifteen"; "flaps fifteen" once the gear was lowered earlier (voice recognition)
+        const auto phraseFor = [](const VariableReader& a) {
+            return PhraseId(state::gearDown(a) ? "flapsFifteen" : "gearDownFlapsFifteen");
+        };
+        OrderStep step{
+            "gearDownFlapsFifteen",
+            [](const VariableReader& a) { return ias(a) <= std::min(GEAR_PLACARD, FLAPS_15_PLACARD); },
+            [](const VariableReader& a) { return state::gearDown(a) && flapsIndex(a) >= flaps::Fifteen; },
+            "gearDownFlapsFifteen",
+            [phraseFor](const VariableReader& a) { return std::optional<PhraseId>(phraseFor(a)); },
+            PhraseId("checkSpeed"),
+            [](const VariableReader& a) {
+                // gear first, then the flaps, the speedbrake last: one gesture after the other
+                Gestures gestures;
+                if (!state::gearDown(a)) {
+                    gestures = controls::gearDown();
+                }
+                if (flapsIndex(a) < flaps::Fifteen) {
+                    auto flaps = controls::flaps(flaps::Fifteen);
+                    if (!gestures.empty()) {
+                        flaps.front().pauseBeforeMs = FLAPS_AFTER_GEAR_MS;
+                    }
+                    gestures.insert(gestures.end(), flaps.begin(), flaps.end());
+                }
+                armSpeedbrake(a, gestures);
+                return gestures;
+            },
+        };
+        step.orderFor = phraseFor;
+        step.lane = FLAPS_LANE;
+        procedure.steps.emplace_back(std::move(step));
+    }
+    {
+        // the gear down alone, whenever the pilot flying wants it (energy management): the speedbrake is armed with it
+        OrderStep gear{
+            "gearDown",
+            [](const VariableReader& a) { return airborne(a) && ias(a) <= GEAR_PLACARD; },
+            [](const VariableReader& a) { return state::gearDown(a); },
+            "gearDown",
+            confirm("gearDown"),
+            PhraseId("checkSpeed"),
+            [](const VariableReader& a) {
+                Gestures gestures = controls::gearDown();
+                armSpeedbrake(a, gestures);
+                return gestures;
+            },
+        };
+        gear.lane = GEAR_LANE;
+        procedure.extraOrders.push_back(std::move(gear));
+    }
     // the landing flaps as briefed: 30 (default) or 40
     auto flapsThirty = extendFlaps("flapsThirty", "flapsThirty", flaps::Thirty, FLAPS_30_PLACARD);
     flapsThirty.done = [](const VariableReader& a) {
@@ -268,6 +316,7 @@ std::string orderLabel(const std::string& orderId) {
         {"flapsOne", "Flaps 1"},
         {"flapsUp", "Flaps up"},
         {"gearDownFlapsFifteen", "Gear down, flaps 15"},
+        {"gearDown", "Gear down"},
         {"flapsThirty", "Flaps 30"},
         {"flapsForty", "Flaps 40"},
         {"goAroundFlapsFifteen", "Go-around, flaps 15"},

@@ -48,6 +48,8 @@ Not to be reviewed: numbers, ICAO alphabet and runway sides. They are listed at 
 | goAroundFlapsFifteen | ES | Motor y al aire, flaps quince. | |
 | reject | ES | ¡Abortar! | |
 | checkSpeed | ES | Comprueba velocidad. | |
+| speedCheck | EN | Speed check. (Fenix, before the flaps readback: "Speed check, flaps uno") | Spid chek. |
+| minimumsContinue | ES | A la vista, sigo. (the captain says it at the minimums, "sigo" is accepted too; the first officer answers "Check") | |
 | starterCutout | EN | Starter cutout. | Estárter cátaut. |
 | oneThousandToGo | ES | Mil para nivelar. | |
 | localizerAlive | ES | Localizador vivo. | |

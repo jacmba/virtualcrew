@@ -173,6 +173,8 @@ std::optional<double> vr(const domain::VariableReader& aircraft);
 int briefedTakeoffFlaps(const domain::VariableReader& aircraft);
 /** Flaps index for the landing as briefed (30 by default) */
 int briefedLandingFlaps(const domain::VariableReader& aircraft);
+/** Minimums of the approach briefing in feet, nullopt if not briefed */
+std::optional<double> briefedMinimums(const domain::VariableReader& aircraft);
 /** All the ON/OFF switches are on (0), or all off (1); false if unknown */
 bool switchesOn(const domain::VariableReader& aircraft, std::initializer_list<std::string_view> variables);
 bool switchesOff(const domain::VariableReader& aircraft, std::initializer_list<std::string_view> variables);

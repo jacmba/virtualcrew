@@ -47,6 +47,9 @@ inline constexpr std::string_view Reverser2 = "A:TURB ENG REVERSE NOZZLE PERCENT
 /** Brake pedals, 0..1 (percent over 100). UNVERIFIED: the Fenix may not drive the stock brake position simvars */
 inline constexpr std::string_view BrakeLeft = "A:BRAKE LEFT POSITION";
 inline constexpr std::string_view BrakeRight = "A:BRAKE RIGHT POSITION";
+/** The same per wheel group (EX1), another way to see the pedals if the first one stays at zero. UNVERIFIED */
+inline constexpr std::string_view BrakeLeftEx1 = "A:BRAKE LEFT POSITION EX1";
+inline constexpr std::string_view BrakeRightEx1 = "A:BRAKE RIGHT POSITION EX1";
 /** Control surfaces, -1..+1 (percent over 100). Unverified signs: elevator + is down, aileron + is right, rudder + is right */
 inline constexpr std::string_view ElevatorPosition = "A:ELEVATOR POSITION";
 inline constexpr std::string_view AileronPosition = "A:AILERON POSITION";
@@ -281,6 +284,8 @@ inline constexpr const char* TransitionLevel = "transitionLevel";
 inline constexpr const char* TakeoffConf = "conf";
 /** Takeoff briefing: packs OFF for the takeoff (1) or ON (0, default) */
 inline constexpr const char* PacksOff = "packsOff";
+/** Takeoff briefing: anti-ice after start, antiIce:: (OFF if not briefed) */
+inline constexpr const char* AntiIce = "antiIce";
 /** Approach briefing: landing configuration as the flaps lever position: 3 (CONF 3) or 4 (CONF FULL, default) */
 inline constexpr const char* LandingConf = "conf";
 /** Approach briefing: landing autobrake 1 LO, 2 MED, 3 MAX (none: not touched) */
@@ -288,6 +293,13 @@ inline constexpr const char* Autobrake = "autobrake";
 /** Approach briefing: last flight of the day, 1 (the aircraft is secured) or 0 */
 inline constexpr const char* LastFlight = "lastFlight";
 }  // namespace briefed
+
+/** Anti-ice after start as briefed (briefed::AntiIce): OFF, ENG (engines 1 and 2), ENG+WING */
+namespace antiIce {
+inline constexpr int Off = 0;
+inline constexpr int Engine = 1;
+inline constexpr int EngineAndWing = 2;
+}  // namespace antiIce
 
 /** Position values of the Fenix switches */
 namespace position {

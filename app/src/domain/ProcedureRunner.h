@@ -31,7 +31,27 @@ public:
     /** Identifier of the next order the primary button gives, if the procedure is running */
     [[nodiscard]] std::optional<std::string> nextOrderId() const;
     /** Phrase the pilot flying says to give the next order (what the primary button stands for), if any */
-    [[nodiscard]] std::optional<PhraseId> nextOrderPhrase() const;
+    [[nodiscard]] std::optional<PhraseId> nextOrderPhrase(const VariableReader& aircraft) const;
+
+    /** An order the pilot flying can give now out of sequence (voice recognition) */
+    struct FreeOrder {
+        std::string id;
+        PhraseId phrase;
+        bool operator==(const FreeOrder&) const = default;
+    };
+    /**
+     * The orders that can be given now besides the primary button's: the pending ones of a lane that has no pending order
+     * before them (the gear down before the next flaps, never the flaps two before the flaps one) and the extra orders of
+     * the procedure that are not done. Those not possible yet (too fast) are included: the answer is "check speed".
+     */
+    [[nodiscard]] std::vector<FreeOrder> freeOrders(const VariableReader& aircraft) const;
+    /** The pilot flying gives the free order `id` (one of freeOrders()); empty if it is not one */
+    CrewOutput giveFreeOrder(const std::string& id, const VariableReader& aircraft);
+    /**
+     * The order of the current step is given now, whatever the primary button would do: only when the procedure is at
+     * an order step that is not done and possible (the go-around called by the pilot flying). Empty otherwise.
+     */
+    CrewOutput giveCurrentOrder(const VariableReader& aircraft);
     [[nodiscard]] std::optional<std::string> currentStepId() const;
     /** The next order can be given now (always true for an order without condition) */
     [[nodiscard]] bool nextOrderAvailable(const VariableReader& aircraft) const;

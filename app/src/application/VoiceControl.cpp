@@ -21,6 +21,7 @@ std::string VoiceHeard::describe() const {
         case Outcome::BriefingStart: verdict = "accepted, briefing requested"; break;
         case Outcome::Dictation: verdict = "dictation"; break;
         case Outcome::Order: verdict = "accepted, autopilot order"; break;
+        case Outcome::Command: verdict = "accepted, command"; break;
     }
     char confidenceText[16];
     std::snprintf(confidenceText, sizeof confidenceText, "%.2f", confidence);
@@ -76,6 +77,7 @@ void VoiceControl::configure(const Settings& settings) {
         shown_.clear();
         grammar_.clear();
         briefing_.clear();
+        commands_.clear();
         global_.clear();
         orders_.clear();
         ordersKey_.clear();
@@ -210,6 +212,21 @@ void VoiceControl::setBriefingPhrases(const std::vector<RecognizedPhrase>& phras
     rebuildGrammar();
 }
 
+void VoiceControl::setCommandPhrases(const std::vector<RecognizedPhrase>& phrases) {
+    std::vector<Entry> entries;
+    for (const auto& phrase : phrases) {
+        auto entry = makeEntry(phrase);
+        if (!entry.text.empty() && phrase.recognized && std::find(entries.begin(), entries.end(), entry) == entries.end()) {
+            entries.push_back(std::move(entry));
+        }
+    }
+    if (entries == commands_) {
+        return;
+    }
+    commands_ = std::move(entries);
+    rebuildGrammar();
+}
+
 void VoiceControl::setOrderPhrases(const std::vector<RecognizedPhrase>& phrases, const std::string& key) {
     if (!key.empty() && key == ordersKey_) {
         return;
@@ -253,7 +270,7 @@ void VoiceControl::rebuildGrammar() {
         const auto has = [&language](const std::vector<Entry>& entries) {
             return std::any_of(entries.begin(), entries.end(), [&](const Entry& e) { return e.language == language; });
         };
-        return has(primary_) || has(briefing_);
+        return has(primary_) || has(briefing_) || has(commands_);
     };
     if (defaultLanguage() != "en" && listensTo("en")) {
         addGlobal("en");
@@ -266,7 +283,7 @@ void VoiceControl::rebuildGrammar() {
             grammar[language].push_back(spelled);
         }
     };
-    for (const auto* entries : {&primary_, &briefing_, &global_}) {
+    for (const auto* entries : {&primary_, &briefing_, &commands_, &global_}) {
         for (const auto& entry : *entries) {
             add(entry.language, entry.spelled);
         }
@@ -309,6 +326,7 @@ const VoiceControl::Entry* VoiceControl::find(const std::string& heard, const st
     const std::pair<const std::vector<Entry>*, VoiceHeard::Outcome> lists[] = {
         {&primary_, VoiceHeard::Outcome::Primary},
         {&briefing_, VoiceHeard::Outcome::BriefingStart},
+        {&commands_, VoiceHeard::Outcome::Command},
         {&global_, VoiceHeard::Outcome::NoAction}};
     for (const auto& [entries, kind] : lists) {
         for (const auto& entry : *entries) {

@@ -325,6 +325,79 @@ TEST_F(VoiceControlTest, TheFlightControlCheckIsHeardWithUnknownWordsAroundItInE
     EXPECT_EQ(results[4].outcome, Outcome::Unknown);
 }
 
+TEST(SpeechWords, TheBriefingsHaveTwoNamesInSpanish) {
+    const auto contains = [](const std::vector<std::string>& list, const std::string& text) {
+        return std::find(list.begin(), list.end(), text) != list.end();
+    };
+    const auto departure = app::briefingStartPhrases("es", true);
+    EXPECT_TRUE(contains(departure, "preparado para el briefing de salida"));
+    EXPECT_TRUE(contains(departure, "est\xC3\xA1s listo para el briefing de despegue"));
+    EXPECT_FALSE(contains(departure, "preparado para el briefing de llegada"));
+    const auto approach = app::briefingStartPhrases("es", false);
+    EXPECT_TRUE(contains(approach, "preparado para el briefing de aproximaci\xC3\xB3n"));
+    EXPECT_TRUE(contains(approach, "listo para el briefing de llegada"));
+    EXPECT_FALSE(contains(approach, "preparado para el briefing de despegue"));
+    // English has its own, unchanged
+    EXPECT_EQ(app::briefingStartPhrases("en", true).size(), 2u);
+
+    const auto closing = app::briefingCompletion("es", true);
+    EXPECT_EQ(closing.say, "briefing de salida completado");
+    EXPECT_TRUE(contains(closing.alsoAccepted, "briefing de salida completo"));
+    EXPECT_TRUE(contains(closing.alsoAccepted, "briefing de despegue completado"));
+    EXPECT_TRUE(contains(closing.alsoAccepted, "briefing de despegue completo"));
+    EXPECT_FALSE(contains(closing.alsoAccepted, closing.say));
+    const auto arrival = app::briefingCompletion("es", false);
+    EXPECT_EQ(arrival.say, "briefing de aproximaci\xC3\xB3n completado");
+    EXPECT_TRUE(contains(arrival.alsoAccepted, "briefing de llegada completado"));
+    EXPECT_TRUE(contains(arrival.alsoAccepted, "briefing de llegada completo"));
+}
+
+TEST(SpeechWords, TheTakeoffCallIsAlsoSaidTakeoffInSpanishOnly) {
+    const auto spanish = app::orderPhraseVariants("takeoff", "es");
+    ASSERT_EQ(spanish.size(), 1u);
+    EXPECT_EQ(spanish.front().text, "takeoff");
+    EXPECT_EQ(spanish.front().language, "en");  // the English model hears it
+    EXPECT_TRUE(spanish.front().recognized);
+    EXPECT_TRUE(app::orderPhraseVariants("takeoff", "en").empty());
+    EXPECT_TRUE(app::orderPhraseVariants("gearUp", "es").empty());
+}
+
+TEST_F(VoiceControlSpanishTest, TheTakeoffIsHeardAsDespegueOrTakeoff) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Despegue.", "es")}, app::orderPhraseVariants("takeoff", "es"));
+    // the grammar of each model: the Spanish word for the Spanish model, the English word for the English one
+    EXPECT_NE(std::find(recognizer.grammars.at("es").begin(), recognizer.grammars.at("es").end(), "despegue"),
+              recognizer.grammars.at("es").end());
+    EXPECT_NE(std::find(recognizer.grammars.at("en").begin(), recognizer.grammars.at("en").end(), "takeoff"),
+              recognizer.grammars.at("en").end());
+    recognizer.hear("despegue", 0.9, "es");
+    recognizer.hear("takeoff", 0.9, "en");
+    recognizer.hear("take off", 0.9, "en");
+    const auto results = control.poll();
+    ASSERT_EQ(results.size(), 3u);
+    EXPECT_EQ(results[0].outcome, Outcome::Primary);
+    EXPECT_EQ(results[1].outcome, Outcome::Primary);
+    EXPECT_EQ(results[2].outcome, Outcome::Unknown);
+}
+
+TEST_F(VoiceControlTest, TheBrakeCheckIsHeardWithRepeatedWordsAndUnknownWordsAroundIt) {
+    control.setPrimaryPhrases({app::RecognizedPhrase("Brake check", "en")}, app::actionLabelVariants("brake check", "en"));
+    // the results of the flight of 2026-12-13 and the like
+    for (const char* heard : {"brake check", "brake brake check", "[unk] brake check", "brake check [unk]", "brakes check",
+                              "brake checked", "[unk] brake brake check [unk]", "brakes brake check"}) {
+        recognizer.hear(heard);
+    }
+    recognizer.hear("[unk] brake [unk]");  // one word is not enough
+    recognizer.hear("flight control check");
+    control.toggleHardMute();
+    const auto results = control.poll();
+    ASSERT_EQ(results.size(), 10u);
+    for (std::size_t i = 0; i < 8; ++i) {
+        EXPECT_EQ(results[i].outcome, Outcome::Primary) << results[i].text;
+    }
+    EXPECT_EQ(results[8].outcome, Outcome::Unknown);
+    EXPECT_EQ(results[9].outcome, Outcome::Unknown);
+}
+
 TEST(SpeechWords, TheUnknownWordsAtTheEndsAreDroppedWhenAPhraseIsLeft) {
     EXPECT_EQ(app::withoutEdgeUnknown("[unk] flight control check [unk]"), "flight control check");
     EXPECT_EQ(app::withoutEdgeUnknown("[unk] [unk] control check"), "control check");

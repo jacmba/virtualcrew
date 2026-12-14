@@ -91,6 +91,12 @@
     "checkSpeed": {
       "text": "Check speed."
     },
+    "speedCheck": {
+      "text": "Speed check."
+    },
+    "minimumsContinue": {
+      "text": "Continue."
+    },
     "starterCutout": {
       "text": "Starter cutout."
     },

@@ -11,6 +11,7 @@
 }
 
 h1::before { content: "Cap\00edtulo " counter(chapter); }
+section[data-appendix] h1::before { content: "Ap\00e9ndice " counter(appendix, upper-alpha); }
 .note::before { content: "Nota"; }
 .tip::before { content: "Consejo"; }
 .warn::before { content: "Importante"; }

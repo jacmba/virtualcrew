@@ -121,6 +121,18 @@ public:
 
     void settle() { run(75000); }  // the longest flow (after landing) lasts about a minute
 
+    /** The pilot flying gives an order of the approach out of sequence (voice recognition) */
+    void giveFreeOrder(const std::string& id, const std::string& procedure = "approach") {
+        apply(crew_.giveFreeOrder(procedure, id, now_, aircraft_, domain::Seat::FirstOfficer));
+        run(100);
+    }
+    /** "Continue" at the minimums (voice recognition) */
+    void continueAtMinimums() {
+        apply(crew_.continueAtMinimums(now_, aircraft_, domain::Seat::FirstOfficer));
+        run(100);
+    }
+    [[nodiscard]] const domain::VariableReader& aircraft() const { return aircraft_; }
+
     void brief(domain::BriefingKind kind, domain::BriefingValues values) {
         auto output = crew_.performBriefing(kind, values, now_, aircraft_, domain::Seat::FirstOfficer);
         ASSERT_TRUE(output.has_value());
@@ -955,6 +967,59 @@ TEST(A32xFlight, AfterStartLeavesTheFlapsAloneWithoutABriefedConfiguration) {
     EXPECT_TRUE(flight.writes(var::Flaps).empty());
 }
 
+/** After start with the departure briefed with this anti-ice ("" is not briefed) and the switches as they are given */
+void afterStartWithAntiIce(Flight& flight, const char* briefed, double engines, double wing) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.brief(domain::BriefingKind::Takeoff, briefed[0] == '\0'
+                                                    ? domain::BriefingValues{{"conf", "2"}}
+                                                    : domain::BriefingValues{{"conf", "2"}, {"antiIce", briefed}});
+    skipPreflight(flight);
+    flight.set(var::Engine1AntiIce, engines);
+    flight.set(var::Engine2AntiIce, engines);
+    flight.set(var::WingAntiIce, wing);
+    startEngines(flight);
+    flight.settle();
+    ASSERT_EQ(flight.phase(), FlightPhase::AfterStart);
+}
+
+TEST(A32xFlight, TheAfterStartFlowSetsTheBriefedAntiIce) {
+    struct Case {
+        const char* briefed;
+        double engines;
+        double wing;
+    };
+    // the switches start off, but also on (the captain switched them) and the briefed value wins
+    for (const auto& c : {Case{"ENG+WING", 1, 1}, Case{"ENG", 1, 0}, Case{"OFF", 0, 0}, Case{"", 0, 0}}) {
+        for (const double start : {0.0, 1.0}) {
+            Flight flight;
+            afterStartWithAntiIce(flight, c.briefed, start, start);
+            EXPECT_EQ(flight.value(var::Engine1AntiIce), c.engines) << c.briefed << " from " << start;
+            EXPECT_EQ(flight.value(var::Engine2AntiIce), c.engines) << c.briefed << " from " << start;
+            EXPECT_EQ(flight.value(var::WingAntiIce), c.wing) << c.briefed << " from " << start;
+        }
+    }
+}
+
+TEST(A32xFlight, TheAfterStartFlowLeavesTheAntiIceAloneWhenItAlreadyIsAsBriefed) {
+    Flight flight;
+    afterStartWithAntiIce(flight, "ENG", 1, 0);
+    EXPECT_TRUE(flight.writes(var::Engine1AntiIce).empty());
+    EXPECT_TRUE(flight.writes(var::Engine2AntiIce).empty());
+    EXPECT_TRUE(flight.writes(var::WingAntiIce).empty());
+}
+
+TEST(A32xFlight, TheAfterStartChecklistAnswersTheAntiIceAsItIs) {
+    for (const auto& [briefed, answer] : {std::pair<const char*, const char*>{"ENG+WING", "respEnginesAndWingsOn"},
+                                          {"ENG", "respEnginesOn"},
+                                          {"OFF", "respOff"}}) {
+        Flight flight;
+        afterStartWithAntiIce(flight, briefed, 0, 0);
+        ASSERT_EQ(flight.nextAction(), "AFTER START checklist");
+        flight.readChecklist();
+        EXPECT_TRUE(flight.said(std::string("PM:") + answer) || flight.said(std::string("PF:") + answer)) << briefed;
+    }
+}
+
 // --- takeoff ----------------------------------------------------------------------------------------------------------
 
 TEST(A32xFlight, ThrustSetNeedsTheLeversAtTheFlexOrTogaDetent) {
@@ -1561,7 +1626,7 @@ TEST(A32xFlight, TheTaxiChecklistIsOfferedOnlyAfterTheBrakeCheckAndTheFlightCont
     EXPECT_EQ(flight.nextAction(), "LINE-UP checklist");
 }
 
-TEST(A32xFlight, TheBrakeCheckNeedsBothPedalsPressedAtLeastThirtyPercent) {
+TEST(A32xFlight, TheBrakeCheckNeedsBothPedalsPressedAShortPress) {
     a32x::A32xBrakeCheck check;
     domain::VariableSnapshot aircraft;
     Flight flight;
@@ -1576,14 +1641,141 @@ TEST(A32xFlight, TheBrakeCheckNeedsBothPedalsPressedAtLeastThirtyPercent) {
         return phrases;
     };
     using Phrases = std::vector<std::string>;
-    EXPECT_EQ(updateWith(0.2, 0.2), Phrases{});
-    EXPECT_EQ(updateWith(0.6, 0.2), Phrases{});
+    EXPECT_EQ(updateWith(0.1, 0.1), Phrases{});  // a touch, not a press
+    EXPECT_EQ(updateWith(0.6, 0.1), Phrases{});
     EXPECT_TRUE(check.running());
-    EXPECT_EQ(updateWith(0.6, 0.35), Phrases{"pressureZero"});
+    EXPECT_EQ(updateWith(0.0, 0.25), Phrases{"pressureZero"});  // each pedal at some moment, not together
     EXPECT_TRUE(check.done());
     EXPECT_FALSE(check.running());
     check.reset();
     EXPECT_FALSE(check.done());
+}
+
+TEST(A32xFlight, TheBrakeCheckSucceedsWithAShortPressOfTwentyFivePercentOnAnyOfTheVariablesAndScales) {
+    struct Reading {
+        std::string_view left;
+        std::string_view right;
+        double value;
+        const char* what;
+    };
+    const Reading readings[] = {
+        {var::BrakeLeft, var::BrakeRight, 0.25, "stock position 0..1"},
+        {var::BrakeLeftEx1, var::BrakeRightEx1, 0.25, "stock position EX1"},
+        {var::FenixBrakeLeft, var::FenixBrakeRight, 0.25, "Fenix 0..1"},
+        {var::FenixBrakeLeft, var::FenixBrakeRight, 25.0, "Fenix 0..100"},
+        {var::FenixBrakeLeft, var::FenixBrakeRight, 4096.0, "Fenix 0..16383"},
+        {var::FenixBrakeLeft, var::FenixBrakeRight, 8192.0, "Fenix 0..32767"},
+    };
+    for (const auto& reading : readings) {
+        SCOPED_TRACE(reading.what);
+        a32x::A32xBrakeCheck check;
+        domain::VariableSnapshot aircraft;
+        Flight flight;
+        check.start();
+        aircraft.set(reading.left, reading.value);
+        aircraft.set(reading.right, reading.value);
+        const auto output = check.update({0, aircraft, flight.crew().state()});
+        ASSERT_EQ(output.speech.size(), 1u);
+        EXPECT_EQ(output.speech.front().phrase, "pressureZero");
+        EXPECT_TRUE(check.done());
+        // what the pedals read goes to the log once, to learn the real scale of the variables
+        const auto note = check.takeNote();
+        EXPECT_NE(note.find("Brake check done by the pedals"), std::string::npos) << note;
+        EXPECT_NE(note.find("UNVERIFIED"), std::string::npos);
+        EXPECT_TRUE(check.takeNote().empty());
+    }
+}
+
+TEST(A32xFlight, TheBrakeCheckAcceptsAClearDecelerationWhenThePedalsShowNothing) {
+    a32x::A32xBrakeCheck check;
+    domain::VariableSnapshot aircraft;
+    Flight flight;
+    check.start();
+    domain::TimeMs now = 0;
+    const auto update = [&](double speed) {
+        aircraft.set(var::GroundSpeed, speed);
+        now += 200;
+        return check.update({now, aircraft, flight.crew().state()}).speech.size();
+    };
+    // the taxi speed drifts down slowly (idle drag): not braking
+    for (double speed = 14.0; speed > 10.0; speed -= 0.1) {
+        EXPECT_EQ(update(speed), 0u) << speed;
+    }
+    EXPECT_TRUE(check.running());
+    // 12 knots lost in a second: braked
+    EXPECT_EQ(update(9.0), 0u);
+    EXPECT_EQ(update(2.0), 1u);
+    EXPECT_TRUE(check.done());
+    EXPECT_NE(check.takeNote().find("deceleration"), std::string::npos);
+}
+
+TEST(A32xFlight, TheBrakeCheckEndsWithAShortPressAndTheTaxiChecklistFollowsAtOnce) {
+    Flight flight;
+    afterStart(flight);
+    flight.readChecklist();  // after start checklist
+    flightControlCheck(flight);
+    flight.set(var::Flaps, 2);
+    flight.set(var::WeatherRadarSys, 0);
+    flight.set(var::PredictiveWindshear, 1);
+    flight.set(var::GroundSpeed, 10);  // moving: the brake check is offered, it does not wait for a stop
+    flight.run(1000);
+    ASSERT_EQ(flight.nextAction(), "Brake check");
+    flight.press();
+    EXPECT_EQ(flight.spoken().back(), "PF:brakeCheck");
+    // a short press of both pedals, 25 percent, one after the other, released at once; still moving
+    flight.set(var::BrakeLeft, 0.25);
+    flight.run(200);
+    flight.set(var::BrakeLeft, 0.0);
+    flight.set(var::BrakeRight, 0.25);
+    flight.run(200);
+    flight.set(var::BrakeRight, 0.0);
+    flight.run(300);
+    EXPECT_TRUE(flight.said("PM:pressureZero"));
+    EXPECT_TRUE(flight.crew().state().isCheckDone("brakeCheck"));
+    EXPECT_EQ(flight.nextAction(), "TAXI checklist");
+}
+
+TEST(A32xFlight, TheCockpitPreparationChecklistIsOfferedDuringThePreparationOnceTheDepartureBriefingIsDone) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(500);
+    // not before the briefing (nor while the first officer is still doing his flow)
+    flight.brief(domain::BriefingKind::Takeoff, {{"conf", "2"}});
+    EXPECT_FALSE(flight.crew().state().isFlowDone(a32x::flow::CockpitPreparation));
+    EXPECT_NE(flight.nextAction(), "COCKPIT PREPARATION checklist");
+    flight.run(60000);
+    ASSERT_TRUE(flight.crew().state().isFlowDone(a32x::flow::CockpitPreparation));
+    ASSERT_EQ(flight.phase(), FlightPhase::Preflight);  // the countdown is still running
+    EXPECT_EQ(flight.nextAction(), "COCKPIT PREPARATION checklist");
+
+    // done early: the phase change at the end of the countdown and the before start flow follow as ever
+    flight.set(var::Signs, 1);
+    flight.set(var::OnGround, 1);
+    flight.readChecklist();
+    EXPECT_TRUE(flight.said("PM:cockpitPreparationChecklistComplete"));
+    EXPECT_TRUE(flight.crew().state().isChecklistDone(a32x::checklist::CockpitPreparation));
+    EXPECT_NE(flight.nextAction(), "COCKPIT PREPARATION checklist");
+    skipPreflight(flight);
+    ASSERT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_TRUE(flight.crew().state().isChecklistDone(a32x::checklist::CockpitPreparation));
+    EXPECT_NE(flight.nextAction(), "COCKPIT PREPARATION checklist");
+    EXPECT_FALSE(flight.crew().state().isFlowDone(a32x::flow::BeforeStart));
+    flight.set(var::Beacon, 1);  // the push and start clearance
+    flight.settle();
+    EXPECT_TRUE(flight.crew().state().isFlowDone(a32x::flow::BeforeStart));
+    EXPECT_EQ(flight.nextAction(), "BEFORE START checklist");
+}
+
+TEST(A32xFlight, TheCockpitPreparationChecklistIsNotOfferedDuringThePreparationWithoutTheDepartureBriefing) {
+    Flight flight;
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.run(60000);
+    ASSERT_EQ(flight.phase(), FlightPhase::Preflight);
+    EXPECT_NE(flight.nextAction(), "COCKPIT PREPARATION checklist");
+    // without the briefing it is offered when the countdown ends, as before
+    skipPreflight(flight);
+    ASSERT_EQ(flight.phase(), FlightPhase::BeforeStart);
+    EXPECT_EQ(flight.nextAction(), "COCKPIT PREPARATION checklist");
 }
 
 TEST(A32xFlight, TheBrakeCheckIsOfferedWhenTheTaxiStartsAndNotBefore) {
@@ -2169,4 +2361,166 @@ TEST(A32xFlight, EveryPhraseOfTheModuleIsInTheCatalogue) {
                            "gearDown", "goAroundFlaps"}) {
         EXPECT_NE(a32x::orderLabel(id), std::string(id)) << id;
     }
+}
+
+// --- approach: configuration orders at any time, go-around, minimums, speed check --------------------------------------------
+
+namespace {
+
+/** In the approach phase, in the air, in the given configuration (flaps lever position, gear down) */
+void inTheApproach(Flight& flight, bool gearDown, int flaps, double ias, double radioAltitude = 2500) {
+    ASSERT_TRUE(flight.crew().startFlight(0));
+    flight.forcePhase(FlightPhase::Approach);
+    flight.set(var::OnGround, 0);
+    flight.set(var::GearPosition, gearDown ? 1 : 0);
+    flight.set(var::Flaps, flaps);
+    flight.set(var::IndicatedAirspeed, ias);
+    flight.set(var::IndicatedAltitude, radioAltitude + 500);
+    flight.set(var::RadioAltitude, radioAltitude);
+    flight.set(var::VerticalSpeed, -700);
+    flight.run(500);
+}
+
+std::vector<std::string> freeOrderIds(Flight& flight) {
+    std::vector<std::string> ids;
+    for (const auto& order : flight.crew().freeOrders(0, flight.aircraft(), domain::Seat::FirstOfficer)) {
+        ids.push_back(order.id);
+    }
+    return ids;
+}
+
+bool contains(const std::vector<std::string>& list, const std::string& item) {
+    return std::find(list.begin(), list.end(), item) != list.end();
+}
+
+}  // namespace
+
+TEST(A32xFlight, EveryFlapsOrderIsAnsweredSpeedCheckBeforeTheReadback) {
+    Flight flight;
+    inTheApproach(flight, false, 0, 220);
+    ASSERT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    ASSERT_GE(flight.index("PF:flapsOne"), 0);
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.index("PF:flapsOne")) + 1], "PM:speedCheck");
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.index("PF:flapsOne")) + 2], "PM:flapsOne");
+    EXPECT_EQ(flight.value(var::Flaps), 1.0);
+    // the gear is not a flaps order: no speed check
+    flight.set(var::IndicatedAirspeed, 190);
+    flight.press();  // flaps 2
+    EXPECT_EQ(flight.count("PM:speedCheck"), 2);
+    flight.press();  // gear down
+    EXPECT_TRUE(flight.said("PM:gearDown"));
+    EXPECT_EQ(flight.count("PM:speedCheck"), 2);
+}
+
+TEST(A32xFlight, TheFlapsRetractionAndTheGoAroundFlapsAreAnsweredSpeedCheckToo) {
+    Flight flight;
+    inTheApproach(flight, true, 4, 140, 300);
+    flight.press(domain::CrewInput::Secondary);
+    ASSERT_EQ(flight.phase(), FlightPhase::GoAround);
+    EXPECT_EQ(flight.count("PM:speedCheck"), 1);
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.index("PM:speedCheck")) + 1], "PM:flapsThree");
+    flight.set(var::RadioAltitude, 1200);
+    flight.set(var::VerticalSpeed, 2000);
+    flight.set(var::GearPosition, 0);
+    flight.run(500);
+    EXPECT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    EXPECT_EQ(flight.count("PM:speedCheck"), 2);
+    EXPECT_TRUE(flight.said("PM:flapsOne"));
+}
+
+TEST(A32xFlight, TheGearCanBeAskedForAtAnyTimeOfTheApproachAndTheFlowsOfTheGearRun) {
+    Flight flight;
+    inTheApproach(flight, false, 0, 215);
+    ASSERT_EQ(flight.nextAction(), "Flaps 1");
+    auto ids = freeOrderIds(flight);
+    EXPECT_TRUE(contains(ids, "gearDown"));
+    EXPECT_TRUE(contains(ids, "flapsOne"));
+    EXPECT_FALSE(contains(ids, "flapsTwo"));
+    flight.giveFreeOrder("gearDown");
+    EXPECT_EQ(flight.value(var::GearLever), 1.0);
+    EXPECT_TRUE(flight.said("PF:gearDown"));
+    EXPECT_TRUE(flight.said("PM:gearDown"));
+    EXPECT_EQ(flight.count("PM:speedCheck"), 0);
+    // the flow of the gear down (the ground spoilers armed...) runs
+    flight.set(var::IndicatedAirspeed, 195);
+    flight.settle();
+    EXPECT_EQ(flight.value(var::RunwayTurnoff), 1.0);
+    EXPECT_FALSE(contains(freeOrderIds(flight), "gearDown"));
+    // the sequence goes on with the flaps, and skips the gear when it comes to it
+    EXPECT_EQ(flight.nextAction(), "Flaps 1");
+    flight.press();
+    flight.press();
+    EXPECT_EQ(flight.value(var::Flaps), 2.0);
+    flight.set(var::IndicatedAirspeed, 180);
+    flight.run(300);
+    EXPECT_EQ(flight.nextAction(), "Flaps 3");
+}
+
+TEST(A32xFlight, TheNextFlapsCanBeAskedForBeforeTheGearAndTheGearTooFastIsAnsweredCheckSpeed) {
+    Flight flight;
+    inTheApproach(flight, false, 2, 180);
+    ASSERT_EQ(flight.nextAction(), "Gear down");
+    const auto ids = freeOrderIds(flight);
+    EXPECT_TRUE(contains(ids, "flapsThree"));
+    EXPECT_FALSE(contains(ids, "flapsFull"));  // the flaps stay in sequence
+    flight.giveFreeOrder("flapsThree");
+    EXPECT_EQ(flight.value(var::Flaps), 3.0);
+    EXPECT_TRUE(flight.said("PM:flapsThree"));
+    EXPECT_EQ(flight.value(var::GearPosition), 0.0);  // the gear is still pending
+    flight.set(var::IndicatedAirspeed, 260);
+    flight.giveFreeOrder("gearDown");
+    EXPECT_TRUE(flight.said("PM:checkSpeed"));
+    EXPECT_EQ(flight.value(var::GearPosition), 0.0);
+}
+
+TEST(A32xFlight, TheSecondaryButtonCallsTheGoAroundWithTheGearDown) {
+    Flight flight;
+    inTheApproach(flight, true, 4, 140, 800);
+    ASSERT_EQ(flight.nextAction(), "LANDING checklist");
+    flight.press();  // the landing checklist, being read
+    ASSERT_TRUE(flight.crew().checklistRunner().running());
+    flight.press(domain::CrewInput::Secondary);
+    EXPECT_EQ(flight.phase(), FlightPhase::GoAround);
+    EXPECT_FALSE(flight.crew().checklistRunner().running());
+    EXPECT_TRUE(flight.said("PF:goAroundFlaps"));
+    EXPECT_TRUE(flight.said("PM:flapsThree"));
+    EXPECT_EQ(flight.value(var::Flaps), 3.0);
+    EXPECT_FALSE(flight.crew().doneChecklists().contains(a32x::checklist::Landing));
+    flight.set(var::VerticalSpeed, 1500);
+    flight.set(var::RadioAltitude, 80);
+    flight.run(500);
+    EXPECT_TRUE(flight.said("PM:positiveClimb"));
+    EXPECT_EQ(flight.nextAction(), "Gear up");
+}
+
+TEST(A32xFlight, TheGoAroundCannotBeCalledBeforeTheGearIsDownNorAfterTheTouchdown) {
+    Flight flight;
+    inTheApproach(flight, false, 1, 190, 1500);
+    EXPECT_FALSE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.press(domain::CrewInput::Secondary);
+    EXPECT_EQ(flight.phase(), FlightPhase::Approach);
+    flight.set(var::GearPosition, 1);
+    EXPECT_TRUE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::RadioAltitude, 30);
+    flight.run(300);
+    ASSERT_EQ(flight.phase(), FlightPhase::Landing);
+    EXPECT_TRUE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::OnGround, 1);
+    flight.set(var::RadioAltitude, 0);
+    EXPECT_FALSE(flight.crew().goAroundAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+}
+
+TEST(A32xFlight, ContinueAtTheMinimumsIsAnsweredCheck) {
+    Flight flight;
+    inTheApproach(flight, true, 4, 140, 600);
+    flight.brief(domain::BriefingKind::Approach, {{"minimums", "200"}});
+    EXPECT_FALSE(flight.crew().minimumsContinueAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.set(var::RadioAltitude, 290);
+    EXPECT_TRUE(flight.crew().minimumsContinueAvailable(0, flight.aircraft(), domain::Seat::FirstOfficer));
+    flight.continueAtMinimums();
+    EXPECT_TRUE(flight.said("PF:minimumsContinue"));
+    EXPECT_TRUE(flight.said("PM:check"));
+    EXPECT_EQ(flight.phase(), FlightPhase::Approach);
 }

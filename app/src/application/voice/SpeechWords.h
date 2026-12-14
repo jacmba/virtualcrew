@@ -107,6 +107,14 @@ struct BriefingCompletion {
                                                                 const std::string& voiceLanguage);
 
 /**
+ * Other forms in which the captain gives an order of the catalogue (`phraseId`, e.g. "takeoff"), with the language of
+ * the model that listens: in the Spanish voice the takeoff is "despegue" or "takeoff" (English word, the English model
+ * hears it), "a la vista, sigo" at the minimums is "sigo" too. The phrase itself is not in the list.
+ */
+[[nodiscard]] std::vector<RecognizedPhrase> orderPhraseVariants(const std::string& phraseId,
+                                                                const std::string& voiceLanguage);
+
+/**
  * The phrase (normalized text) for the recognizers: one RecognizedPhrase tagged with the language it is recognized in.
  * A phrase of one language is tagged with it. A phrase mixing languages ("uno dos mil cuatrocientos kilos pumps on")
  * is recognized in the language of its numbers (the voice language) when the model hears all the foreign words;

@@ -498,6 +498,11 @@ int briefedLandingFlaps(const VariableReader& aircraft) {
     return index >= flaps::Fifteen ? index : flaps::Thirty;
 }
 
+std::optional<double> briefedMinimums(const VariableReader& aircraft) {
+    const double read = aircraft.read(domain::briefingVariable(domain::BriefingKind::Approach, "minimums"));
+    return std::isnan(read) || read <= 0.0 ? std::nullopt : std::optional(read);
+}
+
 bool switchesOn(const VariableReader& aircraft, std::initializer_list<std::string_view> variables) {
     return std::all_of(variables.begin(), variables.end(),
                        [&aircraft](std::string_view variable) { return aircraft.read(variable) == 0.0; });

@@ -83,11 +83,27 @@ bool isGlobalVoicePhrase(const std::string& text) {
            std::find(GLOBAL_ES.begin(), GLOBAL_ES.end(), text) != GLOBAL_ES.end();
 }
 
+namespace {
+
+/** The names of the briefing in Spanish, the main one first: "de salida" or "de despegue", "de aproximación" or "de llegada" */
+std::vector<std::string> briefingNamesEs(bool departure) {
+    return departure ? std::vector<std::string>{"salida", "despegue"}
+                     : std::vector<std::string>{"aproximación", "llegada"};
+}
+
+}  // namespace
+
 std::vector<std::string> briefingStartPhrases(const std::string& language, bool departure) {
     if (language == "es") {
-        const std::string name = departure ? "salida" : "aproximación";
-        return {"preparado para el briefing de " + name, "listo para el briefing de " + name,
-                "estás preparado para el briefing de " + name, "estás listo para el briefing de " + name};
+        // the briefing has two names each: de salida or de despegue, de aproximación or de llegada
+        std::vector<std::string> phrases;
+        for (const auto& name : briefingNamesEs(departure)) {
+            for (const char* opening : {"preparado para el briefing de ", "listo para el briefing de ",
+                                        "estás preparado para el briefing de ", "estás listo para el briefing de "}) {
+                phrases.push_back(opening + name);
+            }
+        }
+        return phrases;
     }
     const std::string name = departure ? "departure" : "approach";
     return {"are you ready for the " + name + " briefing", "ready for the " + name + " briefing"};
@@ -95,8 +111,16 @@ std::vector<std::string> briefingStartPhrases(const std::string& language, bool 
 
 BriefingCompletion briefingCompletion(const std::string& language, bool departure) {
     if (language == "es") {
-        const std::string name = departure ? "salida" : "aproximación";
-        return {"briefing de " + name + " completado", {"briefing de " + name + " completo"}};
+        const auto names = briefingNamesEs(departure);
+        BriefingCompletion completion{"briefing de " + names.front() + " completado", {}};
+        for (const auto& name : names) {
+            for (const char* ending : {" completado", " completo"}) {
+                if (const auto form = "briefing de " + name + ending; form != completion.say) {
+                    completion.alsoAccepted.push_back(form);
+                }
+            }
+        }
+        return completion;
     }
     const std::string name = departure ? "departure" : "approach";
     return {name + " briefing complete", {name + " briefing completed"}};
@@ -194,9 +218,28 @@ std::vector<RecognizedPhrase> actionLabelVariants(const std::string& normalizedL
             }
         }
     } else if (normalizedLabel == "brake check") {
-        for (const char* form : {"brakes check", "brake checked", "brakes checked"}) {
+        // also what the recognizer makes of a repeated or run-together word ("brake brake check" in the flight of 2026-12-13)
+        for (const char* form : {"brakes check", "brake checked", "brakes checked", "brake brake check", "brakes brake check",
+                                 "brake brakes check", "brakes brakes check", "brake check check", "brake brake checked",
+                                 "brake brake", "brakes brakes"}) {
             variants.emplace_back(form, "en");
         }
+        if (voiceLanguage == "es") {
+            for (const char* form : {"prueba de frenos", "prueba de freno"}) {
+                variants.emplace_back(form, "es");
+            }
+        }
+    }
+    return variants;
+}
+
+std::vector<RecognizedPhrase> orderPhraseVariants(const std::string& phraseId, const std::string& voiceLanguage) {
+    std::vector<RecognizedPhrase> variants;
+    if (phraseId == "takeoff" && voiceLanguage == "es") {
+        variants.emplace_back("takeoff", "en");
+    }
+    if (phraseId == "minimumsContinue" && voiceLanguage == "es") {
+        variants.emplace_back("sigo", "es");  // "a la vista, sigo" or just "sigo"
     }
     return variants;
 }

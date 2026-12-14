@@ -33,6 +33,7 @@ std::string describe(const domain::CrewEvent& event) {
         case Type::CheckStarted: return "Check: " + event.text;
         case Type::Order: return "Order: " + event.text;
         case Type::Briefing: return event.text;
+        case Type::Note: return event.text;
     }
     return event.text;
 }
@@ -700,6 +701,9 @@ CrewSession::VoicePhrases CrewSession::voicePrimaryPhrases(TimeMs now) const {
     for (const auto& phrase : crew_->primarySpeech(now, reader_, settings_.virtualSeat())) {
         const auto written = voices_.text(phrase).value_or(phrase);
         text += (text.empty() ? "" : " ") + written;
+        for (auto& form : orderPhraseVariants(phrase, language)) {
+            phrases.alsoAccepted.push_back(std::move(form));
+        }
         auto tag = voices_.recognitionLanguage(phrase);
         for (const auto& word : wordsOf(normalizeSpeech(written))) {
             known.emplace(word, tag.empty() ? language : tag);
@@ -767,6 +771,73 @@ std::vector<RecognizedPhrase> CrewSession::briefingStartPhrases() {
         }
     }
     return phrases;
+}
+
+std::vector<RecognizedPhrase> CrewSession::commandPhrases(TimeMs now) {
+    std::vector<RecognizedPhrase> phrases;
+    voiceCommands_.clear();
+    if (!crew_ || spokenBriefing_) {
+        return phrases;
+    }
+    const std::string language = speechLanguage();
+    const auto seat = settings_.virtualSeat();
+    // every form of a phrase of the catalogue (its number forms, the other ways to say it) is one command
+    const auto add = [&](const domain::PhraseId& phrase, const VoiceCommand& command) {
+        const auto written = voices_.text(phrase).value_or(phrase);
+        const auto tag = voices_.recognitionLanguage(phrase);
+        WordLanguages known;
+        for (const auto& word : wordsOf(normalizeSpeech(written))) {
+            known.emplace(word, tag.empty() ? language : tag);
+        }
+        std::vector<RecognizedPhrase> forms;
+        for (const auto& form : spokenVariants(written, language)) {
+            forms.push_back(recognitionForm(form, known, language));
+        }
+        for (auto& form : orderPhraseVariants(phrase, language)) {
+            forms.push_back(std::move(form));
+        }
+        for (auto& form : forms) {
+            if (form.recognized) {
+                voiceCommands_.emplace_back(normalizeSpeech(form.text), command);
+                phrases.push_back(std::move(form));
+            }
+        }
+    };
+    if (crew_->goAroundAvailable(now, reader_, seat)) {
+        for (const auto& phrase : crew_->goAroundPhrases()) {
+            add(phrase, VoiceCommand{VoiceCommand::Kind::GoAround, {}, {}});
+        }
+    }
+    if (crew_->minimumsContinueAvailable(now, reader_, seat)) {
+        add("minimumsContinue", VoiceCommand{VoiceCommand::Kind::Continue, {}, {}});
+    }
+    for (const auto& order : crew_->freeOrders(now, reader_, seat)) {
+        add(order.phrase, VoiceCommand{VoiceCommand::Kind::Order, order.procedure, order.id});
+    }
+    return phrases;
+}
+
+void CrewSession::hearCommand(const std::string& text, TimeMs now) {
+    const auto it = std::find_if(voiceCommands_.begin(), voiceCommands_.end(),
+                                 [&text](const auto& entry) { return entry.first == text; });
+    if (it == voiceCommands_.end()) {
+        return;
+    }
+    const VoiceCommand command = it->second;
+    (void)now;
+    pendingCommands_.emplace_back([this, command](TimeMs at) {
+        if (!crew_ || !voice_.enabled() || !voice_.status().listening()) {
+            return;
+        }
+        const auto seat = settings_.virtualSeat();
+        switch (command.kind) {
+            case VoiceCommand::Kind::GoAround: process(crew_->goAround(at, reader_, seat), true); break;
+            case VoiceCommand::Kind::Continue: process(crew_->continueAtMinimums(at, reader_, seat), true); break;
+            case VoiceCommand::Kind::Order:
+                process(crew_->giveFreeOrder(command.procedure, command.id, at, reader_, seat), true);
+                break;
+        }
+    });
 }
 
 void CrewSession::startSpokenBriefing(domain::BriefingKind kind, TimeMs now) {
@@ -1043,6 +1114,7 @@ void CrewSession::updateVoice(TimeMs now) {
     voice_.setBriefingPhrases(briefingPhrases);
     const auto phrases = voicePrimaryPhrases(now);
     voice_.setPrimaryPhrases(phrases.say, phrases.alsoAccepted);
+    voice_.setCommandPhrases(commandPhrases(now));
     // the orders of the panel only when nothing else is expected: otherwise their words are not in the grammar
     // (the start of a briefing is the captain's own initiative, with words of its own: it does not close them)
     if (autoflightOrdersOpen(now, !phrases.say.empty())) {
@@ -1072,6 +1144,8 @@ void CrewSession::updateVoice(TimeMs now) {
                     break;
                 }
             }
+        } else if (heard.outcome == VoiceHeard::Outcome::Command) {
+            hearCommand(heard.text, now);
         } else if (heard.outcome == VoiceHeard::Outcome::Order) {
             hearAutoflightOrder(heard.text, now);
         } else if (heard.outcome == VoiceHeard::Outcome::Dictation && spokenBriefing_ &&
@@ -1147,6 +1221,9 @@ void CrewSession::updateStatus(TimeMs now) {
             startFlightPlanFetch(now);
         }
         log(event.time, LogEntry::Kind::Event, describe(event));
+        if (event.type == domain::CrewEvent::Type::Note && diagnostics_ != nullptr) {
+            diagnostics_->info(event.text);
+        }
     }
 
     const auto& runner = crew_->checklistRunner();

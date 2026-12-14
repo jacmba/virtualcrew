@@ -61,6 +61,10 @@ constexpr double LANDING_RADIO_ALTITUDE = 50.0;
 constexpr double GO_AROUND_VS = 300.0;
 /** Speedbrake stowed after landing, percent of the handle */
 constexpr double SPEEDBRAKE_STOWED = 10.0;
+/** "Continue" is accepted from this height above the minimums down, in feet (radio altitude) */
+constexpr double MINIMUMS_MARGIN = 100.0;
+/** Minimums when none is briefed, in feet */
+constexpr double UNBRIEFED_MINIMUMS = 200.0;
 
 const std::map<std::string, std::string> CHECKLIST_LABELS = {
     {checklist::BeforeStart, "BEFORE START checklist"},   {checklist::BeforeTaxi, "BEFORE TAXI checklist"},
@@ -532,6 +536,31 @@ PrimaryAction B38mSop::primaryAction(const SopContext& context) const {
         }
     }
     return PrimaryAction::none();
+}
+
+std::optional<std::string> B38mSop::freeOrderProcedure(const SopContext& context) const {
+    if (phaseOf(context) == FlightPhase::Approach && procedureState(context, APPROACH_PROCEDURE_ID) == ProcedureState::Running) {
+        return APPROACH_PROCEDURE_ID;
+    }
+    return std::nullopt;
+}
+
+bool B38mSop::goAroundAvailable(const SopContext& context) const {
+    // the final approach: the gear is down, until the touchdown (the go-around detected by the thrust takes over)
+    return in(phaseOf(context), {FlightPhase::Approach, FlightPhase::Landing}) && state::airborne(context.aircraft) &&
+           state::gearDown(context.aircraft);
+}
+
+std::vector<domain::PhraseId> B38mSop::goAroundPhrases() const {
+    return {"goAroundFlapsFifteen", "goAroundFlaps"};
+}
+
+bool B38mSop::minimumsContinueAvailable(const SopContext& context) const {
+    if (!goAroundAvailable(context)) {
+        return false;
+    }
+    const double minimums = state::briefedMinimums(context.aircraft).value_or(UNBRIEFED_MINIMUMS);
+    return read(context.aircraft, var::RadioAltitude) <= minimums + MINIMUMS_MARGIN;
 }
 
 std::optional<std::string> B38mSop::activeOrderProcedure(const SopContext& context) const {

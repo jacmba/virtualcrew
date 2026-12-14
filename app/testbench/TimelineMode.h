@@ -18,6 +18,8 @@ struct TimelineOptions {
     bool cabinCrew = true;
     /** The setting "Dispatcher (load sheet)" (default on); --no-dispatcher flies the flight without him */
     bool dispatcher = true;
+    /** The captain calls one go-around on the short final (gear down) and lands at the second approach */
+    bool goAround = false;
     QString voicesDir;
     /** The aircraft module flown: "b38m" (Boeing 737 MAX 8, default) or "a32x" (Fenix A320 family) */
     QString aircraft = QStringLiteral("b38m");

@@ -140,6 +140,43 @@ void scanFlex(const Words& words, BriefingValues& values) {
     }
 }
 
+/** The anti-ice after start: "antihielo apagado", "antihielo motores", "antihielo motores y alas" (as the 737 parser does) */
+void scanAntiIce(const Words& words, BriefingValues& values) {
+    const std::vector<Phrase> triggers = {{"antihielo"}, {"antihielos"}, {"anti", "hielo"}, {"anti", "hielos"},
+                                          {"antiice"},   {"anti", "ice"}, {"antiais"},       {"anti", "ais"},
+                                          {"antiaice"},  {"anti", "aice"}, {"antiaiz"},      {"anti", "aiz"}};
+    for (std::size_t at = 0; at < words.size(); ++at) {
+        for (const auto& trigger : triggers) {
+            if (!matchesAt(words, at, trigger)) {
+                continue;
+            }
+            const std::size_t from = at + trigger.size();
+            const bool negated = at > 0 && (words[at - 1] == "no" || words[at - 1] == "sin");
+            std::string result = negated ? "OFF" : "";
+            // the first of: off, engine(s), wing(s), both, within a few words
+            for (std::size_t i = from; i < words.size() && i < from + 7 && !negated; ++i) {
+                const std::string& word = words[i];
+                if (word == "off" || word == "apagado" || word == "apagados" || word == "desconectado" ||
+                    word == "desconectados" || word == "desactivado" || word == "no") {
+                    result = "OFF";  // also "no requerido", "no necesario"
+                } else if (word == "motor" || word == "motores" || word == "engine" || word == "eng") {
+                    result = containsAny(words, i + 1, 3, {"ala", "alas", "wing", "wings"}) ? "ENG+WING" : "ENG";
+                } else if (word == "ala" || word == "alas" || word == "ambos" || word == "ambas" || word == "wing" ||
+                           word == "wings" || word == "both") {
+                    result = "ENG+WING";
+                }
+                if (!result.empty()) {
+                    break;
+                }
+            }
+            if (!result.empty()) {
+                values["antiIce"] = result;
+            }
+            break;
+        }
+    }
+}
+
 void lastFlight(const Words& words, BriefingValues& values) {
     const std::vector<Phrase> triggers = {{"ultimo", "vuelo"}, {"ultimo", "tramo"}, {"ultimo", "sector"},
                                           {"ultima", "etapa"}};
@@ -270,6 +307,7 @@ BriefingValues parseSpokenBriefingEs(BriefingKind kind, std::string_view transcr
                          {"on", "ON"},            {"conectados", "ON"},     {"conectado", "ON"},   {"encendidos", "ON"},
                          {"encendido", "ON"},     {"auto", "ON"},           {"automatico", "ON"},  {"automaticos", "ON"}}),
              "packs", values);
+        scanAntiIce(words, values);
     } else {
         approachType(words, values);
         scan(words, {{"nivel", "de", "transicion"}, {"nivel", "transicion"}}, with({"nivel", "vuelo"}), 3,

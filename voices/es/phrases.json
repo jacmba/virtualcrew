@@ -97,6 +97,14 @@
     "checkSpeed": {
       "text": "Comprueba velocidad."
     },
+    "speedCheck": {
+      "text": "Speed check.",
+      "speak": "Spid chek.",
+      "recognize": "en"
+    },
+    "minimumsContinue": {
+      "text": "A la vista, sigo."
+    },
     "starterCutout": {
       "text": "Starter cutout.",
       "speak": "Estárter cátaut.",

@@ -54,7 +54,7 @@ body {
   font-size: 10pt;
   line-height: 1.45;
   color: var(--text);
-  counter-reset: chapter;
+  counter-reset: chapter appendix;
 }
 
 /* ------------------------------------------------------------------ cover */
@@ -132,7 +132,7 @@ body {
 .toc h1 { counter-increment: none; }
 .toc h1::before { content: none; }
 .toc ol { list-style: none; margin: 0; padding: 0; }
-.toc > ol > li { margin: 0 0 3.2mm; break-inside: avoid; }
+.toc > ol > li { margin: 0 0 1.1mm; break-inside: avoid; }
 .toc .chap {
   display: flex;
   align-items: baseline;
@@ -181,6 +181,10 @@ h1::before {
 }
 h1::before { content: "Chapter " counter(chapter); }
 
+/* appendices: <section class="chapter" data-appendix> are lettered A, B, C... and do not count as chapters */
+section[data-appendix] h1 { counter-increment: appendix; }
+section[data-appendix] h1::before { content: "Appendix " counter(appendix, upper-alpha); }
+
 h2 {
   counter-increment: section;
   counter-reset: subsection;
@@ -191,6 +195,7 @@ h2 {
   break-after: avoid;
 }
 h2::before { content: counter(chapter) "." counter(section) "\00a0\00a0"; color: var(--blue); }
+section[data-appendix] h2::before { content: counter(appendix, upper-alpha) "." counter(section) "\00a0\00a0"; }
 
 h3 {
   font-size: 11pt;

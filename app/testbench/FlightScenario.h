@@ -35,6 +35,9 @@ public:
     static constexpr double APPROACH_START_ALTITUDE = 10000.0;
     /** Radio altitude at which the approach hands over to the landing, feet */
     static constexpr double LANDING_START_RA = 1500.0;
+    /** Go-around: climb rate (fpm) and radio altitude (feet) at which the second approach starts */
+    static constexpr double GO_AROUND_RATE = 2000.0;
+    static constexpr double GO_AROUND_TOP = 3000.0;
     /**
      * The engines are started by the start switches of the cockpit, as in the aircraft: when the crew sets the start
      * switch of an engine to GND (input event ENGINE_IGNITION_n = 0) its starter engages for STARTER_SECONDS, then
@@ -88,6 +91,12 @@ public:
     /** Stops on the spot with the brake set, the engines still running (the pilot shuts them down afterwards) */
     void parkWithEnginesRunning();
     void shutDownEngines();
+    /**
+     * Go-around in the landing step: takeoff thrust, climb at GO_AROUND_RATE up to GO_AROUND_TOP radio altitude, then the
+     * descent of the final approach again from there (only once the landing step has not touched down yet)
+     */
+    void goAround();
+    [[nodiscard]] bool goingAround() const { return goAroundClimb_; }
     /** Radio altitude at which the initial climb hands over to the cruise (default CLIMB_END_RA) */
     void setClimbEnd(double radioAltitude) { climbEnd_ = radioAltitude; }
 
@@ -156,6 +165,7 @@ private:
     double n2_[2] = {0.0, 0.0};
     /** A320: the ground spoilers came out at the touchdown (the lever was armed) */
     bool rolloutSpoilers_ = false;
+    bool goAroundClimb_ = false;
 };
 
 }  // namespace vc::testbench

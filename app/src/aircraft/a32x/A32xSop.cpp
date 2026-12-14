@@ -45,6 +45,10 @@ constexpr double APPROACH_ALTITUDE = 10000.0;
 constexpr double APPROACH_VS = -300.0;
 constexpr double LANDING_RADIO_ALTITUDE = 50.0;
 constexpr double GO_AROUND_VS = 300.0;
+/** "Continue" is accepted from this height above the minimums down, in feet (radio altitude) */
+constexpr double MINIMUMS_MARGIN = 100.0;
+/** Minimums when none is briefed, in feet */
+constexpr double UNBRIEFED_MINIMUMS = 200.0;
 
 const std::map<std::string, std::string> CHECKLIST_LABELS = {
     {checklist::CockpitPreparation, "COCKPIT PREPARATION checklist"},
@@ -411,6 +415,17 @@ std::optional<std::string> A32xSop::availableChecklist(const SopContext& context
     const auto pending = [&crew](const std::string& id) { return !crew.isChecklistDone(id); };
 
     switch (phaseOf(context)) {
+        case FlightPhase::Preflight:
+        case FlightPhase::TakeoffBriefing:
+            // the COCKPIT PREPARATION checklist during the preparation (the countdown), as soon as the departure briefing is
+            // done and the first officer has finished his cockpit preparation flow (the checklist checks what the flow sets:
+            // ADIRS, the signs, the baro). Done early it stays done: the phase change at the end of the countdown keeps it,
+            // and the beacon-triggered before start flow only needs it done
+            if (pending(checklist::CockpitPreparation) && crew.isBriefingDone(domain::BriefingKind::Takeoff) &&
+                crew.isFlowDone(flow::CockpitPreparation)) {
+                return checklist::CockpitPreparation;
+            }
+            break;
         case FlightPhase::BeforeStart:
             if (pending(checklist::CockpitPreparation)) return checklist::CockpitPreparation;
             // the before start checklist follows the flow of the first officer, which starts when the captain switches
@@ -500,6 +515,27 @@ PrimaryAction A32xSop::primaryAction(const SopContext& context) const {
         }
     }
     return PrimaryAction::none();
+}
+
+std::optional<std::string> A32xSop::freeOrderProcedure(const SopContext& context) const {
+    if (phaseOf(context) == FlightPhase::Approach && procedureState(context, APPROACH_PROCEDURE_ID) == ProcedureState::Running) {
+        return APPROACH_PROCEDURE_ID;
+    }
+    return std::nullopt;
+}
+
+bool A32xSop::goAroundAvailable(const SopContext& context) const {
+    // the final approach: the gear is down, until the touchdown (the go-around detected by the thrust takes over)
+    return in(phaseOf(context), {FlightPhase::Approach, FlightPhase::Landing}) && state::airborne(context.aircraft) &&
+           state::gearDown(context.aircraft);
+}
+
+bool A32xSop::minimumsContinueAvailable(const SopContext& context) const {
+    if (!goAroundAvailable(context)) {
+        return false;
+    }
+    const double minimums = state::briefedMinimums(context.aircraft).value_or(UNBRIEFED_MINIMUMS);
+    return state::value(context.aircraft, var::RadioAltitude) <= minimums + MINIMUMS_MARGIN;
 }
 
 std::optional<std::string> A32xSop::activeOrderProcedure(const SopContext& context) const {
