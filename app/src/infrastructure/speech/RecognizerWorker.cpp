@@ -85,7 +85,7 @@ void RecognizerWorker::start(const QAudioDevice& device, const QMap<QString, QSt
         shared_->error.clear();
     }
     wasSuspended_ = shared_->suspended.load();
-    connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
+    readyRead_ = connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
     beginStats();
     qInfo().noquote() << "Speech recognition: listening on" << device.description() << "at" << format_.sampleRate()
                       << "Hz," << format_.channelCount() << "channel(s)";
@@ -97,13 +97,20 @@ void RecognizerWorker::startFromSource(QIODevice* source, const QAudioFormat& fo
     if (!loadModels(models, voiceLanguage)) {
         return;
     }
+    {
+        // stopped (and the source perhaps destroyed) before this call came: the source is not touched
+        std::lock_guard lock(shared_->sourceMutex);
+        if (shared_->source != source) {
+            return;
+        }
+        io_ = source;
+        readyRead_ = connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
+    }
     format_ = format;
     resampler_ = format_.sampleRate() != VoskDecoder::SAMPLE_RATE
                      ? std::make_unique<Resampler>(format_.sampleRate(), VoskDecoder::SAMPLE_RATE)
                      : nullptr;
-    io_ = source;
     wasSuspended_ = shared_->suspended.load();
-    connect(io_, &QIODevice::readyRead, this, &RecognizerWorker::onReadyRead);
     beginStats();
     qInfo().noquote() << "Speech recognition: listening on an audio source at" << format_.sampleRate() << "Hz";
 }
@@ -114,8 +121,9 @@ void RecognizerWorker::stop() {
             source_->stop();
             source_.reset();
         } else {
-            disconnect(io_, nullptr, this, nullptr);  // a source of the caller (tests): not ours to close
+            disconnect(readyRead_);  // a source of the caller (tests): not ours to close, perhaps destroyed already
         }
+        readyRead_ = {};
         io_ = nullptr;
         if (decoder_) {
             decoder_->reset();
@@ -151,7 +159,17 @@ void RecognizerWorker::onReadyRead() {
     if (io_ == nullptr) {
         return;
     }
-    const QByteArray bytes = io_->readAll();
+    QByteArray bytes;
+    if (source_) {
+        bytes = io_->readAll();  // our microphone
+    } else {
+        // the source of the caller: only while the session has not stopped listening to it (it may be gone then)
+        std::lock_guard lock(shared_->sourceMutex);
+        if (shared_->source != io_) {
+            return;
+        }
+        bytes = io_->readAll();
+    }
     const int channels = format_.channelCount();
     std::vector<std::int16_t> mono;
     const auto bytesPerSample = static_cast<qsizetype>(format_.bytesPerSample());

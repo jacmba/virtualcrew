@@ -46,7 +46,10 @@ public:
     void setGrammars(const app::GrammarByLanguage& grammars) override;
     void setDictation(bool dictation) override;
     void start(const std::string& inputDevice) override;
-    /** Listens to `source` (raw PCM of `format`, owned by the caller, readyRead when it has more) instead of a microphone: tests */
+    /**
+     * Listens to `source` (raw PCM of `format`, readyRead when it has more) instead of a microphone: tests. The caller
+     * owns it and may destroy it as soon as stop() has returned (the recognizer thread no longer touches it then).
+     */
     void startFromSource(QIODevice* source, const QAudioFormat& format);
     void stop() override;
     [[nodiscard]] bool running() const override { return running_; }

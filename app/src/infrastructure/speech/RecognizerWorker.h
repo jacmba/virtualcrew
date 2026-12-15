@@ -37,6 +37,13 @@ struct RecognizerShared {
     std::atomic<int> microphoneProblem{0};
     /** Last problem of the worker (model, microphone), empty if none */
     std::string error;
+    /**
+     * The audio source of the caller (startFromSource: tests), null when not listening to one. The session clears it in
+     * stop() and the worker touches the source only while it holds `sourceMutex` and finds it here: once stop() has
+     * returned, the owner may destroy the source although the worker still has its readyRead calls queued.
+     */
+    std::mutex sourceMutex;
+    QIODevice* source = nullptr;
 };
 
 /**
@@ -108,6 +115,8 @@ private:
     QString voiceLanguage_;
     std::unique_ptr<QAudioSource> source_;
     QIODevice* io_ = nullptr;
+    /** readyRead of io_: disconnected by its handle, the device of the caller may be gone already */
+    QMetaObject::Connection readyRead_;
     QAudioFormat format_;
     std::unique_ptr<Resampler> resampler_;
     bool wasSuspended_ = false;

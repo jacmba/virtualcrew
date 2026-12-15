@@ -159,6 +159,10 @@ void VoskRecognizer::startFromSource(QIODevice* source, const QAudioFormat& form
     }
     ensureWorker();
     running_ = true;
+    {
+        std::lock_guard lock(shared_->sourceMutex);
+        shared_->source = source;
+    }
     QMap<QString, QString> models;
     for (const auto& language : neededLanguages()) {
         models.insert(QString::fromStdString(language), modelPath(language));
@@ -177,6 +181,11 @@ void VoskRecognizer::stop() {
         return;
     }
     running_ = false;
+    {
+        // waits for a read of the source in progress: from here on the worker leaves it alone, its owner may destroy it
+        std::lock_guard lock(shared_->sourceMutex);
+        shared_->source = nullptr;
+    }
     shared_->microphoneProblem = static_cast<int>(app::MicrophoneProblem::None);
     QMetaObject::invokeMethod(worker_, &RecognizerWorker::stop, Qt::QueuedConnection);
 }
