@@ -149,6 +149,7 @@ std::vector<app::VariableSpec> B38mModule::variables() const {
         spec(var::FuelPumpCenterLeft, "number"),
         spec(var::FuelPumpCenterRight, "number"),
         spec(var::Recall2, "number"),
+        spec(var::PassengerAttend, "number"),
         spec(var::WeatherRadarTest, "number"),
         spec(var::RecircFan1, "number"),
         spec(var::RecircFan2, "number"),
@@ -258,6 +259,10 @@ std::vector<app::TestAction> B38mModule::testActions() const {
 std::vector<app::BriefingField> B38mModule::briefingFields(domain::BriefingKind kind,
                                                            const domain::VariableReader& aircraft) const {
     return b38m::briefingFields(kind, aircraft);
+}
+
+bool B38mModule::gearSelectedUp(const domain::VariableReader& aircraft) const {
+    return aircraft.read(var::GearHandleDown) == 0.0;  // unknown (NaN) is not up
 }
 
 domain::AutoflightPlan B38mModule::planAutoflight(const domain::AutoflightOrder& order,

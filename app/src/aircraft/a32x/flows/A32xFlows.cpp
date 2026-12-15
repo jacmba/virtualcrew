@@ -65,6 +65,9 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
     flows.push_back({Flow{flow::CockpitPreparation,
                           "Cockpit preparation",
                           {
+                              // the crew starts the cockpit preparation (as the 737 does)
+                              FlowItem{"Cockpit preparation ... Start", 500, {}, {},
+                                       {Utterance::pf("letsGetStarted"), Utterance::pm("okay")}, {}, {}},
                               act("BAT 1, 2 ... AUTO", 2000, gestures(controls::batteries(true))),
                               // the ground power, when the GPU is connected and not supplying yet (unverified lamps).
                               // The APU is the captain's: the first officer does not start it
@@ -187,6 +190,8 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
     flows.push_back({Flow{flow::LineUp,
                           "Line-up flow",
                           {
+                              // the first officer acknowledges the order of the captain
+                              announce("Line-up ... Check", 800, "check"),
                               // IVAO policy: the transponder goes ON at the line-up (VATSIM: it has been ON since the beacon)
                               act("XPDR ... ON", 2000, gestures(controls::xpdrOperation(position::XpdrOn)),
                                   [](const VariableReader& a) { return state::xpdrOperation(a) != position::XpdrOn; }),
@@ -197,10 +202,13 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                                   [](const VariableReader& a) { return state::tcasMode(a) != tcas::TaRa; }),
                               act("STROBE ... ON", 2000, gestures(controls::strobe(position::StrobeOn))),
                               act("NOSE LIGHT ... T.O.", 2000, gestures(controls::noseLight(position::NoseTakeoff))),
-                              act("LANDING LIGHTS ... ON", 2500, gestures(controls::landingLights(true))),
+                              // the landing lights come on with the "Takeoff" announcement (takeoff procedure)
                               // unverified: packs of the departure briefing
                               act("PACKS ... OFF (briefed)", 2000, gestures(controls::packs(false)),
                                   [](const VariableReader& a) { return state::briefedPacksOff(a); }),
+                              // the chime signal to the cabin (controls::cabinChime), then the announcement as in the 737
+                              act("CABIN ... Chime", 1500, gestures(controls::cabinChime())),
+                              announce("CABIN ... Notify", 1500, "paSeatsForTakeoff"),
                           }},
                      {}});
 

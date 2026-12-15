@@ -167,6 +167,9 @@ private:
      * words are not in the grammar, so that they cannot be taken for a response.
      */
     [[nodiscard]] bool autoflightOrdersOpen(domain::TimeMs now, bool somethingExpected);
+    /** Airborne after takeoff with the gear selected up (the flaps may still be retracting): the orders are open at once,
+     *  whatever the crew is doing, next to the orders of the takeoff flows */
+    [[nodiscard]] bool autoflightGearUpWindow() const;
 public:
     /** The phases where the orders of the panel are never listened for: no flight, the takeoff roll, the landing, the go-around */
     [[nodiscard]] static bool autoflightPhaseAllowed(domain::FlightPhase phase);
@@ -185,7 +188,7 @@ private:
      * time). What the secondary button and the primary button do in button mode.
      */
     struct VoiceCommand {
-        enum class Kind { GoAround, Continue, Order };
+        enum class Kind { GoAround, Continue, Order, StartFlight };
         Kind kind = Kind::Order;
         std::string procedure;
         std::string id;
@@ -250,6 +253,8 @@ private:
     std::optional<SpokenBriefing> spokenBriefing_;
     /** The fields of each briefing form typed or chosen by the captain (see CrewCommands::setBriefingDraft) */
     std::map<domain::BriefingKind, domain::BriefingValues> briefingDrafts_;
+    /** The form values of the last briefing of each kind that was performed (the form shows them when opened again) */
+    std::map<domain::BriefingKind, domain::BriefingValues> briefingPerformed_;
     /** The orders of the panel the recognizer listens for: for this module and language */
     std::vector<RecognizedPhrase> autoflightPhrases_;
     std::string autoflightPhrasesKey_;

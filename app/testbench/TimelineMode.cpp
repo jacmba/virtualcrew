@@ -822,7 +822,7 @@ void Timeline::fenixFlightControlCheck() {
         const char* what;
     };
     static constexpr Move moves[] = {
-        {fx::ElevatorPosition, -1.0, "sidestick full back"},  {fx::ElevatorPosition, 1.0, "sidestick full forward"},
+        {fx::ElevatorPosition, 1.0, "sidestick full back"},   {fx::ElevatorPosition, -1.0, "sidestick full forward"},
         {fx::ElevatorPosition, 0.0, "sidestick neutral"},     {fx::AileronPosition, -1.0, "sidestick full left"},
         {fx::AileronPosition, 1.0, "sidestick full right"},   {fx::AileronPosition, 0.0, "sidestick neutral"},
         {fx::RudderPosition, -1.0, "rudder full left"},       {fx::RudderPosition, 1.0, "rudder full right"},

@@ -120,6 +120,8 @@ constexpr const char* kScript = R"HTML(<script>
 (function () {
   var busy = false;
   var briefingKind = '';
+  var restoreTried = '';   // the briefing form of this kind was already looked at for a draft (reopened page)
+  var draftTimer = null;
   var focusedInput = null;
   var embedded = window.parent && window.parent !== window;
   function el(id) { return document.getElementById(id); }
@@ -188,6 +190,9 @@ constexpr const char* kScript = R"HTML(<script>
     var available = (s.briefings && s.briefings.available) || '';
     show('brief', available !== '');
     el('brief').setAttribute('data-kind', available);
+    // a page opened again (the EFB app was closed): the form with what was typed in it comes back by itself
+    if (available === '') { restoreTried = ''; }
+    else if (available !== restoreTried && briefingKind === '') { openBriefing(available, true); }
     setText('brief', available === 'takeoff' ? 'Takeoff briefing' : 'Approach briefing');
     // the load sheet the dispatcher brought: hidden until he arrives, then to sign it, then to read it
     var sheet = s.loadSheet || {};
@@ -333,7 +338,13 @@ constexpr const char* kScript = R"HTML(<script>
 
   // What the captain wrote or chose in the form is sent to the app as it changes (a draft): a briefing said aloud later
   // does not overwrite it. The values the form was opened with (FMC, defaults) are not part of it.
+  // Debounced while typing: the app keeps it, so that the form shows it again when the page is opened later
+  function scheduleDraft() {
+    if (draftTimer !== null) { clearTimeout(draftTimer); }
+    draftTimer = setTimeout(sendDraft, 300);
+  }
   function sendDraft() {
+    if (draftTimer !== null) { clearTimeout(draftTimer); draftTimer = null; }
     if (briefingKind === '') { return; }
     var typed = {};
     var inputs = el('bfields').getElementsByTagName('input');
@@ -401,10 +412,17 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
   document.addEventListener('click', closeDropdown, false);
 
   // Briefing mode: the form replaces the main view until it is performed or cancelled
-  function openBriefing(kind) {
+  // restore: only when the form holds something typed before (a draft of the app), otherwise nothing is shown
+  function openBriefing(kind, restore) {
     if (!kind) { return; }
+    restoreTried = kind;
     request('GET', '/api/briefing/' + kind, null, function (form) {
       if (!form) { return; }
+      if (restore) {
+        var hasDraft = false;
+        for (var t = 0; form.fields && t < form.fields.length; t++) { hasDraft = hasDraft || form.fields[t].typed === true; }
+        if (!hasDraft || briefingKind !== '') { return; }
+      }
       briefingKind = kind;
       setText('btitle', form.title);
       var box = el('bfields');
@@ -436,9 +454,9 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
             input.className = 'txt';
             input.oninput = upperCase;
           }
-          input.addEventListener('input', function () { this.setAttribute('data-typed', '1'); sendDraft(); }, false);
+          input.addEventListener('input', function () { this.setAttribute('data-typed', '1'); scheduleDraft(); }, false);
           input.onfocus = focusInput;
-          input.onblur = blurInput;
+          input.onblur = function () { sendDraft(); blurInput.call(this); };
           input.onkeydown = function (e) { if (e.keyCode === 13) { performBriefing(); } };
           // after the own handlers: the keys of a focused field never bubble up to the host page
           input.addEventListener('keydown', stopKey, false);
@@ -446,6 +464,7 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
           input.addEventListener('keyup', stopKey, false);
         }
         input.setAttribute('data-key', f.key);
+        if (f.typed === true) { input.setAttribute('data-typed', '1'); }
         wrap.appendChild(label);
         wrap.appendChild(input);
         box.appendChild(wrap);
@@ -455,13 +474,12 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
     });
   }
 
+  // The draft is kept (cancelled or performed): performing clears it in the app, the cancelled form shows it again
   function closeBriefing() {
     if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
     focusedInput = null;
     reportFocus(false, false, true);
-    if (briefingKind !== '') {
-      request('POST', '/api/briefing/' + briefingKind + '/draft', '{}', function () { });  // the draft goes away
-    }
+    if (draftTimer !== null) { sendDraft(); }
     briefingKind = '';
     show('briefing', false);
     show('main', true);
@@ -470,6 +488,7 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
 
   function performBriefing() {
     if (briefingKind === '') { return; }
+    if (draftTimer !== null) { clearTimeout(draftTimer); draftTimer = null; }
     var values = {};
     var inputs = el('bfields').getElementsByTagName('input');
     for (var i = 0; i < inputs.length; i++) {
@@ -481,7 +500,7 @@ constexpr const char* kScript2 = R"HTML(  // Custom dropdown (a native select do
         values[dds[d].getAttribute('data-key')] = dds[d].getAttribute('data-value');
       }
     }
-    request('POST', '/api/briefing/' + briefingKind, JSON.stringify(values), function () { closeBriefing(); });
+    request('POST', '/api/briefing/' + briefingKind, JSON.stringify(values), function () { briefingKind = ''; closeBriefing(); });  // no draft is sent after performing
   }
 
   function bind(id, url) {

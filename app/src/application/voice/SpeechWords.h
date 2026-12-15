@@ -115,6 +115,12 @@ struct BriefingCompletion {
                                                                 const std::string& voiceLanguage);
 
 /**
+ * What the captain says to start the flight (the Start flight button): "let's get started" in English, "vamos al lío" or
+ * "empecemos" in Spanish, normalized, in the language (the voice language) of the model that listens
+ */
+[[nodiscard]] std::vector<std::string> startFlightPhrases(const std::string& language);
+
+/**
  * The phrase (normalized text) for the recognizers: one RecognizedPhrase tagged with the language it is recognized in.
  * A phrase of one language is tagged with it. A phrase mixing languages ("uno dos mil cuatrocientos kilos pumps on")
  * is recognized in the language of its numbers (the voice language) when the model hears all the foreign words;

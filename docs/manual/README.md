@@ -5,7 +5,7 @@ The user manual of Virtual Crew, in English and in Spanish, is an HTML document 
 ## Build
 
 ```powershell
-python docs\manual\build_manual.py [--lang en|es] [--output build\manual\VirtualCrew-Manual.pdf] [--version 1.0.0] [--browser <path>]
+python docs\manual\build_manual.py [--lang en|es] [--output build\manual\VirtualCrew-Manual.pdf] [--version 1.0.1] [--browser <path>]
 ```
 
 - Python 3 standard library only; no packages to install.

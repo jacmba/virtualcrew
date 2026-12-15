@@ -28,8 +28,10 @@ public:
     /**
      * What the captain has typed or chosen in the open briefing form so far: only the fields he touched, with a value
      * (the defaults of the form are not part of it). They have precedence over a briefing said aloud, which fills the
-     * other fields only. A new draft replaces the previous one; empty clears it (the form was closed). Performing the
-     * briefing clears it too.
+     * other fields only. A new draft replaces the previous one; empty clears it. The draft stays when the form is
+     * closed without performing (the web page, the EFB app or the window opened again shows it: see
+     * CrewQueries::briefingFields). Performing the briefing, resetting the flight, starting a new one or changing the
+     * aircraft clears it.
      */
     virtual void setBriefingDraft(domain::BriefingKind kind, domain::BriefingValues typed) = 0;
     virtual void resetFlight() = 0;
@@ -71,7 +73,10 @@ public:
     [[nodiscard]] virtual std::vector<TestAction> testActions() const = 0;
     /** The load sheet delivered in this flight, nullopt before the dispatcher came */
     [[nodiscard]] virtual const std::optional<LoadSheetRecord>& loadSheet() const = 0;
-    /** Fields of the briefing with their default values, empty if no module is active */
+    /**
+     * Fields of the briefing with the value the form shows: the default of the aircraft, over it the values of the last
+     * briefing performed and of the one being said, over them what the captain typed (`typed`); empty if no module is active
+     */
     [[nodiscard]] virtual std::vector<BriefingField> briefingFields(domain::BriefingKind kind) const = 0;
     /** Audio input devices the speech recognizer can listen to (names), empty if there is none or no recognizer */
     [[nodiscard]] virtual std::vector<std::string> audioInputDevices() const { return {}; }

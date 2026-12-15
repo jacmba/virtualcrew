@@ -1,0 +1,144 @@
+# Release pipeline: a push to release/* builds, tests, packages the installer, tags v<version> and publishes a GitHub
+# Release. Runs ONLY on a self-hosted Windows runner of the maintainer (it needs the MSFS 2024 SDK, Docker with Linux
+# containers and Edge/Chrome, none of which exist on GitHub-hosted runners). See docs/ci.md for the setup.
+name: Release
+
+on:
+  push:
+    branches:
+      - "release/**"
+
+# One release run per branch; never cancel a run that is publishing
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Build, package and publish
+    runs-on: [self-hosted, windows, msfs-sdk]
+    timeout-minutes: 90
+    # defence in depth: never run for a fork, whatever the trigger
+    if: github.repository == 'jacmba/virtualcrew'
+    defaults:
+      run:
+        shell: powershell
+    # Optional overrides QT_ROOT / MSFS2024_SDK: define them as environment variables of the runner machine (the scripts
+    # default to C:\Qt\6.8.1\msvc2022_64 and C:\MSFS 2024 SDK). They are deliberately not set here: an empty value would
+    # shadow the machine's own.
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # keep ignored folders between runs: third_party/vosk, models/vosk, efb/sdk, build/ (incremental builds)
+          clean: false
+
+      - name: Read version and check the tag is free
+        id: version
+        run: |
+          $match = Select-String -Path CMakeLists.txt -Pattern 'project\(VirtualCrew VERSION ([0-9]+(\.[0-9]+)*)'
+          if (-not $match) { throw "project(VirtualCrew VERSION x.y.z) not found in CMakeLists.txt" }
+          $version = $match.Matches[0].Groups[1].Value
+          $tag = "v$version"
+          "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+          Write-Host "Version $version (tag $tag) on $env:GITHUB_REF_NAME"
+          # branch release/<x.y.z> should match the CMake version (a different name only warns)
+          $branchVersion = $env:GITHUB_REF_NAME -replace '^release/', ''
+          if ($branchVersion -match '^v?[0-9]+(\.[0-9]+)+$' -and $branchVersion.TrimStart('v') -ne $version) {
+              Write-Warning "Branch $env:GITHUB_REF_NAME does not match CMakeLists.txt version $version"
+          }
+          $remote = git ls-remote --tags origin "refs/tags/$tag"
+          if ($remote) { throw "Tag $tag already exists on origin: bump the version in CMakeLists.txt (and the other version files) before releasing." }
+          if (git tag --list $tag) { throw "Tag $tag already exists locally." }
+
+      - name: Check the runner has the toolchain
+        run: |
+          $qt = if ($env:QT_ROOT) { $env:QT_ROOT } else { "C:\Qt\6.8.1\msvc2022_64" }
+          $sdk = if ($env:MSFS2024_SDK) { $env:MSFS2024_SDK } else { "C:\MSFS 2024 SDK" }
+          foreach ($path in @("$qt\bin\windeployqt.exe", "$sdk\SimConnect SDK\include\SimConnect.h", "$sdk\Tools\bin\fspackagetool.exe", "$sdk\Samples\DevmodeProjects\EFB\PackageSources\efb_api")) {
+              if (-not (Test-Path $path)) { throw "Missing on this runner: $path (see docs/ci.md)" }
+          }
+          if (-not (Get-Command docker -ErrorAction SilentlyContinue)) { throw "Docker is not installed on this runner" }
+          Write-Host "Qt: $qt"
+          Write-Host "MSFS SDK: $sdk"
+
+      - name: Fetch Vosk engine and models
+        run: |
+          # idempotent: does nothing when the files are already in place; SHA-256 checked when it downloads
+          powershell -ExecutionPolicy Bypass -File scripts\fetch_vosk.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Build and test (debug preset runs ctest)
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Package (release build, toolbar, EFB, installer)
+        run: |
+          # TODO (code signing): when a certificate is installed on the runner, add -Sign to the next command
+          powershell -ExecutionPolicy Bypass -File scripts\package.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Checksum and release notes
+        id: artifacts
+        run: |
+          $version = "${{ steps.version.outputs.version }}"
+          $setup = "dist\VirtualCrewSetup-$version.exe"
+          if (-not (Test-Path $setup)) { throw "$setup was not produced" }
+          $hash = (Get-FileHash -Algorithm SHA256 -Path $setup).Hash.ToLowerInvariant()
+          # sha256sum format: "<hash> *<file>"
+          [System.IO.File]::WriteAllText("$setup.sha256", "$hash *VirtualCrewSetup-$version.exe`n", (New-Object System.Text.UTF8Encoding($false)))
+          "sha256=$hash" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
+
+          # Notes: the section "## [x.y.z] ..." of CHANGELOG.md up to the next "## [" heading
+          $notes = ""
+          if (Test-Path CHANGELOG.md) {
+              $lines = [System.IO.File]::ReadAllLines((Resolve-Path CHANGELOG.md).Path)
+              $start = -1
+              for ($i = 0; $i -lt $lines.Count; $i++) {
+                  if ($lines[$i] -match ('^##\s*\[v?' + [regex]::Escape($version) + '\]')) { $start = $i + 1; break }
+              }
+              if ($start -ge 0) {
+                  $end = $lines.Count
+                  for ($j = $start; $j -lt $lines.Count; $j++) {
+                      if ($lines[$j] -match '^##\s*\[') { $end = $j; break }
+                  }
+                  $notes = ($lines[$start..($end - 1)] -join "`n").Trim()
+              }
+          }
+          if (-not $notes) {
+              Write-Warning "No CHANGELOG.md section for ${version}: using a generic release body"
+              $notes = "Virtual Crew $version."
+          }
+          $notes += "`n`n---`nSHA-256 of VirtualCrewSetup-$version.exe: ``$hash```nThe installer is not code signed yet: Windows SmartScreen may warn on first run."
+          [System.IO.File]::WriteAllText("dist\release-notes.md", $notes + "`n", (New-Object System.Text.UTF8Encoding($false)))
+          Write-Host $notes
+
+      - name: Upload build artifact (kept 14 days)
+        uses: actions/upload-artifact@v4
+        with:
+          name: VirtualCrewSetup-${{ steps.version.outputs.version }}
+          path: |
+            dist/VirtualCrewSetup-${{ steps.version.outputs.version }}.exe
+            dist/VirtualCrewSetup-${{ steps.version.outputs.version }}.exe.sha256
+          retention-days: 14
+
+      # Creates the tag v<version> on this commit and the Release in one step (the tag does not exist: checked above)
+      - name: Create tag and GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          name: Virtual Crew ${{ steps.version.outputs.version }}
+          body_path: dist/release-notes.md
+          # a 0.x version is announced as a pre-release
+          prerelease: ${{ startsWith(steps.version.outputs.version, '0.') }}
+          fail_on_unmatched_files: true
+          files: |
+            dist/VirtualCrewSetup-${{ steps.version.outputs.version }}.exe
+            dist/VirtualCrewSetup-${{ steps.version.outputs.version }}.exe.sha256

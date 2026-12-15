@@ -205,6 +205,7 @@ QJsonObject briefingToJson(domain::BriefingKind kind, const std::vector<app::Bri
         item["key"] = text(field.key);
         item["label"] = text(field.label);
         item["value"] = text(field.defaultValue);
+        item["typed"] = field.typed;
         switch (field.type) {
             case app::BriefingField::Type::Number:
                 item["type"] = QStringLiteral("number");

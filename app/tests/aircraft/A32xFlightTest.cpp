@@ -325,16 +325,22 @@ void afterStart(Flight& flight) {
     flight.run(1000);
 }
 
-/** The pilot flying does the flight control check (the primary button is offered): sidestick and pedals, full each way */
-void flightControlCheck(Flight& flight) {
-    ASSERT_EQ(flight.nextAction(), "Flight control check");
-    flight.press();
-    for (const auto control : {var::ElevatorPosition, var::AileronPosition, var::RudderPosition}) {
-        for (const double position : {-1.0, 1.0, 0.0}) {
+/** The controls moved in the order of the check: elevator (up = positive, down), ailerons (left = negative, right), rudder (left, right) */
+void moveFlightControls(Flight& flight) {
+    for (const auto [control, first] : {std::pair{var::ElevatorPosition, 1.0}, std::pair{var::AileronPosition, -1.0},
+                                        std::pair{var::RudderPosition, -1.0}}) {
+        for (const double position : {first, -first, 0.0}) {
             flight.set(control, position);
             flight.run(300);
         }
     }
+}
+
+/** The pilot flying does the flight control check (the primary button is offered): sidestick and pedals, full each way */
+void flightControlCheck(Flight& flight) {
+    ASSERT_EQ(flight.nextAction(), "Flight control check");
+    flight.press();
+    moveFlightControls(flight);
     ASSERT_TRUE(flight.crew().state().isCheckDone("flightControlCheck"));
 }
 
@@ -448,12 +454,7 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.nextAction(), "Flight control check");
     flight.press();
     EXPECT_TRUE(flight.said("PF:flightControlCheck"));
-    for (const auto control : {var::ElevatorPosition, var::AileronPosition, var::RudderPosition}) {
-        for (const double position : {-1.0, 1.0, 0.0}) {
-            flight.set(control, position);
-            flight.run(300);
-        }
-    }
+    moveFlightControls(flight);
     EXPECT_TRUE(flight.crew().state().isCheckDone("flightControlCheck"));
     EXPECT_EQ(flight.count("PM:neutral"), 3);
     EXPECT_FALSE(flight.said("PM:clearRight"));
@@ -503,7 +504,7 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.phase(), FlightPhase::BeforeTakeoff);
     EXPECT_EQ(flight.value(var::Strobe), 2.0);
     EXPECT_EQ(flight.value(var::NoseLight), 2.0);
-    EXPECT_EQ(flight.value(var::LandingLeft), 2.0);
+    EXPECT_NE(flight.value(var::LandingLeft), 2.0);  // the landing lights come on with the "Takeoff" call, not at the line-up
     EXPECT_EQ(flight.value(var::EcamTo), 2.0);  // clicked: +2
     EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // ON
     EXPECT_EQ(flight.value(var::TcasMode), 2.0);       // TA/RA at the line-up
@@ -515,6 +516,13 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.nextAction(), "Takeoff");
     flight.press();
     EXPECT_EQ(flight.phase(), FlightPhase::Takeoff);
+    // the first officer answers "Check" and switches the landing lights on
+    ASSERT_GE(flight.index("PF:takeoff"), 0);
+    ASSERT_LT(flight.index("PF:takeoff") + 1, static_cast<int>(flight.spoken().size()));
+    EXPECT_EQ(flight.spoken()[static_cast<std::size_t>(flight.index("PF:takeoff")) + 1], "PM:check");
+    flight.settle();
+    EXPECT_EQ(flight.value(var::LandingLeft), 2.0);
+    EXPECT_EQ(flight.value(var::LandingRight), 2.0);
     flight.set(var::ThrottleLeft, 4);
     flight.set(var::ThrottleRight, 4);
     takeoffRoll(flight, 45);
@@ -1503,11 +1511,15 @@ TEST(A32xFlight, FlightControlCheckCallsTheSidestickAndTheRudderInTheAirbusWords
     Flight flight;
     domain::VariableSnapshot aircraft;
     a32x::A32xFlightControlCheck check;
-    EXPECT_EQ(check.start().speech.front().phrase, "flightControlCheck");
+    const auto started = check.start();
+    ASSERT_EQ(started.speech.size(), 2u);
+    EXPECT_EQ(started.speech.front().phrase, "flightControlCheck");
+    EXPECT_EQ(started.speech.back().phrase, "ready");  // the first officer is ready before the controls move
     using Phrases = std::vector<std::string>;
-    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, -0.5), Phrases{});
-    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, -0.95), Phrases{"fullUp"});
-    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.95), Phrases{"fullDown"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.5), Phrases{});
+    // the stick aft (positive) is "full up": the sign was inverted until 1.0.1
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.95), Phrases{"fullUp"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, -0.95), Phrases{"fullDown"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.02), Phrases{"neutral"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, -0.95), Phrases{"fullLeft"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.95), Phrases{"fullRight"});
@@ -1529,14 +1541,45 @@ TEST(A32xFlight, FlightControlCheckCallsTheElevatorTooAndNeedsAllThreeAxes) {
     check.start();
     using Phrases = std::vector<std::string>;
     // the sidestick pitch is the stick input, the elevator the surface: either is enough
-    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, -0.95), Phrases{"fullUp"});
-    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, 0.95), Phrases{"fullDown"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, 0.95), Phrases{"fullUp"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, -0.95), Phrases{"fullDown"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickPitch, 0.0), Phrases{"neutral"});
     EXPECT_TRUE(check.running());  // roll and rudder still to do
     EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, -0.95), Phrases{"fullLeft"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, 0.95), Phrases{"fullRight"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::SidestickRoll, 0.0), Phrases{"neutral"});
     EXPECT_TRUE(check.running());  // the rudder is still to do
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, -0.9), Phrases{"fullLeft"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.9), Phrases{"fullRight"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.0), Phrases{"neutral"});
+    EXPECT_TRUE(check.done());
+}
+
+TEST(A32xFlight, FlightControlCheckExpectsTheInputsInOrderAndIgnoresTheOthers) {
+    Flight flight;
+    domain::VariableSnapshot aircraft;
+    a32x::A32xFlightControlCheck check;
+    check.start();
+    using Phrases = std::vector<std::string>;
+    // the rudder and the ailerons before the elevator: nothing is called
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, -0.9), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.0), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, -0.95), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.0), Phrases{});
+    // the elevator down first is not the expected stop either (up comes first)
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, -0.95), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.95), Phrases{"fullUp"});
+    // the ailerons while the elevator is not done: ignored
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, -0.95), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.0), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, -0.95), Phrases{"fullDown"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::ElevatorPosition, 0.0), Phrases{"neutral"});
+    // the ailerons: right first is ignored, then left, right, neutral
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.95), Phrases{});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, -0.95), Phrases{"fullLeft"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.95), Phrases{"fullRight"});
+    EXPECT_EQ(checkSays(check, flight, aircraft, var::AileronPosition, 0.0), Phrases{"neutral"});
+    EXPECT_TRUE(check.running());
     EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, -0.9), Phrases{"fullLeft"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.9), Phrases{"fullRight"});
     EXPECT_EQ(checkSays(check, flight, aircraft, var::RudderPosition, 0.0), Phrases{"neutral"});
@@ -1641,8 +1684,8 @@ TEST(A32xFlight, TheBrakeCheckNeedsBothPedalsPressedAShortPress) {
         return phrases;
     };
     using Phrases = std::vector<std::string>;
-    EXPECT_EQ(updateWith(0.1, 0.1), Phrases{});  // a touch, not a press
-    EXPECT_EQ(updateWith(0.6, 0.1), Phrases{});
+    EXPECT_EQ(updateWith(0.02, 0.02), Phrases{});  // pedal noise, not a press
+    EXPECT_EQ(updateWith(0.6, 0.02), Phrases{});
     EXPECT_TRUE(check.running());
     EXPECT_EQ(updateWith(0.0, 0.25), Phrases{"pressureZero"});  // each pedal at some moment, not together
     EXPECT_TRUE(check.done());
@@ -1684,6 +1727,24 @@ TEST(A32xFlight, TheBrakeCheckSucceedsWithAShortPressOfTwentyFivePercentOnAnyOfT
         EXPECT_NE(note.find("UNVERIFIED"), std::string::npos);
         EXPECT_TRUE(check.takeNote().empty());
     }
+}
+
+TEST(A32xFlight, TheBrakeCheckCountsALightPressOfTheStockPositionWhichRisesSlowly) {
+    // the real readings of a light press (10 to 30 percent of the pedal) are small: the check must not need 0.15 any more
+    a32x::A32xBrakeCheck check;
+    domain::VariableSnapshot aircraft;
+    Flight flight;
+    check.start();
+    aircraft.set(var::BrakeLeft, 0.0);
+    aircraft.set(var::BrakeRight, 0.0);
+    aircraft.set(var::FenixBrakeLeft, 0.0);  // the Fenix input stays at zero in the logs
+    aircraft.set(var::FenixBrakeRight, 0.0);
+    EXPECT_TRUE(check.update({0, aircraft, flight.crew().state()}).speech.empty());
+    aircraft.set(var::BrakeLeft, 0.05);
+    aircraft.set(var::BrakeRight, 0.04);
+    const auto output = check.update({200, aircraft, flight.crew().state()});
+    ASSERT_EQ(output.speech.size(), 1u);
+    EXPECT_EQ(output.speech.front().phrase, "pressureZero");
 }
 
 TEST(A32xFlight, TheBrakeCheckAcceptsAClearDecelerationWhenThePedalsShowNothing) {
@@ -2023,6 +2084,17 @@ TEST(A32xFlight, TheTcasGoesToTaRaAtTheLineUpWithBothPolicies) {
         EXPECT_EQ(flight.value(var::XpdrOperation), 2.0);  // ON at the line-up at the latest
         EXPECT_EQ(flight.value(var::XpdrAltReporting), 1.0);
     }
+}
+
+TEST(A32xFlight, TheLineUpChimesWithOneClickOfCallsAllAndNoSeatBeltsCycle) {
+    Flight flight;
+    flight.set(var::CallsAll, 0);
+    takeoffReady(flight);
+    const double belts = flight.value(var::Signs);
+    flight.readChecklist();
+    lineUp(flight);
+    EXPECT_EQ(flight.value(var::CallsAll), 2.0);  // one click: pressed (+1) and released (+1)
+    EXPECT_EQ(flight.value(var::Signs), belts);
 }
 
 TEST(A32xFlight, AfterLandingWaitsForTheGroundSpoilersToBeDisarmed) {

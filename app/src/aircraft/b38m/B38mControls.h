@@ -119,8 +119,8 @@ domain::Gestures apuBleed(bool on);
  * released to neutral.
  */
 domain::Gestures generatorOn(std::string_view variable);
-/** Fasten belts OFF, a short pause, then ON again: the chime signal to the cabin */
-domain::Gestures fastenBeltsChime();
+/** The chime to the cabin crew: the ATTEND button pushed, held at least half a second, released */
+domain::Gestures cabinChime();
 /** Altitude selected on the MCP, in feet */
 domain::CockpitActions mcpAltitude(int feet);
 /** Heading bug of the MCP, in degrees */

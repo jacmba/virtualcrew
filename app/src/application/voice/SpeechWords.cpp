@@ -244,6 +244,13 @@ std::vector<RecognizedPhrase> orderPhraseVariants(const std::string& phraseId, c
     return variants;
 }
 
+std::vector<std::string> startFlightPhrases(const std::string& language) {
+    if (language == "es") {
+        return {"vamos al lío", "empecemos"};
+    }
+    return {"let's get started"};
+}
+
 RecognizedPhrase recognitionForm(const std::string& normalizedText, const WordLanguages& known,
                              const std::string& voiceLanguage) {
     const auto words = wordsOf(normalizedText);

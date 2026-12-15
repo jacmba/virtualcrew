@@ -82,9 +82,19 @@ public:
     std::vector<app::BriefingField> briefingFields(domain::BriefingKind kind) const override {
         using Type = app::BriefingField::Type;
         if (kind == domain::BriefingKind::Takeoff) {
-            return {{"runway", "Runway", "27L"},
-                    {"flaps", "Flaps", "5", Type::Choice, {"1", "5", "10"}},
-                    {"elevation", "Elevation", "", Type::Number, {}, true}};
+            std::vector<app::BriefingField> fields = {{"runway", "Runway", "27L"},
+                                                      {"flaps", "Flaps", "5", Type::Choice, {"1", "5", "10"}},
+                                                      {"elevation", "Elevation", "", Type::Number, {}, true}};
+            // like the session: what was typed is the value of the form, marked as typed
+            if (draftKind == kind) {
+                for (auto& field : fields) {
+                    if (const auto found = draft.find(field.key); found != draft.end()) {
+                        field.defaultValue = found->second;
+                        field.typed = true;
+                    }
+                }
+            }
+            return fields;
         }
         return {};
     }
@@ -407,4 +417,38 @@ TEST(WebStatusJson, TellsWhetherTheLoadSheetIsSigned) {
     EXPECT_FALSE(sheet["signed"].toBool());
     s.loadSheetSigned = true;
     EXPECT_TRUE(infra::statusToJson(s)["loadSheet"].toObject()["signed"].toBool());
+}
+
+TEST(WebPanelServer, TheBriefingFormShowsAgainWhatWasTypedWhenThePageIsOpenedLater) {
+    ensureApp();
+    FakeCrew crew;
+    infra::WebPanelServer server(crew, crew);
+    ASSERT_TRUE(server.listen(0));
+    const QString base = QStringLiteral("http://127.0.0.1:%1").arg(server.port());
+    QNetworkAccessManager nam;
+
+    const auto field = [&](const QString& key) {
+        const Response form = send(nam, QUrl(base + "/api/briefing/takeoff"), false);
+        for (const auto& item : QJsonDocument::fromJson(form.body).object()["fields"].toArray()) {
+            if (item.toObject()["key"].toString() == key) {
+                return item.toObject();
+            }
+        }
+        return QJsonObject();
+    };
+    EXPECT_FALSE(field("runway")["typed"].toBool());
+    EXPECT_EQ(field("runway")["value"].toString(), "27L");
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff/draft"), true, R"({"runway":"09R","flaps":"10"})").status, 200);
+    // the page is closed and opened again: a new request of the form
+    EXPECT_EQ(field("runway")["value"].toString(), "09R");
+    EXPECT_TRUE(field("runway")["typed"].toBool());
+    EXPECT_EQ(field("flaps")["value"].toString(), "10");
+    EXPECT_FALSE(field("elevation")["typed"].toBool());
+    // and again: reading the form does not consume the draft
+    EXPECT_EQ(field("runway")["value"].toString(), "09R");
+
+    EXPECT_EQ(send(nam, QUrl(base + "/api/briefing/takeoff/draft"), true, "{}").status, 200);
+    EXPECT_EQ(field("runway")["value"].toString(), "27L");
+    EXPECT_FALSE(field("runway")["typed"].toBool());
 }

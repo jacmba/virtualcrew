@@ -207,6 +207,8 @@ inline constexpr std::string_view VorAdf1Captain = "B:EFIS_VOR_ADF_1_1";
 inline constexpr std::string_view VorAdf2Captain = "B:EFIS_VOR_ADF_2_1";
 inline constexpr std::string_view VorAdf1FirstOfficer = "B:EFIS_VOR_ADF_1_2";
 inline constexpr std::string_view VorAdf2FirstOfficer = "B:EFIS_VOR_ADF_2_2";
+/** Flight attendant call (ATTEND) push button, input event: 1 pushed, 0 released (seen); the chime in the cabin */
+inline constexpr std::string_view PassengerAttend = "B:PASSENGER_ATTEND";
 /** RECALL push button of the first officer, input event: 1 pushed, 0 released */
 inline constexpr std::string_view Recall2 = "B:ANNUNCIATION_RECALL_2";
 /** Weather radar TEST/NORM switch, see weatherRadar:: (two stable positions, not spring-loaded) */

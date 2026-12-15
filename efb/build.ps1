@@ -5,7 +5,7 @@
 #   3. Packages\virtualcrew-efb: html_ui\efb_ui\efb_apps\VirtualCrewEfb + manifest.json + layout.json
 # Usage: powershell -ExecutionPolicy Bypass -File efb\build.ps1 [-Sdk "C:\MSFS 2024 SDK"]
 param(
-    [string]$Sdk = "C:\MSFS 2024 SDK"
+    [string]$Sdk = $(if ($env:MSFS2024_SDK) { $env:MSFS2024_SDK } else { "C:\MSFS 2024 SDK" })
 )
 
 $ErrorActionPreference = "Stop"
@@ -89,7 +89,7 @@ $manifest = [ordered]@{
     title                = "Virtual Crew EFB"
     manufacturer         = ""
     creator              = "Virtual Crew"
-    package_version      = "1.0.0"
+    package_version      = "1.0.1"
     minimum_game_version = "1.0.0"
     release_notes        = [ordered]@{ neutral = [ordered]@{ LastUpdate = ""; OlderHistory = "" } }
     total_package_size   = "{0:D20}" -f $size

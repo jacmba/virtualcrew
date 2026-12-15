@@ -31,6 +31,9 @@ BriefingDialog::BriefingDialog(domain::BriefingKind kind, app::CrewCommands& com
         form->setFieldGrowthPolicy(QFormLayout::AllNonFixedFieldsGrow);
         for (const auto& field : fields) {
             const QString value = QString::fromStdString(field.defaultValue);
+            if (field.typed) {
+                touched_.insert(field.key);  // typed before: stays a draft when the window is opened again
+            }
             if (field.type == app::BriefingField::Type::Choice) {
                 auto* combo = new QComboBox(this);
                 for (const auto& choice : field.choices) {
@@ -86,11 +89,6 @@ void BriefingDialog::sendDraft() {
         }
     }
     commands_.setBriefingDraft(kind_, std::move(typed));
-}
-
-void BriefingDialog::done(int result) {
-    commands_.setBriefingDraft(kind_, {});
-    QDialog::done(result);
 }
 
 void BriefingDialog::perform() {

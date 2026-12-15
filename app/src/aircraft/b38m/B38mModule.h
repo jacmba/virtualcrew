@@ -17,6 +17,7 @@ public:
                                                                  const domain::VariableReader& aircraft) const override;
     [[nodiscard]] bool understandsSpokenBriefing() const override { return true; }
     [[nodiscard]] bool understandsAutoflight() const override { return true; }
+    [[nodiscard]] bool gearSelectedUp(const domain::VariableReader& aircraft) const override;
     [[nodiscard]] domain::AutoflightPlan planAutoflight(const domain::AutoflightOrder& order,
                                                         const domain::VariableReader& aircraft,
                                                         bool correction) const override;

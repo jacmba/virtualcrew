@@ -274,3 +274,80 @@ TEST_F(CrewSessionBriefingVoiceTest, TypedValuesWinOverTheDefaultsToo) {
     tickUntilQuiet();
     EXPECT_EQ(session->performedBriefing(domain::BriefingKind::Takeoff)->at("vr"), "141");
 }
+
+// The form shows again what was typed, said or performed when it is opened later (the EFB app was closed and reopened)
+
+namespace {
+
+const app::BriefingField* fieldOf(const std::vector<app::BriefingField>& fields, const std::string& key) {
+    const auto found = std::find_if(fields.begin(), fields.end(), [&](const auto& field) { return field.key == key; });
+    return found == fields.end() ? nullptr : &*found;
+}
+
+}  // namespace
+
+TEST_F(CrewSessionBriefingVoiceTest, TheFormShowsWhatWasTypedWhenItIsOpenedAgain) {
+    const auto freshFields = session->briefingFields(domain::BriefingKind::Takeoff);
+    const auto fresh = fieldOf(freshFields, "runway");
+    ASSERT_NE(fresh, nullptr);
+    EXPECT_FALSE(fresh->typed);
+    const std::string defaultRunway = fresh->defaultValue;
+
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}, {"initialAltitude", "4000"}});
+    tickUntilQuiet();  // the form was closed, a good while later it is opened again
+    const auto fields = session->briefingFields(domain::BriefingKind::Takeoff);
+    ASSERT_NE(fieldOf(fields, "runway"), nullptr);
+    EXPECT_EQ(fieldOf(fields, "runway")->defaultValue, "09R");
+    EXPECT_TRUE(fieldOf(fields, "runway")->typed);
+    EXPECT_EQ(fieldOf(fields, "initialAltitude")->defaultValue, "4000");
+    EXPECT_FALSE(fieldOf(fields, "flaps")->typed);
+    EXPECT_NE(defaultRunway, "09R");
+    // the approach form is another one
+    const auto approach = session->briefingFields(domain::BriefingKind::Approach);
+    EXPECT_FALSE(std::any_of(approach.begin(), approach.end(), [](const auto& field) { return field.typed; }));
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, WhatWasSaidIsShownInTheFormAndWhatWasTypedWinsOverIt) {
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}});
+    tick();
+    startBriefing();
+    say("runway two seven left flaps ten");
+    say("any questions");
+    const auto fields = session->briefingFields(domain::BriefingKind::Takeoff);
+    EXPECT_EQ(fieldOf(fields, "runway")->defaultValue, "09R");  // typed over said
+    EXPECT_TRUE(fieldOf(fields, "runway")->typed);
+    EXPECT_EQ(fieldOf(fields, "flaps")->defaultValue, "10");  // said
+    EXPECT_FALSE(fieldOf(fields, "flaps")->typed);
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, ThePerformedBriefingStaysInTheFormAndThePerformedDraftIsGone) {
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}});
+    tick();
+    session->performBriefing(domain::BriefingKind::Takeoff, {{"runway", "09R"}, {"flaps", "10"}});
+    tickUntilQuiet();
+    ASSERT_TRUE(session->status().takeoffBriefingDone);
+    const auto fields = session->briefingFields(domain::BriefingKind::Takeoff);
+    EXPECT_EQ(fieldOf(fields, "flaps")->defaultValue, "10");
+    EXPECT_EQ(fieldOf(fields, "runway")->defaultValue, "09R");
+    EXPECT_FALSE(fieldOf(fields, "runway")->typed);  // the draft went away with the briefing
+}
+
+TEST_F(CrewSessionBriefingVoiceTest, TheDraftIsKeptUntilTheFlightIsResetAndNoNewFlightInheritsIt) {
+    const auto typedRunway = [this] {
+        const auto fields = session->briefingFields(domain::BriefingKind::Takeoff);
+        return fieldOf(fields, "runway")->typed;
+    };
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "09R"}});
+    tickUntilQuiet();
+    EXPECT_TRUE(typedRunway());
+    session->resetFlight();
+    tick();
+    EXPECT_FALSE(typedRunway());
+
+    // typed with no flight, the flight starts: it does not belong to it
+    session->setBriefingDraft(domain::BriefingKind::Takeoff, {{"runway", "10"}});
+    tick();
+    session->startFlight();
+    tick();
+    EXPECT_FALSE(typedRunway());
+}

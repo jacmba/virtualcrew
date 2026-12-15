@@ -134,6 +134,7 @@ std::vector<app::VariableSpec> A32xModule::variables() const {
         spec(var::ThrottleRight, "number"),
         // press counters: subscribed so that a press can write the counter + 1
         spec(var::EcamTo, "number"),
+        spec(var::CallsAll, "number"),
         spec(var::ApuStart, "number"),
         spec(var::ExtPwr, "number"),
         spec(var::ExtPwrAvail, "number"),
@@ -230,6 +231,10 @@ std::vector<app::TestAction> A32xModule::testActions() const {
 std::vector<app::BriefingField> A32xModule::briefingFields(domain::BriefingKind kind,
                                                            const domain::VariableReader& aircraft) const {
     return a32x::briefingFields(kind, aircraft);
+}
+
+bool A32xModule::gearSelectedUp(const domain::VariableReader& aircraft) const {
+    return aircraft.read(var::GearLever) == 0.0;  // unknown (NaN) is not up
 }
 
 domain::AutoflightPlan A32xModule::planAutoflight(const domain::AutoflightOrder& order,

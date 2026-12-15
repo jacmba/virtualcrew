@@ -154,6 +154,9 @@
     "neutral": {
       "text": "Neutral."
     },
+    "ready": {
+      "text": "Listo."
+    },
     "beforeStartChecklist": {
       "text": "Before start checklist.",
       "speak": "Bifór estárt chéklist.",
@@ -1161,7 +1164,7 @@
     },
     "respTaRa": {
       "text": "TA RA.",
-      "speak": "Ti éi ar éi.",
+      "speak": "Tí, éi, ar, éi.",
       "recognize": "en"
     },
     "respLandingNoBlue": {
@@ -1412,7 +1415,7 @@
     },
     "clPed": {
       "text": "PED?",
-      "speak": "¿Pi í di?",
+      "speak": "¿Pí, í, dí?",
       "recognize": "en"
     },
     "clDoors": {
@@ -1432,7 +1435,7 @@
     },
     "clFma": {
       "text": "FMA?",
-      "speak": "¿Ef em éi?",
+      "speak": "¿Éf, em, éi?",
       "recognize": "en"
     },
     "clRadarPredWs": {
@@ -1442,7 +1445,7 @@
     },
     "clEfb": {
       "text": "EFB?",
-      "speak": "¿I ef bi?",
+      "speak": "¿Í, éf, bí?",
       "recognize": "en"
     },
     "clCabin": {
@@ -1482,7 +1485,7 @@
     },
     "respQnh": {
       "text": "QNH.",
-      "speak": "Kiú en éich.",
+      "speak": "Kiú, en, éich.",
       "recognize": "en"
     },
     "respEnginesOn": {

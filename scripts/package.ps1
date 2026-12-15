@@ -10,7 +10,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
-$qtBin = "C:\Qt\6.8.1\msvc2022_64\bin"
+$qtBin = if ($env:QT_ROOT) { Join-Path $env:QT_ROOT "bin" } else { "C:\Qt\6.8.1\msvc2022_64\bin" }  # QT_ROOT overrides the default (CI)
 $buildApp = Join-Path $root "build\release\app"
 
 function Find-SignTool {

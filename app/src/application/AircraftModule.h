@@ -46,6 +46,8 @@ struct BriefingField {
     std::vector<std::string> choices;
     /** A Number field accepts a leading minus */
     bool allowNegative = false;
+    /** The value is what the captain typed or chose (a draft of the form), not a default or a performed value */
+    bool typed = false;
 };
 
 /**
@@ -89,6 +91,15 @@ public:
         (void)transcript;
         (void)language;
         return {};
+    }
+    /** The aircraft is in the air (the simulator says so: unknown counts as on the ground) */
+    [[nodiscard]] virtual bool airborne(const domain::VariableReader& aircraft) const {
+        return aircraft.read("A:SIM ON GROUND") == 0.0;
+    }
+    /** The gear lever is selected up (known and up): from then on the captain may give orders for the panel while flying the climb */
+    [[nodiscard]] virtual bool gearSelectedUp(const domain::VariableReader& aircraft) const {
+        (void)aircraft;
+        return false;
     }
     /** The module sets the FCU / MCP for the orders said aloud (see planAutoflight) */
     [[nodiscard]] virtual bool understandsAutoflight() const { return false; }

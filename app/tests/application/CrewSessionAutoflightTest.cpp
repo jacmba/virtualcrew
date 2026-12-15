@@ -257,3 +257,74 @@ TEST_F(CrewSessionAutoflightTest, AnOrderIsNotTakenForTheResponseToAChecklistIte
     EXPECT_FALSE(logged("Autopilot order: heading"));
     EXPECT_FALSE(executedName("HEADING_BUG_SET"));
 }
+
+// --- never on the ground; open from the gear up after takeoff --------------------------------------------------------
+
+TEST_F(CrewSessionAutoflightTest, TheOrdersAreNeverListenedForOnTheGroundWhateverThePhase) {
+    simulator.set(b38m::var::OnGround, 1);
+    for (const auto phase : {domain::FlightPhase::Taxi, domain::FlightPhase::BeforeTakeoff, domain::FlightPhase::AfterLanding}) {
+        goTo(phase);
+        EXPECT_FALSE(inGrammar("heading two seven zero")) << domain::toString(phase);
+        EXPECT_FALSE(inGrammar("level change")) << domain::toString(phase);
+    }
+}
+
+TEST_F(CrewSessionAutoflightTest, VerticalSpeedSaidOnTheGroundIsNotAnOrder) {
+    simulator.set(b38m::var::OnGround, 1);
+    goTo(domain::FlightPhase::Taxi);
+    simulator.executed.clear();
+    recognizer.hear("vertical speed");
+    recognizer.hear("v s");
+    tickFor(10000);
+    EXPECT_FALSE(logged("Autopilot order:"));
+    EXPECT_TRUE(std::none_of(simulator.executed.begin(), simulator.executed.end(), [](const domain::CockpitAction& action) {
+        return action.name.starts_with("FCC_");
+    }));
+}
+
+TEST_F(CrewSessionAutoflightTest, TheOrdersOpenAtOnceWhenTheGearIsSelectedUpAfterTakeoffWhileTheCrewIsBusy) {
+    simulator.set(b38m::var::OnGround, 1);
+    goTo(domain::FlightPhase::Takeoff);
+    simulator.set(b38m::var::OnGround, 0);
+    simulator.set(b38m::var::GearHandleDown, 1);
+    session->nextPhase();  // after takeoff: gear up flow, flaps, ...
+    tickFor(500);
+    EXPECT_FALSE(inGrammar("heading two seven zero")) << "gear still down";
+    simulator.set(b38m::var::GearHandleDown, 0);
+    tickFor(300);
+    EXPECT_TRUE(inGrammar("heading two seven zero")) << "gear selected up: no waiting for the flows";
+    simulator.executed.clear();
+    recognizer.hear("heading two seven zero");
+    tickFor(3000);
+    EXPECT_TRUE(executedName("HEADING_BUG_SET"));
+}
+
+TEST_F(CrewSessionAutoflightTest, TheOrdersOpenWithTheGearUpOnTheTakeoffPhaseOnlyWhenAirborne) {
+    simulator.set(b38m::var::OnGround, 1);
+    simulator.set(b38m::var::GearHandleDown, 0);  // a gear lever up on the ground is not the window
+    goTo(domain::FlightPhase::Takeoff);
+    EXPECT_FALSE(inGrammar("heading two seven zero"));
+}
+
+TEST_F(CrewSessionAutoflightFenixTest, TheOrdersOpenAtOnceWhenTheGearIsSelectedUpAfterTakeoff) {
+    simulator.set(b38m::var::OnGround, 1);
+    simulator.set(a32x::var::GearLever, 1);
+    goTo(domain::FlightPhase::Takeoff);
+    simulator.set(b38m::var::OnGround, 0);
+    session->nextPhase();
+    tickFor(500);
+    EXPECT_FALSE(inGrammar("heading two seven zero"));
+    simulator.set(a32x::var::GearLever, 0);
+    tickFor(300);
+    EXPECT_TRUE(inGrammar("heading two seven zero"));
+}
+
+TEST_F(CrewSessionAutoflightFenixTest, TheOrdersAreNeverListenedForOnTheGroundAtTheStartOfTheTaxi) {
+    simulator.set(b38m::var::OnGround, 1);
+    goTo(domain::FlightPhase::Taxi);
+    EXPECT_FALSE(inGrammar("heading two seven zero"));
+    simulator.executed.clear();
+    recognizer.hear("v s");
+    tickFor(5000);
+    EXPECT_FALSE(logged("Autopilot order:"));
+}

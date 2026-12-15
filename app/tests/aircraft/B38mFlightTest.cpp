@@ -553,12 +553,15 @@ static void completeFlight(bool lastFlight) {
     EXPECT_EQ(flight.value(var::Autothrottle), 1.0);
     EXPECT_GE(flight.eventTime(var::Lnav, 1.0), 0);
     EXPECT_EQ(flight.value(var::Lnav), 0.0);
-    // the fasten belts chime (OFF, pause, ON) comes before the announcement to the cabin
-    const auto beltsOff = flight.eventTime(var::FastenBelts, b38m::passengerSign::Off, 1);
-    const auto beltsOn = flight.eventTime(var::FastenBelts, b38m::passengerSign::On);
-    EXPECT_GE(beltsOff, 0);
-    EXPECT_GE(beltsOn, beltsOff + 300);
-    EXPECT_GT(flight.speechTime("PM:paSeatsForTakeoff"), beltsOn);
+    // the chime: ATTEND pushed, held at least half a second, released, before the announcement to the cabin; the fasten
+    // belts sign is not cycled any more
+    const auto attendPushed = flight.eventTime(var::PassengerAttend, b38m::test::Pushed);
+    const auto attendReleased = flight.eventTime(var::PassengerAttend, b38m::test::Released);
+    EXPECT_GE(attendPushed, 0);
+    EXPECT_GE(attendReleased, attendPushed + 500);
+    EXPECT_GT(flight.speechTime("PM:paSeatsForTakeoff"), attendReleased);
+    EXPECT_EQ(flight.value(var::PassengerAttend), b38m::test::Released);
+    EXPECT_EQ(flight.eventTime(var::FastenBelts, b38m::passengerSign::Off, 1), -1);
     EXPECT_EQ(flight.value(var::FastenBelts), b38m::passengerSign::On);
     EXPECT_EQ(flight.nextAction(), "Takeoff");
     flight.press();

@@ -142,6 +142,9 @@
     "neutral": {
       "text": "Neutral."
     },
+    "ready": {
+      "text": "Ready."
+    },
     "beforeStartChecklist": {
       "text": "Before start checklist."
     },

@@ -49,6 +49,8 @@ domain::Gestures noseLight(int position);
 domain::Gestures signs(bool on);
 /** NO SMOKING selector to AUTO (unverified order) */
 domain::Gestures noSmokingAuto();
+/** The chime to the cabin crew before takeoff: one click of the CALLS ALL pushbutton */
+domain::Gestures cabinChime();
 /** NO SMOKING selector to OFF */
 domain::Gestures noSmokingOff();
 domain::Gestures irsNav();

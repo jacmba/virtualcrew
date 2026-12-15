@@ -76,6 +76,8 @@ inline constexpr std::string_view Signs = "L:S_OH_SIGNS";                    // 
 /** NO SMOKING selector, 3 positions. Unverified order: 0 OFF, 1 AUTO, 2 ON (the research notes the order as to be confirmed) */
 inline constexpr std::string_view SignsSmoking = "L:S_OH_SIGNS_SMOKING";
 inline constexpr std::string_view DomeLight = "L:S_OH_INT_LT_DOME";          // 0, 1, 2
+/** CALLS ALL pushbutton (flight attendant call, the chime in the cabin): press counter, +1 pressed and +1 released (seen) */
+inline constexpr std::string_view CallsAll = "L:S_OH_CALLS_ALL";
 
 // --- systems --------------------------------------------------------------------------------------------------------
 inline constexpr std::string_view Irs1 = "L:S_OH_NAV_IR1_MODE";              // 0 OFF, 1 NAV

@@ -47,6 +47,11 @@ bool climbing(const VariableReader& aircraft) {
            state::value(aircraft, var::RadioAltitude) > POSITIVE_CLIMB_RADIO_ALTITUDE;
 }
 
+bool landingLightsOn(const VariableReader& aircraft) {
+    return state::value(aircraft, var::LandingLeft) == position::LandingOn &&
+           state::value(aircraft, var::LandingRight) == position::LandingOn;
+}
+
 bool combinedV1Rotate(const VariableReader& aircraft) {
     const auto v1 = state::v1(aircraft);
     const auto vr = state::vr(aircraft);
@@ -140,11 +145,14 @@ domain::Procedure takeoffProcedure() {
         // the takeoff was started without the announcement, the crew goes on with the callouts
         [](const VariableReader& a) { return ias(a) >= TAKEOFF_ROLL_SPEED; },
         "takeoff",
-        // no confirmation in the SOP
-        [](const VariableReader&) { return std::optional<PhraseId>(); },
+        // the first officer acknowledges the announcement (as in the 737)
+        confirm("check"),
         std::nullopt,
-        // the landing and nose lights are switched on by the line-up flow
-        {},
+        // the pilot monitoring switches the landing lights on after the announcement (not in the line-up flow: the lights
+        // must not be on before "Takeoff"), if they are not on already; the nose light is set by the line-up flow
+        [](const VariableReader& a) {
+            return landingLightsOn(a) ? Gestures{} : controls::landingLights(true);
+        },
     });
     procedure.steps.emplace_back(fmaCall("fmaFlex", "fmaManFlexSrsRunway", false));
     procedure.steps.emplace_back(fmaCall("fmaToga", "fmaManTogaSrsRunway", true));

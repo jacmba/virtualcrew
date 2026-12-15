@@ -20,10 +20,6 @@ public:
 private slots:
     void perform();
 
-protected:
-    /** The form closes (performed or cancelled): the draft of what was typed goes away */
-    void done(int result) override;
-
 private:
     /** Sends what the captain typed or chose to the session (see CrewCommands::setBriefingDraft) */
     void sendDraft();

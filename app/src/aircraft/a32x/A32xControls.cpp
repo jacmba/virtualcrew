@@ -120,6 +120,11 @@ Gestures signs(bool on) {
     return set(var::Signs, on ? position::On : position::Off);
 }
 
+Gestures cabinChime() {
+    // The chime to the cabin crew: a click of the CALLS ALL pushbutton (press + release, the counter + 2)
+    return click(var::CallsAll);
+}
+
 Gestures noSmokingAuto() {
     return set(var::SignsSmoking, position::SmokingAuto);
 }

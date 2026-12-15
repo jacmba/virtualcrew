@@ -12,10 +12,13 @@ namespace vc::a32x {
 inline const std::string BRAKE_CHECK_ID = "brakeCheck";
 
 /**
- * Pedal travel from which a brake pedal counts as pressed: a short press is enough (in the flight of 2026-12-13 a short press
- * did not count at 30 percent: the axis curve of the simulator or the scale of the variable)
+ * Reading (fraction) from which a brake pedal counts as pressed: a touch is enough. The stock brake position of the Fenix
+ * does not follow the pedal linearly: the logs of 2026-12-14 show the check completing with the readings just over 0.15
+ * (0.154, 0.162, 0.180) after a long press, and a 30 percent press did not reach 0.15 on 2026-12-13, so the readings of a
+ * light press (10 to 30 percent of the pedal) are far below that. The Fenix variable stayed at 0.000 in both flights: only
+ * the stock position moves. The pedals idle at zero (the check starts with the parking brake released).
  */
-inline constexpr double BRAKE_CHECK_PRESSURE = 0.15;
+inline constexpr double BRAKE_CHECK_PRESSURE = 0.03;
 /** Fallback when the pedals show nothing: the ground speed drops by this much (knots) ... */
 inline constexpr double BRAKE_CHECK_DECELERATION = 3.0;
 /** ... within this time (milliseconds) */

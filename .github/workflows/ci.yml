@@ -1,0 +1,57 @@
+# Continuous integration.
+#  - "core": GitHub-hosted runner, no secrets, no MSFS SDK: pure layers + unit tests (preset "core") and the installer
+#    (pure Win32, own tests). Safe for pull requests from forks.
+#  - "full": the complete Qt build and tests on the maintainer's self-hosted runner. Only for pushes to master (never
+#    for pull requests: a PR from a fork would run arbitrary code on the maintainer's PC).
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  core:
+    name: Core layers and installer tests (hosted)
+    runs-on: windows-2022
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test (preset core)
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset core
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and test the installer
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File installer\build.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+  full:
+    name: Full build and tests (self-hosted, master only)
+    if: github.event_name == 'push' && github.repository == 'jacmba/virtualcrew'
+    runs-on: [self-hosted, windows, msfs-sdk]
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          clean: false
+      - name: Fetch Vosk
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\fetch_vosk.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build and test (preset debug)
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy Bypass -File scripts\build.ps1 -Preset debug
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

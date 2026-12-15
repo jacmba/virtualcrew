@@ -533,8 +533,16 @@ std::vector<FlowDefinition> pilotMonitoringFlows() {
                           act("TCAS ... TA/RA", 2000, [](const VariableReader&) { return controls::tcas(true); },
                               [](const VariableReader& a) { return !state::tcasTaRa(a); }),
                           // the chime signal to the cabin, then the announcement
-                          act("Fasten belts ... OFF, then ON (chime)", 2000,
-                              [](const VariableReader&) { return controls::fastenBeltsChime(); }),
+                          // the fasten belts ON for the takeoff if they are not (the old chime left them ON), then the chime
+                          act("Fasten belts ... ON", 1500,
+                              [](const VariableReader&) {
+                                  return controls::passengerSign(var::FastenBelts, passengerSign::On);
+                              },
+                              [](const VariableReader& a) {
+                                  return state::selector(a, var::FastenBelts) != passengerSign::On;
+                              }),
+                          act("ATTEND ... Push (chime)", 2000,
+                              [](const VariableReader&) { return controls::cabinChime(); }),
                           announce("Cabin ... Notify", 1500, "paSeatsForTakeoff"),
                       }},
                      {}});

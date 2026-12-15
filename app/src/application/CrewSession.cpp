@@ -284,6 +284,9 @@ void CrewSession::startFlight() {
             log(now, LogEntry::Kind::Info, "No supported aircraft");
         } else if (!crew_->startFlight(now)) {
             log(now, LogEntry::Kind::Info, "A flight is already in progress");
+        } else {
+            briefingDrafts_.clear();  // a new flight: nothing typed or performed before belongs to it
+            briefingPerformed_.clear();
         }
     });
 }
@@ -295,6 +298,7 @@ void CrewSession::performBriefing(domain::BriefingKind kind, domain::BriefingVal
         }
         if (auto output = crew_->performBriefing(kind, values, now, reader_, settings_.virtualSeat())) {
             briefingDrafts_.erase(kind);
+            briefingPerformed_[kind] = values;
             process(std::move(*output));
         } else {
             log(now, LogEntry::Kind::Info, "Start the flight before the briefing");
@@ -317,6 +321,7 @@ void CrewSession::setBriefingDraft(domain::BriefingKind kind, domain::BriefingVa
 void CrewSession::resetFlight() {
     pendingCommands_.emplace_back([this](TimeMs now) {
         briefingDrafts_.clear();
+        briefingPerformed_.clear();
         if (spokenBriefing_) {
             cancelSpokenBriefing(now, "flight reset");
         }
@@ -475,7 +480,36 @@ std::vector<TestAction> CrewSession::testActions() const {
 }
 
 std::vector<BriefingField> CrewSession::briefingFields(domain::BriefingKind kind) const {
-    return module_ != nullptr ? module_->briefingFields(kind, reader_) : std::vector<BriefingField>{};
+    if (module_ == nullptr) {
+        return {};
+    }
+    auto fields = module_->briefingFields(kind, reader_);
+    // the form as the captain left it: the defaults of the aircraft, then what the briefing performed contained, then
+    // what he said in the briefing being dictated, then what he typed or chose (the draft), which wins over everything
+    domain::BriefingValues spoken;
+    if (spokenBriefing_ && spokenBriefing_->kind == kind && module_->understandsSpokenBriefing()) {
+        spoken = module_->parseSpokenBriefing(kind, spokenBriefing_->transcript, speechLanguage());
+    }
+    const auto performed = briefingPerformed_.find(kind);
+    const auto draft = briefingDrafts_.find(kind);
+    for (auto& field : fields) {
+        const auto use = [&field](const domain::BriefingValues& values) {
+            const auto found = values.find(field.key);
+            if (found != values.end()) {
+                field.defaultValue = found->second;
+                return true;
+            }
+            return false;
+        };
+        if (performed != briefingPerformed_.end()) {
+            use(performed->second);
+        }
+        use(spoken);
+        if (draft != briefingDrafts_.end() && use(draft->second)) {
+            field.typed = true;
+        }
+    }
+    return fields;
 }
 
 void CrewSession::addObserver(StatusObserver* observer) {
@@ -541,6 +575,8 @@ void CrewSession::activate(const AircraftModule* module) {
     }
     speech_.clear();
     clearLoadSheet();
+    briefingDrafts_.clear();
+    briefingPerformed_.clear();
     inputEventsChecked_ = false;
     module_ = module;
     crew_ = module != nullptr ? std::make_unique<domain::Crew>(module->createSop()) : nullptr;
@@ -803,6 +839,20 @@ std::vector<RecognizedPhrase> CrewSession::commandPhrases(TimeMs now) {
             }
         }
     };
+    if (crew_->phase() == domain::FlightPhase::Idle) {
+        // "let's get started" does what the Start flight button does
+        for (const auto& text : startFlightPhrases(language)) {
+            WordLanguages known;
+            for (const auto& word : wordsOf(normalizeSpeech(text))) {
+                known.emplace(word, language);
+            }
+            auto form = recognitionForm(normalizeSpeech(text), known, language);
+            if (form.recognized) {
+                voiceCommands_.emplace_back(normalizeSpeech(form.text), VoiceCommand{VoiceCommand::Kind::StartFlight, {}, {}});
+                phrases.push_back(std::move(form));
+            }
+        }
+    }
     if (crew_->goAroundAvailable(now, reader_, seat)) {
         for (const auto& phrase : crew_->goAroundPhrases()) {
             add(phrase, VoiceCommand{VoiceCommand::Kind::GoAround, {}, {}});
@@ -833,6 +883,13 @@ void CrewSession::hearCommand(const std::string& text, TimeMs now) {
         switch (command.kind) {
             case VoiceCommand::Kind::GoAround: process(crew_->goAround(at, reader_, seat), true); break;
             case VoiceCommand::Kind::Continue: process(crew_->continueAtMinimums(at, reader_, seat), true); break;
+            case VoiceCommand::Kind::StartFlight:
+                if (crew_->startFlight(at)) {
+                    briefingDrafts_.clear();
+                    briefingPerformed_.clear();
+                    log(at, LogEntry::Kind::Info, "Flight started by voice");
+                }
+                break;
             case VoiceCommand::Kind::Order:
                 process(crew_->giveFreeOrder(command.procedure, command.id, at, reader_, seat), true);
                 break;
@@ -938,6 +995,8 @@ void CrewSession::completeSpokenBriefing(TimeMs now) {
     // what the captain said is not read again, and the crew says nothing after "briefing complete"
     if (!crew_->performBriefing(briefing.kind, values, now, reader_, settings_.virtualSeat(), true)) {
         log(now, LogEntry::Kind::Info, "Start the flight before the briefing");
+    } else {
+        briefingPerformed_[briefing.kind] = values;
     }
 }
 
@@ -988,6 +1047,15 @@ bool CrewSession::autoflightPhaseAllowed(domain::FlightPhase phase) {
     }
 }
 
+bool CrewSession::autoflightGearUpWindow() const {
+    if (!crew_ || module_ == nullptr) {
+        return false;
+    }
+    const auto phase = crew_->phase();
+    return (phase == domain::FlightPhase::Takeoff || phase == domain::FlightPhase::AfterTakeoff) &&
+           module_->airborne(reader_) && module_->gearSelectedUp(reader_);
+}
+
 bool CrewSession::autoflightOrdersOpen(TimeMs now, bool somethingExpected) {
     std::string why;
     if (!crew_ || module_ == nullptr || !module_->understandsAutoflight()) {
@@ -1007,6 +1075,13 @@ bool CrewSession::autoflightOrdersOpen(TimeMs now, bool somethingExpected) {
         if (why.empty() && crew_->state().busy()) {
             why = "a flow, a check or a checklist is in progress";
         }
+    }
+    if (!module_->airborne(reader_)) {
+        why = "on the ground";  // never on the ground: nothing to set on the panel, and "vertical speed" is not an order
+    } else if (!spokenBriefing_ && autoflightGearUpWindow()) {
+        why.clear();  // the climb after takeoff, gear up: the captain flies and ATC clears him higher; the orders of the
+                      // takeoff flows (flaps, ...) stay in the grammar next to these
+        autoflightIdleSince_ = now - AUTOFLIGHT_IDLE_MS;
     }
     if (!why.empty()) {
         autoflightIdleSince_.reset();

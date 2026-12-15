@@ -28,8 +28,8 @@ constexpr double RUNNING_N2 = 50.0;
 /** The APU is running above this speed, in percent */
 constexpr double APU_RUNNING_RPM = 95.0;
 
-/** Pause between the fasten belts OFF and ON of the chime signal, in milliseconds */
-constexpr int BELTS_CHIME_PAUSE_MS = 1000;  // two chimes heard, not one
+/** Time the ATTEND button is held down for the chime, in milliseconds (at least half a second, as a pilot does) */
+constexpr int ATTEND_HOLD_MS = 600;
 
 constexpr int FLAPS_DEGREES[] = {0, 1, 2, 5, 10, 15, 25, 30, 40};
 
@@ -322,13 +322,10 @@ Gestures generatorOn(std::string_view variable) {
     return oneGesture({set(variable, generator::On), set(variable, generator::Neutral)});
 }
 
-Gestures fastenBeltsChime() {
-    // OFF, a short pause, ON
-    Gestures gestures = selector(var::FastenBelts, passengerSign::Off);
-    auto on = selector(var::FastenBelts, passengerSign::On);
-    on.front().pauseBeforeMs = BELTS_CHIME_PAUSE_MS;
-    append(gestures, std::move(on));
-    return gestures;
+Gestures cabinChime() {
+    // ATTEND pushed, held, released
+    return {Gesture{{set(var::PassengerAttend, test::Pushed)}, std::nullopt},
+            Gesture{{set(var::PassengerAttend, test::Released)}, ATTEND_HOLD_MS}};
 }
 
 CockpitActions mcpAltitude(int feet) {
