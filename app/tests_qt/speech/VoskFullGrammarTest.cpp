@@ -243,6 +243,11 @@ public:
         }
         emit readyRead();
     }
+    /** Forgets what was pushed and not read yet */
+    void clear() {
+        QMutexLocker lock(&mutex_);
+        data_.clear();
+    }
 
 protected:
     qint64 readData(char* out, qint64 max) override {
@@ -492,4 +497,98 @@ TEST(MicrophoneProblem, SilenceIsReportedAfterFiveSecondsAndClearsWithRealAudio)
 
     vosk.stop();
     EXPECT_EQ(vosk.microphoneProblem(), app::MicrophoneProblem::None);
+}
+
+namespace {
+
+/** 16 kHz mono 16 bit PCM of the format the tests push into the recognizer */
+QAudioFormat testFormat() {
+    QAudioFormat format;
+    format.setSampleRate(16000);
+    format.setChannelCount(1);
+    format.setSampleFormat(QAudioFormat::Int16);
+    return format;
+}
+
+/** Pushes `samples` into `mic` in chunks of 20 ms, as a microphone delivers them */
+void pushInChunks(PushDevice& mic, const std::vector<std::int16_t>& samples) {
+    for (std::size_t at = 0; at < samples.size(); at += 320) {
+        mic.push(samples.data() + at, std::min<std::size_t>(320, samples.size() - at));
+    }
+}
+
+}  // namespace
+
+// The microphone switched off with audio still waiting to be decoded: once stop() has returned, the recognizer thread
+// must not touch the audio source again, so its owner may destroy it at once (the crash of the primary button tests:
+// the thread read, or disconnected from, a device that the test had already destroyed).
+TEST(RecognizerSource, CanBeDestroyedRightAfterStopWhileAudioIsStillQueued) {
+    ensureApp();
+    const infra::VoskLocations locations{{QStringLiteral(VC_VOSK_DEV_DIR)}, {QStringLiteral(VC_VOSK_MODELS_DEV_DIR)}};
+    infra::VoskRecognizer vosk(locations);
+    const auto audio = wav("en_heading_270.wav");
+    if (!vosk.engineLoaded() || vosk.modelPath("en").isEmpty() || !audio) {
+        GTEST_SKIP() << "The English model is not installed: run scripts/fetch_vosk.ps1";
+    }
+    vosk.setLanguage("en");
+    vosk.setGrammars(flightGrammar("en"));
+    const auto samples = noisy(*audio, 150.0, 1000, 1000).samples;
+    for (int round = 0; round < 20; ++round) {
+        auto mic = std::make_unique<PushDevice>();
+        vosk.startFromSource(mic.get(), testFormat());
+        pushInChunks(*mic, samples);  // far more than the thread decodes before the stop below
+        vosk.stop();
+        mic.reset();
+    }
+    QThread::msleep(500);  // the thread works through what was queued for the destroyed devices
+    QCoreApplication::processEvents();
+}
+
+// The primary button pressed again and again (microphone off, on) while the captain speaks: the recognizer survives it
+// and still hears the next order.
+TEST(RecognizerSource, TheMicrophoneSurvivesBeingSwitchedOffAndOnWhileAudioArrives) {
+    ensureApp();
+    PushDevice mic;  // before the recognizer: it outlives it
+    const infra::VoskLocations locations{{QStringLiteral(VC_VOSK_DEV_DIR)}, {QStringLiteral(VC_VOSK_MODELS_DEV_DIR)}};
+    infra::VoskRecognizer vosk(locations);
+    const auto audio = wav("en_heading_270.wav");
+    if (!vosk.engineLoaded() || vosk.modelPath("en").isEmpty() || !audio) {
+        GTEST_SKIP() << "The English model is not installed: run scripts/fetch_vosk.ps1";
+    }
+    vosk.setLanguage("en");
+    vosk.setGrammars(flightGrammar("en"));
+    const auto samples = noisy(*audio, 150.0, 200, 200).samples;
+    const std::vector<std::int16_t> part(samples.begin(), samples.begin() + static_cast<std::ptrdiff_t>(samples.size() / 3));
+    for (int round = 0; round < 50; ++round) {
+        vosk.startFromSource(&mic, testFormat());
+        pushInChunks(mic, part);
+        if (round % 5 == 0) {
+            vosk.setSuspended(true);  // the crew speaks or the soft mute is held for a moment
+            pushInChunks(mic, part);
+            vosk.setSuspended(false);
+        }
+        vosk.stop();
+    }
+    mic.clear();  // what was said while it was off
+    (void)vosk.takeResults();
+
+    vosk.startFromSource(&mic, testFormat());
+    pushInChunks(mic, noisy(*audio, 150.0, 2000, 3000).samples);
+    // the thread may still be working through the rounds above: the microphone keeps delivering room noise meanwhile
+    std::vector<std::int16_t> room(320);
+    std::mt19937 rng(11);
+    std::normal_distribution<double> noise(0.0, 150.0);
+    std::vector<app::SpeechResult> heard;
+    for (int waited = 0; waited < 60000 && heard.empty(); waited += 20) {
+        for (auto& sample : room) {
+            sample = static_cast<std::int16_t>(noise(rng));
+        }
+        mic.push(room.data(), room.size());
+        QThread::msleep(20);
+        QCoreApplication::processEvents();
+        heard = vosk.takeResults();
+    }
+    ASSERT_EQ(heard.size(), 1u);
+    EXPECT_EQ(heard[0].text, "heading two seven zero");
+    vosk.stop();
 }

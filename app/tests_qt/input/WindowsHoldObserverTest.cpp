@@ -7,6 +7,9 @@
 #include <QElapsedTimer>
 #include <QThread>
 
+#include <cstdlib>
+#include <string_view>
+
 #include "infrastructure/input/WindowsHoldObserver.h"
 
 #ifndef WIN32_LEAN_AND_MEAN
@@ -52,9 +55,32 @@ bool waitFor(Condition condition, int timeoutMs = 2000) {
     return condition();
 }
 
+/**
+ * These tests need an interactive desktop: SendInput reaches no one in a service session (CI runner) or a locked
+ * workstation. VC_HEADLESS_TESTS=1 skips them explicitly (the release and CI pipelines set it).
+ */
+bool withoutDesktop() {
+    if (const char* headless = std::getenv("VC_HEADLESS_TESTS"); headless != nullptr && *headless != '\0' &&
+                                                                 std::string_view(headless) != "0") {
+        return true;
+    }
+    HDESK desktop = OpenInputDesktop(0, FALSE, DESKTOP_READOBJECTS);
+    if (desktop == nullptr) {
+        return true;
+    }
+    CloseDesktop(desktop);
+    return false;
+}
+
 }  // namespace
 
+#define SKIP_WITHOUT_DESKTOP()                                                 \
+    if (withoutDesktop()) {                                                    \
+        GTEST_SKIP() << "no interactive desktop (or VC_HEADLESS_TESTS is set)"; \
+    }
+
 TEST(WindowsHoldObserver, ReportsAKeyWhileItIsHeldAndTellsTheHandler) {
+    SKIP_WITHOUT_DESKTOP()
     ensureApp();
     infra::WindowsHoldObserver observer;
     std::vector<bool> changes;
@@ -70,6 +96,7 @@ TEST(WindowsHoldObserver, ReportsAKeyWhileItIsHeldAndTellsTheHandler) {
 }
 
 TEST(WindowsHoldObserver, UnbindingReleasesAHeldMute) {
+    SKIP_WITHOUT_DESKTOP()
     ensureApp();
     infra::WindowsHoldObserver observer;
     std::vector<bool> changes;
@@ -85,6 +112,7 @@ TEST(WindowsHoldObserver, UnbindingReleasesAHeldMute) {
 }
 
 TEST(WindowsHoldObserver, TheModifiersOfTheHotkeyMustBeDownToo) {
+    SKIP_WITHOUT_DESKTOP()
     const auto hotkey = infra::parseHotkey("Shift+F24");
     ASSERT_TRUE(hotkey.has_value());
     sendKey(VK_F24, true);
@@ -97,6 +125,7 @@ TEST(WindowsHoldObserver, TheModifiersOfTheHotkeyMustBeDownToo) {
 }
 
 TEST(WindowsHoldObserver, DoesNotTakeTheKeyFromOtherApplications) {
+    SKIP_WITHOUT_DESKTOP()
     // the observer registers no hotkey: another program (the PTT of IVAO, VATSIM...) can still own the same key
     ensureApp();
     infra::WindowsHoldObserver observer;

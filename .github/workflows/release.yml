@@ -26,6 +26,10 @@ jobs:
     defaults:
       run:
         shell: powershell
+    # headless tests: no desktop, keyboard or audio device is assumed (VC_HEADLESS_TESTS skips the desktop-only tests)
+    env:
+      VC_HEADLESS_TESTS: "1"
+      QT_QPA_PLATFORM: offscreen
     # Optional overrides QT_ROOT / MSFS2024_SDK: define them as environment variables of the runner machine (the scripts
     # default to C:\Qt\6.8.1\msvc2022_64 and C:\MSFS 2024 SDK). They are deliberately not set here: an empty value would
     # shadow the machine's own.
@@ -47,10 +51,13 @@ jobs:
           "version=$version" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           "tag=$tag" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding ascii
           Write-Host "Version $version (tag $tag) on $env:GITHUB_REF_NAME"
-          # branch release/<x.y.z> should match the CMake version (a different name only warns)
+          # the branch must be release/<x.y.z> (or release/v<x.y.z>) with exactly the version of CMakeLists.txt
           $branchVersion = $env:GITHUB_REF_NAME -replace '^release/', ''
-          if ($branchVersion -match '^v?[0-9]+(\.[0-9]+)+$' -and $branchVersion.TrimStart('v') -ne $version) {
-              Write-Warning "Branch $env:GITHUB_REF_NAME does not match CMakeLists.txt version $version"
+          if ($branchVersion -notmatch '^v?[0-9]+\.[0-9]+\.[0-9]+$') {
+              throw "Branch $env:GITHUB_REF_NAME is not release/<x.y.z>: name it release/$version"
+          }
+          if ($branchVersion.TrimStart('v') -ne $version) {
+              throw "Branch $env:GITHUB_REF_NAME does not match the version $version of CMakeLists.txt: bump the version or rename the branch"
           }
           $remote = git ls-remote --tags origin "refs/tags/$tag"
           if ($remote) { throw "Tag $tag already exists on origin: bump the version in CMakeLists.txt (and the other version files) before releasing." }

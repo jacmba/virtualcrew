@@ -41,6 +41,10 @@ jobs:
     if: github.event_name == 'push' && github.repository == 'jacmba/virtualcrew'
     runs-on: [self-hosted, windows, msfs-sdk]
     timeout-minutes: 60
+    # headless tests, as in the release pipeline
+    env:
+      VC_HEADLESS_TESTS: "1"
+      QT_QPA_PLATFORM: offscreen
     steps:
       - uses: actions/checkout@v4
         with:
