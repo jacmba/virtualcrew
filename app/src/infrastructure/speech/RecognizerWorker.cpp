@@ -113,6 +113,9 @@ void RecognizerWorker::startFromSource(QIODevice* source, const QAudioFormat& fo
     wasSuspended_ = shared_->suspended.load();
     beginStats();
     qInfo().noquote() << "Speech recognition: listening on an audio source at" << format_.sampleRate() << "Hz";
+    // audio the source received while the models were loading: its readyRead came before the connection, read it now
+    // (otherwise it waits for the next readyRead, which may never come)
+    QMetaObject::invokeMethod(this, &RecognizerWorker::onReadyRead, Qt::QueuedConnection);
 }
 
 void RecognizerWorker::stop() {

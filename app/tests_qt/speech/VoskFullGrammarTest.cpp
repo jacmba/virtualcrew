@@ -445,9 +445,16 @@ INSTANTIATE_TEST_SUITE_P(Languages, VoicePathTest, ::testing::Values("en", "es")
 
 namespace {
 
-/** Waits (the worker thread runs on its own) until the recognizer reports `expected`, at most `timeoutMs` */
-bool waitForMicrophoneProblem(infra::VoskRecognizer& recognizer, app::MicrophoneProblem expected, int timeoutMs = 5000) {
-    for (int waited = 0; waited < timeoutMs; waited += 10) {
+/**
+ * Waits (the worker thread runs on its own) until the recognizer reports `expected`, at most `timeoutMs` of real time.
+ * The problem follows the seconds of audio the worker has processed, not the clock: on a loaded machine (full suite, CI
+ * runner) it first loads the model and then decodes the pushed audio, which can take far longer than the audio lasts.
+ * The generous limit only matters when the test fails; a passing run returns as soon as the state is reached.
+ */
+bool waitForMicrophoneProblem(infra::VoskRecognizer& recognizer, app::MicrophoneProblem expected,
+                              int timeoutMs = 30000) {
+    const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+    while (std::chrono::steady_clock::now() < deadline) {
         QCoreApplication::processEvents();
         if (recognizer.microphoneProblem() == expected) {
             return true;
